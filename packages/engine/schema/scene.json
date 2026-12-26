@@ -26,6 +26,16 @@
    "minItems": 2,
    "type": "array"
   },
+  "Motion": {
+   "description": "How something appears, and leaves the same way back: fade where it is, slide in from the side, grow from small, or be drawn line by line.",
+   "enum": [
+    "fade",
+    "slide",
+    "grow",
+    "draw"
+   ],
+   "type": "string"
+  },
   "Scene<string,string,string,string>": {
    "additionalProperties": false,
    "description": "Part and Arrow are the kinds a style pack offers. A pack narrows them, so an editor can suggest them.",
@@ -405,6 +415,10 @@
     "hold": {
      "description": "Seconds, if the caption needs longer than the default.",
      "type": "number"
+    },
+    "motion": {
+     "$ref": "#/definitions/Motion",
+     "description": "How what this step shows, hides or turns into something does it. Leave it out for the way of the style, which is right for most. Arrows are drawn along their way, or fade if this is fade or slide."
     },
     "move": {
      "additionalProperties": {

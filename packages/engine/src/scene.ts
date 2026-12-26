@@ -3,7 +3,7 @@ import { type Box, type Key, caption as lines, inside, letters, size, spread, tr
 import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg, v } from './draw.ts';
 import type { Thing, Viewer } from './player.ts';
 import { type Code, type Finding, said } from './problems.ts';
-import type { Camera, Letters, Style } from './style.ts';
+import type { Camera, Letters, Motion, Style } from './style.ts';
 
 /**
  * Scenes: a diagram described as data, drawn in any style, wide or tall, at any
@@ -75,6 +75,8 @@ export interface SceneStep<Part = string> {
   flow?: string[];
   /** Fly to a part. Leave out to see the whole scene. */
   camera?: { on: string; zoom: number };
+  /** How what this step shows, hides or turns into something does it. Leave it out for the way of the style, which is right for most. Arrows are drawn along their way, or fade if this is fade or slide. */
+  motion?: Motion;
   /** Seconds, if the caption needs longer than the default. */
   hold?: number;
 }
@@ -101,7 +103,7 @@ export interface Scene<Part = string, Arrow = string, View = string, Background 
 }
 export interface FrameOptions { tall?: boolean; caption?: boolean; /** Trim the height to the drawing, for stills. */ trim?: boolean; /** What the viewer is doing, for a player. Leave it out for a plain picture. */ viewer?: Viewer }
 
-type State = { on: Record<string, number>; at: Record<string, Cell>; kind: Record<string, [string, number]>; dim: Record<string, number>; flow: Record<string, number>; camera: { on: string; zoom: number; k: number }[] };
+type State = { on: Record<string, number>; at: Record<string, Cell>; kind: Record<string, [string, number]>; motion: Record<string, Motion | undefined>; dim: Record<string, number>; flow: Record<string, number>; camera: { on: string; zoom: number; k: number }[] };
 
 /** The engine, drawing in one style. */
 export function engine(style: Style) {
@@ -151,7 +153,7 @@ export function engine(style: Style) {
   }
 
   /* ---------- time ---------- */
-  type Plan = { end: number; beats: { from: number; rest: number; name?: string; say: string[] }[]; on: Record<string, { start: number; keys: Key[] }>; dim: Record<string, { start: number; keys: Key[] }>; moves: { id: string; t: number; to: Cell }[]; becomes: { id: string; t: number; to: string }[]; flows: { id: string; t: number }[]; cams: { t: number; on: string; zoom: number }[] };
+  type Plan = { end: number; beats: { from: number; rest: number; name?: string; say: string[] }[]; on: Record<string, { start: number; keys: Key[] }>; dim: Record<string, { start: number; keys: Key[] }>; moves: { id: string; t: number; to: Cell }[]; becomes: { id: string; t: number; to: string }[]; motions: { id: string; t: number; motion?: Motion }[]; flows: { id: string; t: number }[]; cams: { t: number; on: string; zoom: number }[] };
   const plans = new WeakMap<Scene, Plan>();
 
   function plan(s: Scene): Plan {
@@ -171,7 +173,7 @@ export function engine(style: Style) {
     };
     for (const id of everything) vis[id] = !firstHidden.has(id);
     follow();
-    const p: Plan = { end: 0, beats: [], on: {}, dim: {}, moves: [], becomes: [], flows: [], cams: [] };
+    const p: Plan = { end: 0, beats: [], on: {}, dim: {}, moves: [], becomes: [], motions: [], flows: [], cams: [] };
     for (const id of everything) { p.on[id] = { start: vis[id] ? 1 : 0, keys: [] }; p.dim[id] = { start: 0, keys: [] }; }
     let t = 0, dimmed = new Set<string>(), camera = '';
     steps.forEach((q: SceneStep, i) => {
@@ -180,22 +182,24 @@ export function engine(style: Style) {
       for (const id of q.hide ?? []) vis[id] = false;
       follow();
       let at = from + (i ? .2 : .3), end = at;
-      const set = (id: string, when: number, dur: number) => { p.on[id].keys.push({ t: when, dur, to: vis[id] ? 1 : 0 }); end = Math.max(end, when + dur); };
+      // A drawing needs the time of a line.
+      const fall = q.motion === 'draw' ? M.grow : M.fall, how = (id: string, when: number) => p.motions.push({ id, t: when, motion: q.motion });
+      const set = (id: string, when: number, dur: number) => { how(id, when); p.on[id].keys.push({ t: when, dur, to: vis[id] ? 1 : 0 }); end = Math.max(end, when + dur); };
       const wanted = q.camera ? `${q.camera.on} ${q.camera.zoom}` : '';
       if (wanted !== camera) { p.cams.push({ t: at, on: q.camera?.on ?? '', zoom: q.camera?.zoom ?? 1 }); camera = wanted; end = at + M.change; at = end; }
       const gone = everything.filter(id => before[id] && !vis[id]);
-      gone.forEach(id => set(id, at, M.fall));
-      if (gone.length) at += M.fall;
+      gone.forEach(id => set(id, at, fall));
+      if (gone.length) at += fall;
       const moving = Object.entries(q.move ?? {}), turning = Object.entries(q.become ?? {});
       moving.forEach(([id, to]) => p.moves.push({ id, t: at, to }));
-      turning.forEach(([id, to]) => p.becomes.push({ id, t: at, to }));
+      turning.forEach(([id, to]) => { how(id, at); p.becomes.push({ id, t: at, to }); });
       if (moving.length || turning.length) { at += moving.length ? M.change : 2 * M.grow; end = Math.max(end, at); }
       const fresh = (ids: string[]) => ids.filter(id => !before[id] && vis[id]);
       // Places first, then the parts one by one, then the arrows between them.
       const order = (ids: string[]) => { const list = q.show ?? []; return [...ids].sort((a, b) => (list.indexOf(a) + 1 || 99) - (list.indexOf(b) + 1 || 99)); };
       const g = fresh(groups.map(x => x.id)), n = order(fresh(s.nodes.map(x => x.id))), e = order(fresh(edges.map(edgeId))), w = fresh(notes.map(x => x.id));
       g.forEach(id => set(id, at, M.fall)); if (g.length) at += M.fall;
-      n.forEach((id, k) => set(id, at + k * .25, M.fall)); if (n.length) at += (n.length - 1) * .25 + M.fall;
+      n.forEach((id, k) => set(id, at + k * .25, fall)); if (n.length) at += (n.length - 1) * .25 + fall;
       e.forEach((id, k) => set(id, at + k * .4, M.grow)); if (e.length) at += (e.length - 1) * .4 + M.grow;
       w.forEach(id => set(id, at, M.fall)); if (w.length) at += M.fall;
       const focus = new Set(q.highlight ?? []), back = focus.size ? new Set(everything.filter(id => !focus.has(id))) : new Set<string>();
@@ -224,12 +228,13 @@ export function engine(style: Style) {
   }
 
   function stateAt(s: Scene, t: number, tall: boolean): State {
-    const p = plan(s), L = layout(s, tall), st: State = { on: {}, at: {}, kind: {}, dim: {}, flow: {}, camera: [] };
+    const p = plan(s), L = layout(s, tall), st: State = { on: {}, at: {}, kind: {}, motion: {}, dim: {}, flow: {}, camera: [] };
     for (const id of Object.keys(p.on)) { st.on[id] = clamp(track(p.on[id], t)); st.dim[id] = clamp(track(p.dim[id], t)); }
     for (const n of L.nodes) { st.at[n.id] = n.at; st.kind[n.id] = [n.kind, 1]; }
     // A move is written for the wide version; the tall one makes the same change of cell.
     for (const m of p.moves) if (t > m.t) { const a = st.at[m.id], k = ease((t - m.t) / M.change), wide = s.nodes.find(n => n.id === m.id)!.at, to: P = tall ? [s.tall.at[m.id][0] + m.to[0] - wide[0], s.tall.at[m.id][1] + m.to[1] - wide[1]] : [m.to[0], m.to[1]]; st.at[m.id] = [mixed(a[0], to[0], k), mixed(a[1], to[1], k), a[2]]; }
     for (const b of p.becomes) if (t > b.t) { const k = (t - b.t) / M.grow; st.kind[b.id] = k < 1 ? [st.kind[b.id][0], 1 - ease(k)] : [b.to, ease(k - 1)]; }
+    for (const m of p.motions) if (t > m.t) st.motion[m.id] = m.motion;
     for (const f of p.flows) { const k = (t - f.t) / M.change; if (k > 0 && k < 1) st.flow[f.id] = k; }
     for (const c of p.cams) if (t > c.t) st.camera.push({ on: c.on, zoom: c.zoom, k: ease((t - c.t) / M.change) });
     return st;
@@ -330,7 +335,7 @@ export function engine(style: Style) {
     const lanes = new Map<string, string[]>();
     for (const e of L.edges) { const k = [e.from, e.to].sort().join(' '); lanes.set(k, [...(lanes.get(k) ?? []), edgeId(e)]); }
     for (const e of L.edges) {
-      const id = edgeId(e), on = st.on[id]; if (on <= 0) continue;
+      const id = edgeId(e), on = st.on[id], fades = st.motion[id] === 'fade' || st.motion[id] === 'slide', along = fades ? 1 : on; if (on <= 0) continue;
       const lane = lanes.get([e.from, e.to].sort().join(' '))!, off = (lane.indexOf(id) - (lane.length - 1) / 2) * (flatView ? 40 : 46);
       const A = floor(st.at[e.from]), B = floor(st.at[e.to]), fa = foot(s, st.kind[e.from][0], st.at[e.from][2]), fb = foot(s, st.kind[e.to][0], st.at[e.to][2]);
       const mids: P[] = e.via ? e.via.map(floor) : Math.abs(A[0] - B[0]) < 1 || Math.abs(A[1] - B[1]) < 1 ? [] : [e.bend === 'y' ? [A[0], B[1]] : [B[0], A[1]]];
@@ -345,9 +350,9 @@ export function engine(style: Style) {
         p[i] += d * (f[i] + gap);
       };
       trim(pts[0], pts[1], fa, false); trim(pts[pts.length - 1], pts[pts.length - 2], fb, true);
-      const line: P[] = pts.map(pr), path = rounded(line), whole = even(path, 4) as P[] & { L: number }, shown = whole.slice(0, Math.max(2, Math.round(whole.length * on)));
-      const show = fade(id, 1);
-      if (!bare && whole.L * on > 40) arrows += button(id, band(shown), show(style.arrow(e.kind, on < 1 ? shown : path)));
+      const line: P[] = pts.map(pr), path = rounded(line), whole = even(path, 4) as P[] & { L: number }, shown = whole.slice(0, Math.max(2, Math.round(whole.length * along)));
+      const show = fade(id, fades ? on : 1);
+      if (!bare && whole.L * along > 40) arrows += button(id, band(shown), show(style.arrow(e.kind, along < 1 ? shown : path)));
       const n = whole.length;
       boxes.push({ what: `the arrow ${id}`, owner: id, kind: 'path', points: whole, short: whole.L <= 40 }, { what: `the head of ${id}`, owner: id, kind: 'head', points: whole.slice(-6) });
       if (st.flow[id] !== undefined) {
@@ -373,7 +378,7 @@ export function engine(style: Style) {
     for (const n of L.nodes) {
       const on = st.on[n.id]; if (on <= 0) continue;
       const at = st.at[n.id], [kind, rise] = st.kind[n.id], p = floor(at), q = pr(p), show = fade(n.id, Math.min(1, on * 2.5));
-      const art = bare ? '' : view.part(cam, q, kind, { here: on, rise: Math.max(.02, rise), face: at[2] ?? 0 });
+      const art = bare ? '' : view.part(cam, q, kind, { here: on, rise: Math.max(.02, rise), face: at[2] ?? 0, motion: st.motion[n.id] });
       const { hull, x, y, a, label, box } = nameOf(n);
       parts.push([p[0] + p[1], button(n.id, area(hull), show(art))]);
       boxes.push({ what: n.id, owner: n.id, kind: 'solid', points: hull });

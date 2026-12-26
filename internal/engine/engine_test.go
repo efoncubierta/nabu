@@ -1,9 +1,11 @@
 package engine
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,5 +98,37 @@ func TestALargeMessageArrivesWhole(t *testing.T) {
 	}
 	if want := fmt.Sprint(3*piece/2, " true"); out[0].Message != want {
 		t.Errorf("got %s, wanted %s", out[0].Message, want)
+	}
+}
+
+// A tall film is taller than its drawing. What is around it is paper too, in any theme.
+func TestATallFilmIsPaperToItsEdges(t *testing.T) {
+	e := ready(t, t.TempDir())
+	scene, err := nabu.Files.ReadFile("packs/clean/examples/scene.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tabs, err := e.Tabs(t.Context(), Look{Style: "clean"}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tabs[0].Stop()
+	js, _ := Call("film", json.RawMessage(scene), "dark")
+	size := chrome.Size{Width: 720, Height: 1280, Scale: 1}
+	if err := errors.Join(tabs[0].Resize(t.Context(), size), tabs[0].Eval(t.Context(), js, nil)); err != nil {
+		t.Fatal(err)
+	}
+	b, err := tabs[0].Frame(t.Context(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := png.Decode(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, y := range []int{0, 1279} {
+		if r, g, b, _ := p.At(2, y).RGBA(); max(r, g, b) > 0x4000 {
+			t.Errorf("it is pale at %d: %x %x %x", y, r, g, b)
+		}
 	}
 }

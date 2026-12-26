@@ -27,5 +27,6 @@ A style decides how a part, an arrow, a boundary, a slide and a board of maths a
 - **Every value is in `tokens.json`**, with what it is for. None is in the code.
 - **A font has to be free to give away**, with every language of the kits, and its files travel with the style.
 - **Movement explains.** Things arrive, travel or change. Nothing moves to decorate.
+- **Four motions, in its own way.** A step can ask for `fade`, `slide`, `grow` or `draw`, and the style decides what each looks like. Without one, it uses the way that is most its own. All of them end in the same picture, and leave by the way they came.
 
 To begin, copy `packs/clean`, or `packs/sketchbook` for a pen with a shake. `node bin/nabu.js test` then checks contrast, tokens, parts, arrows, and that the engine learned nothing about your style.

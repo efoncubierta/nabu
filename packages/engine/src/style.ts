@@ -34,6 +34,9 @@ export interface Board {
   stroke(points: P[], px: number, colour: string): string;
 }
 
+/** How something appears, and leaves the same way back: fade where it is, slide in from the side, grow from small, or be drawn line by line. */
+export type Motion = 'fade' | 'slide' | 'grow' | 'draw';
+
 export interface View {
   /** True if parts stand on a floor and can hide what is behind them. False if the page is the floor. */
   solid: boolean;
@@ -45,8 +48,8 @@ export interface View {
   project(cam: Camera, p: number[]): P;
   /** Half width, half depth and height of a part, after any turn. The fourth is how far it reaches forward, if that is not half its depth. */
   foot(kind: string, face: number): [number, number, number, number?];
-  /** A part at a point on the page. here goes from 0 to 1 as it arrives, rise as it changes into another part. face is 1 or -1 if the scene turned it. */
-  part(cam: Camera, at: P, kind: string, pose: { here: number; rise: number; face: number }): string;
+  /** A part at a point on the page. here goes from 0 to 1 as it arrives, rise as it changes into another part. face is 1 or -1 if the scene turned it. motion is how, if a step asks for one: each style does the four in its own way, and has one of its own for when nobody asks. All end in the same picture. */
+  part(cam: Camera, at: P, kind: string, pose: { here: number; rise: number; face: number; motion?: Motion }): string;
   /** The thing that travels along an arrow. at is on the page, spot on the floor. */
   cargo(cam: Camera, at: P, spot: P, role: string): string;
   /** Backgrounds a scene may ask for, besides plain. */

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { root } from '../../../tools/lib.ts';
 import { loadProject } from '../../../tools/project.ts';
 import { kit as sketchbook } from '../../../packs/sketchbook/src/kit.js';
+import { kit as clean } from '../../../packs/clean/src/kit.js';
 import { connect } from '../src/index.ts';
 import { beside, nearest, offer, still } from '../src/slides.ts';
 import { behind, heightAt, look, patches, survey } from '../src/space.ts';
@@ -50,6 +51,31 @@ test('a part can move, and turn into another', () => {
   assert.notEqual(first, last);
   assert.match(first, />Sun</);
   assert.match(last, />Cloud</);
+});
+
+const MOTIONS = ['fade', 'slide', 'grow', 'draw'];
+test('every style has four motions, which differ on the way and end in the same picture', () => {
+  for (const [name, style] of Object.entries({ clean: clean.style, sketchbook: sketchbook.style }) as [string, any][]) for (const [id, view] of Object.entries(style.views) as [string, any][]) for (const kind of Object.keys(style.parts)) for (const face of [0, 1]) {
+    const part = (here: number, motion?: string, rise = 1) => view.part({ x: 0, y: 0, s: 1 }, [100, 100], kind, { here, rise, face, motion }), who = `${name} ${id} ${kind}`;
+    for (const m of MOTIONS) { assert.equal(part(1, m), part(1), `${who}: ${m} ends in another picture`); assert.equal(part(.5, m, 1), part(1, m, .5), `${who}: changing into it looks like arriving`); }
+    assert.equal(new Set(MOTIONS.map(m => part(.5, m))).size, 4, `${who}: two motions look the same`);
+  }
+  // A part that looks the other way still comes from the left.
+  const x = (style: any, face: number) => { let at = 0, flip = 1; for (const [, what, n] of style.views[Object.keys(style.views)[0]].part({ x: 0, y: 0, s: 1 }, [0, 0], Object.keys(style.parts)[0], { here: .5, rise: 1, face, motion: 'slide' }).split('<path')[0].matchAll(/(translate|scale)\((-?[\d.]+)/g)) if (what === 'translate') at += flip * +n; else flip *= Math.sign(+n); return at; };
+  for (const style of [clean.style, sketchbook.style]) { assert.ok(x(style, 0) < -20); assert.equal(x(style, 1), x(style, 0)); }
+});
+
+test('a step says how what it shows, hides and changes does so, and only that step', () => {
+  const steps = (motion?: string) => [{ show: ['a'] }, { show: ['b'], motion }, { become: { a: 'cloud' }, motion }, { hide: ['b'], motion }, { show: ['b'] }];
+  const film = (motion?: string) => kit.sceneFilm(small({ steps: steps(motion) })), plain = film(), beats = plain.beats as { from: number; rest: number }[];
+  for (const motion of MOTIONS) {
+    const f = film(motion), at = f.beats as { from: number; rest: number }[];
+    beats.forEach((b, i) => assert.equal(f.frame(at[i].rest, false), plain.frame(b.rest, false), `${motion}: step ${i + 1} ends in another picture`));
+    beats.forEach((b, i) => { const differs = [.4, .6, .8].some(t => f.frame(at[i].from + t, false) !== plain.frame(b.from + t, false)), asked = motion !== 'draw' && i > 0 && i < 4; if (motion !== 'draw') assert.equal(differs, asked, `${motion}: step ${i + 1}`); });
+  }
+  // An arrow is drawn along its way, unless it is asked to fade.
+  const half = (motion?: string) => { const f = kit.sceneFilm(small({ steps: [{ show: ['a->b'], motion }] })), t = f.beats[0].from + .3 + kit.motion.grow / 2; return f.frame(t, false, {}).match(/data-id="a->b"[^>]*><path d="([^"]+)"/)![1].length; };
+  assert.equal(half('draw'), half()); assert.equal(half('grow'), half()); assert.ok(half('fade') > 1.5 * half()); assert.equal(half('slide'), half('fade'));
 });
 
 test('choosing a part explains it, dims the rest, and leaves the picture alone otherwise', () => {

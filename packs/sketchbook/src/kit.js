@@ -13,8 +13,13 @@ const pen = (pts, seed, w) => `<path d="${dPath(hand(pts, seed))}" fill="none" s
 const paper = {
   solid: false, cell: [300, 230], zoom: 1.5, foot: kind => [ownPart(kind)?.half ?? WIDTH[kind], 52, 0],
   project: (cam, p) => [cam.x + p[0] * cam.s, cam.y + (p[1] - (p[2] ?? 0)) * cam.s],
-  // Nothing drops in or folds here. Parts are drawn, and rubbed out in reverse.
-  part: (cam, at, kind, { here, rise, face }) => { const one = sketch(kind, 0, 0, cam.s, clamp(here * rise)); return `<g transform="translate(${f1(at[0])} ${f1(at[1])})${face ? ' scale(-1 1)' : ''}">${one}</g>`; },
+  // Parts are drawn, and rubbed out in reverse. With another motion they are cut out: pushed in by hand, a little crooked, or standing up from the paper.
+  part(cam, at, kind, { here, rise, face, motion = 'draw' }) {
+    const k = clamp(here * rise), away = 1 - k, one = sketch(kind, 0, 0, cam.s, motion === 'draw' ? k : 1), [x, y] = [f1(at[0]), f1(at[1])], n = q => Math.round(q * 1000) / 1000, foot = f1(52 * cam.s);
+    const moved = !away ? '' : motion === 'slide' ? ` translate(${f1(-110 * cam.s * away)} ${f1(10 * cam.s * away)}) rotate(${f1(-9 * away)})` : motion === 'grow' ? ` translate(0 ${foot}) scale(${n(.6 + .4 * k)} ${n(.05 + .95 * k)}) translate(0 ${-foot})` : '';
+    const seen = motion === 'draw' ? 1 : motion === 'grow' ? Math.min(1, k * 4) : k;
+    return `<g transform="translate(${x} ${y})${moved}${face ? ' scale(-1 1)' : ''}"${seen < 1 ? ` opacity="${n(seen)}"` : ''}>${one}</g>`;
+  },
   // Warmth travels as a small sun. Everything else that travels here is water.
   cargo: (cam, at, spot, role) => `<path d="${role === 'heat' ? `M${f1(at[0] - 13)} ${f1(at[1])}a13 13 0 0 1 26 0a13 13 0 0 1 -26 0Z` : `M${f1(at[0])} ${f1(at[1] - 20)}c5 9 13 15 13 23a13 13 0 0 1 -26 0c0 -8 8 -14 13 -23Z`}" fill="${v(role === 'heat' ? 'heat' : 'water')}" stroke="${v('outline')}" stroke-width="${v('line-main')}" stroke-linejoin="round"/>`,
   backgrounds: ['squares'],

@@ -28,7 +28,7 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   const kit = connect(raw, {}), { style } = kit, own = tokens(extra.kit ? dye(source, extra.kit) : source), page = window as any;
   page[pack.namespace] = kit;
   document.documentElement.dataset.kit = pack.namespace;
-  const sheet = document.createElement('style'); sheet.textContent = `${own.css()}\n${css}\nbody { margin: 0; overflow: hidden; } #stage { background: var(--bg); } #stage svg { display: block; width: 100%; height: auto; } #stage.sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; background: var(--line); }`; document.head.append(sheet);
+  const sheet = document.createElement('style'); sheet.textContent = `${own.css()}\n${css}\nbody { margin: 0; overflow: hidden; } #stage { background: var(--bg); } #stage svg { display: block; width: 100%; height: auto; } #stage.film { display: grid; align-content: center; height: 100vh; } #stage.sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; background: var(--line); }`; document.head.append(sheet);
   // The colours of a kit that is only being looked at.
   const trial = document.createElement('style'); document.head.append(trial);
 
@@ -187,7 +187,7 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   });
 
   /** Gets a scene ready to be filmed, and says how long it is and when its steps are. */
-  async function film(d: Doc, theme: string) { document.getElementById('stage')!.className = ''; await prepare(theme); page.put(strip(d)); const f = kit.sceneFilm(strip(d)); return { seconds: f.end, steps: f.beats.map((b: any) => b.from) }; }
+  async function film(d: Doc, theme: string) { document.getElementById('stage')!.className = 'film'; await prepare(theme); page.put(strip(d)); const f = kit.sceneFilm(strip(d)); return { seconds: f.end, steps: f.beats.map((b: any) => b.from) }; }
 
   /** What to keep when a scene is saved. One that breaks the format stays as it is, and its check says why. */
   const finish = (d: Doc) => { try { return shape(formats[kindOf(d)], d).length ? { doc: d, placed: [] } : { doc: settle(d), placed: homeless(d) }; } catch { return { doc: d, placed: [] }; } };

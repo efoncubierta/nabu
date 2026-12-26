@@ -3,7 +3,7 @@
 Pencil and crayon on squared paper. The dark theme is chalk on a blackboard. Made for explaining the world to children. Its own nine parts are about water and weather, and any kit goes on it.
 
 - **Colour means something.** `water`, `air`, `heat`, `land`, `life`. Pencil lines are always `outline` or `ink`.
-- **Things are drawn, not dropped.** The outline comes first and the crayon follows.
+- **Things are drawn, not dropped.** The outline comes first and the crayon follows. That is `draw`, and what happens if a step has no `motion`. With another one a part is a cut-out: `slide` pushes it in by hand, a little crooked, `grow` stands it up from the paper, and `fade` lets it come through.
 - **The shake is fixed.** It depends on the part and the distance along the line, never on chance, so every export is identical.
 - **The crayon misses the outline a little.** Keep it that way.
 - **Four arrows**, different in line and head: `warms` (wavy), `rises` (bubbles, double chevron), `falls` (dashes, solid head), `flows` (a tube, hollow head).

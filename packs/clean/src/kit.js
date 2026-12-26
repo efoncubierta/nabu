@@ -12,7 +12,7 @@ const disc = ([x, y], r, role, w = 'line-main') => `<circle cx="${f1(x)}" cy="${
 const flat = {
   solid: false, cell: [300, 220], zoom: 1.5, foot: kind => [half(kind), 52, 0],
   project: (cam, p) => [cam.x + p[0] * cam.s, cam.y + (p[1] - (p[2] ?? 0)) * cam.s],
-  part: (cam, at, kind, { here, rise, face }) => `<g transform="translate(${f1(at[0])} ${f1(at[1])})${face ? ' scale(-1 1)' : ''}">${draw(kind, 0, 0, cam.s, clamp(here * rise))}</g>`,
+  part: (cam, at, kind, { here, rise, face, motion }) => `<g transform="translate(${f1(at[0])} ${f1(at[1])})${face ? ' scale(-1 1)' : ''}">${draw(kind, 0, 0, cam.s, clamp(here * rise), motion, face ? -1 : 1)}</g>`,
   cargo: (cam, at, spot, role) => disc(at, 10, role),
   backgrounds: ['squares', 'dots'],
   ground(kind, cam, W, H) {
