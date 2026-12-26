@@ -225,11 +225,6 @@ func (s *Server) saveKit(r *http.Request) (any, error) {
 	if !json.Valid(q.Content) {
 		return nil, bad("not-json", "the content is not JSON")
 	}
-	before := matter{id: id, kind: "kit", content: q.Content}.event("before", "save")
-	before.Revision = q.Base
-	if q.Content, err = s.before(ctx, before); err != nil {
-		return nil, err
-	}
 	k, err := s.readKit(q.Content)
 	if err != nil {
 		return nil, err
@@ -251,9 +246,6 @@ func (s *Server) saveKit(r *http.Request) (any, error) {
 	} else if n, err = db.SaveKit(ctx, k, q.Base); err != nil {
 		return nil, err
 	}
-	after := matter{look: engine.Look{Style: k.Base}, id: id, kind: "kit", content: k.Content}.event("after", "save")
-	after.Revision = n
-	s.tell(ctx, after)
 	out := api.SaveResponse{ID: id, Kind: "kit", Revision: n, CheckResponse: a}
 	out.Behind, err = s.uses(ctx, id)
 	return out, err
@@ -295,18 +287,11 @@ func (s *Server) removeKit(r *http.Request) (any, error) {
 	if len(by) > 0 {
 		return nil, &api.Error{Status: 409, Code: "in-use", Message: id + " is the style of " + strings.Join(by, ", ") + ". Give them another one first"}
 	}
-	e := matter{look: engine.Look{Style: k.Base}, id: id, kind: "kit", content: k.Content}.event("before", "remove")
-	e.Revision = k.Revision
-	if _, err := s.before(ctx, e); err != nil {
-		return nil, err
-	}
 	k.Content, k.Problems = nil, 0
 	n, err := db.SaveKit(ctx, k, base)
 	if err != nil {
 		return nil, err
 	}
-	e.When, e.Revision, e.Content = "after", n, nil
-	s.tell(ctx, e)
 	return api.Revision{Revision: n, Removed: true}, nil
 }
 

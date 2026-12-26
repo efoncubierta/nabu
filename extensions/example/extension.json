@@ -1,14 +1,10 @@
 {
- "nabu": 1,
+ "nabu": 2,
  "id": "house-rules",
  "title": "House rules",
  "about": "An example to copy: a rule for every scene, a glossary as a new kind of document, and a file with the words of a scene.",
- "version": "1.0.0",
- "service": "http://127.0.0.1:4400",
- "hooks": [
-  { "when": "after", "on": "check", "kinds": ["scene"] },
-  { "when": "before", "on": "save" }
- ],
+ "version": "2.0.0",
+ "checks": ["scene"],
  "kinds": [
   { "id": "glossary", "title": "Glossary", "about": "Words and what they mean, each with a scene that shows it.", "uses": ["/words/*/scene"] }
  ],

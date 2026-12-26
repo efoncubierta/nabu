@@ -55,8 +55,6 @@ type Work struct {
 	// Make is for files that an extension makes. Material is what Nabu made for it, if it wants that.
 	Make func(ctx context.Context, material []extend.File) ([]extend.File, error)
 	With bool // a material
-	// Ready is told when it is done.
-	Ready func(api.Export)
 }
 
 type job struct {
@@ -118,7 +116,7 @@ func (x *Exports) Start(w Work) (api.Export, error) {
 		case x.one <- struct{}{}:
 			defer func() { <-x.one }()
 		case <-ctx.Done():
-			x.finish(j, w, context.Cause(ctx))
+			x.finish(j, context.Cause(ctx))
 			return
 		}
 		x.change(j, func(e *api.Export) { e.Status = "working" })
@@ -130,7 +128,7 @@ func (x *Exports) Start(w Work) (api.Export, error) {
 		if err != nil && ctx.Err() != nil {
 			err = context.Cause(ctx)
 		}
-		x.finish(j, w, err)
+		x.finish(j, err)
 	})
 	return asked, nil
 }
@@ -141,7 +139,7 @@ func (x *Exports) change(j *job, do func(*api.Export)) {
 	do(&j.Export)
 }
 
-func (x *Exports) finish(j *job, w Work, err error) {
+func (x *Exports) finish(j *job, err error) {
 	var files []api.File
 	if err == nil {
 		root := filepath.Join(j.folder, "files")
@@ -158,11 +156,6 @@ func (x *Exports) finish(j *job, w Work, err error) {
 			return nil
 		})
 	}
-	defer func() {
-		if e, err := x.Get(j.Workspace, j.ID); err == nil && e.Status == "done" && w.Ready != nil {
-			w.Ready(e)
-		}
-	}()
 	x.change(j, func(e *api.Export) {
 		e.Status, e.Files = "done", files
 		if err != nil {

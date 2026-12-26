@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/efoncubierta/nabu"
@@ -81,5 +83,18 @@ func TestPagesDoNotPileUp(t *testing.T) {
 	}
 	if len(e.pages) != most {
 		t.Errorf("%d pages are open, not %d", len(e.pages), most)
+	}
+}
+
+// A material can be larger than what Chrome takes in one message, so it goes in pieces. They must not cut a letter in two.
+func TestALargeMessageArrivesWhole(t *testing.T) {
+	e := ready(t, t.TempDir())
+	c := Code{fstest.MapFS{"extension.js": {Data: []byte(`export const check = ({ text }) => [{ code: 'x', path: '', message: text.length + ' ' + /^é+$/.test(text) }];`)}}, []string{"check"}}
+	var out []struct{ Message string }
+	if err := e.Closed(t.Context(), "", c, 20*time.Second, "check", &out, map[string]string{"text": strings.Repeat("é", 3*piece/2)}); err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprint(3*piece/2, " true"); out[0].Message != want {
+		t.Errorf("got %s, wanted %s", out[0].Message, want)
 	}
 }

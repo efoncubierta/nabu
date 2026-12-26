@@ -38,7 +38,16 @@ It prints how to connect. `values.yaml` explains every option: ingress, database
 | `NABU_CONFIG` | File with the [extensions](make-an-extension.md). Without it there are none |
 | `NABU_CHROME_SANDBOX` | `off` in the image: see [decision 0008](../decisions/0008-container.md) |
 
-Extensions in a container: mount their folder and the file, for example in `/extensions`, set `NABU_CONFIG=/extensions/nabu.json`, and run the service of each one beside it. In the chart, that is `extraVolumes`, `extraVolumeMounts` and `extraEnv`. A mistake in the file stops the server at the start, and the log says which.
+Extensions in a container go in an image of your own, with the file that lists them. What comes from an address is fetched here, and checked against its checksum:
+
+```dockerfile
+FROM nabu
+COPY --chown=nabu:nabu extensions /extensions
+ENV NABU_CONFIG=/extensions/nabu.json
+RUN nabu-server -fetch
+```
+
+A folder that is mounted works too: in the chart, that is `extraVolumes`, `extraVolumeMounts` and `extraEnv`. A mistake in the file stops the server at the start, and the log says which.
 
 The server speaks HTTP. If anybody reaches it over a network, put something with TLS in front. `/healthz` answers without a token.
 

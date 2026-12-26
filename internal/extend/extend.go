@@ -8,26 +8,26 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/efoncubierta/nabu/api"
 )
 
-// Format is the version of extension.json and of the messages to a service.
-const Format = 1
+// Format is the version of extension.json and of what its code gets and gives.
+const Format = 2
 
 // Entry is one extension in the settings.
 type Entry struct {
-	From    string          `json:"from"`                 // its folder, from where the settings are
-	Service string          `json:"service,omitempty"`    // where its service is, if not where the extension says
-	Secret  string          `json:"secret_env,omitempty"` // the variable with the secret that the service asks for
-	Options json.RawMessage `json:"options,omitempty"`    // for the extension, as they are
+	From    string          `json:"from"`              // its folder, from where the settings are, or the address of a tar.gz
+	Version string          `json:"version,omitempty"` // of one from an address, which has to be this one
+	Sum     string          `json:"sha256,omitempty"`  // and so does its content
+	Options json.RawMessage `json:"options,omitempty"` // for the extension, as they are
 }
 
 // Extension is what extension.json says.
@@ -40,22 +40,13 @@ type Extension struct {
 	By       string   `json:"by"`
 	Licence  string   `json:"licence"`
 	Home     string   `json:"home"`
-	Service  string   `json:"service"`
-	Hooks    []Hook   `json:"hooks"`
+	Checks   []string `json:"checks"` // the kinds it has rules for, besides its own
 	Kinds    []Kind   `json:"kinds"`
 	Exports  []Export `json:"exports"`
 	Replaces []string `json:"replaces"` // of what Nabu has: kit/software, style/clean, export/video
 
 	files   fs.FS
 	options json.RawMessage
-	secret  string
-}
-
-// Hook is a moment in which an extension takes part.
-type Hook struct {
-	When  string   `json:"when"`
-	On    string   `json:"on"`
-	Kinds []string `json:"kinds"` // of the documents it is for; none is all
 }
 
 // Kind is a kind of document.
@@ -87,11 +78,14 @@ type Set struct {
 	Extensions []*Extension
 	Kinds      []Kind
 	Exports    []Export
+	Run        Runner        // set by whoever has the engine
+	Wait       time.Duration // for a check
 }
 
 // New is Nabu without extensions. What it brings itself is in the same lists.
 func New() *Set {
 	return &Set{
+		Wait:  10 * time.Second,
 		Kinds: []Kind{{ID: "scene", Title: "Scene", Drawn: true}, {ID: "board", Title: "Board", Drawn: true}, {ID: "deck", Title: "Deck", Uses: []string{"/slides/*/scene"}}},
 		Exports: []Export{
 			{ID: "material", Title: "Material", Of: []string{"scene", "board", "deck"}, Many: true}, {ID: "slides", Title: "Slides", Of: []string{"deck"}}, {ID: "video", Title: "Video", Of: []string{"scene", "board"}},
@@ -99,11 +93,7 @@ func New() *Set {
 	}
 }
 
-var (
-	name     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
-	moments  = []string{"check", "save", "render", "export", "remove"}
-	whenever = []string{"before", "after"}
-)
+var name = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
 func strict(b []byte, into any) error {
 	d := json.NewDecoder(bytes.NewReader(b))
@@ -114,21 +104,21 @@ func strict(b []byte, into any) error {
 // Load reads the settings. Everything that is wrong in them is found here, so that a server with a mistake doesn't start.
 // builtin are Nabu's own files, to know what it has.
 func Load(file string, builtin fs.FS) (*Set, error) {
-	b, err := os.ReadFile(file)
+	all, err := entries(file)
 	if err != nil {
 		return nil, err
 	}
-	var settings struct {
-		Schema     string  `json:"$schema"`
-		Extensions []Entry `json:"extensions"`
-	}
-	if err := strict(b, &settings); err != nil {
-		return nil, fmt.Errorf("%s can't be read: %w", file, err)
-	}
 	s, brings := New(), map[string]string{}
-	for _, e := range settings.Extensions {
+	for _, e := range all {
 		dir := e.From
-		if !filepath.IsAbs(dir) {
+		if e.far() {
+			if err := e.sure(); err != nil {
+				return nil, fmt.Errorf("the extension in %s: %w", e.From, err)
+			}
+			if dir = e.place(file); !is(dir) {
+				return nil, fmt.Errorf("the extension in %s is not here yet. Get it with: nabu-server -config %s -fetch", e.From, file)
+			}
+		} else if !filepath.IsAbs(dir) {
 			dir = filepath.Join(filepath.Dir(file), dir)
 		}
 		x, err := read(dir, e)
@@ -145,14 +135,30 @@ func Load(file string, builtin fs.FS) (*Set, error) {
 				return nil, fmt.Errorf("the extension %s: the export %s: %w", x.ID, e.ID, err)
 			}
 		}
-		for _, h := range x.Hooks {
-			if err := s.known(h.Kinds); err != nil {
-				return nil, fmt.Errorf("the extension %s: %s %s: %w", x.ID, h.When, h.On, err)
-			}
+		if err := s.known(x.Checks); err != nil {
+			return nil, fmt.Errorf("the extension %s: checks: %w", x.ID, err)
 		}
 	}
 	return s, nil
 }
+
+// entries are the extensions in the settings, as they are written.
+func entries(file string) ([]Entry, error) {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	var settings struct {
+		Schema     string  `json:"$schema"`
+		Extensions []Entry `json:"extensions"`
+	}
+	if err := strict(b, &settings); err != nil {
+		return nil, fmt.Errorf("%s can't be read: %w", file, err)
+	}
+	return settings.Extensions, nil
+}
+
+func is(file string) bool { _, err := os.Stat(file); return err == nil }
 
 func read(dir string, e Entry) (*Extension, error) {
 	if e.From == "" {
@@ -173,39 +179,20 @@ func read(dir string, e Entry) (*Extension, error) {
 	if err := strict(b, x); err != nil {
 		return nil, fmt.Errorf("extension.json can't be read: %w", err)
 	}
-	x.files, x.options, x.Service = os.DirFS(dir), e.Options, strings.TrimSuffix(cmpOr(e.Service, x.Service), "/")
+	x.files, x.options = os.DirFS(dir), e.Options
 	if len(x.options) == 0 {
 		x.options = json.RawMessage("{}")
-	}
-	if e.Secret != "" {
-		if x.secret = os.Getenv(e.Secret); x.secret == "" {
-			return nil, fmt.Errorf("the variable %s has no secret in it", e.Secret)
-		}
 	}
 	switch {
 	case !name.MatchString(x.ID):
 		return nil, errors.New("id has small letters, numbers and dashes")
 	case x.Title == "" || x.Version == "":
 		return nil, errors.New("title and version are missing")
-	case x.Service == "" && len(x.Hooks)+len(x.Kinds)+len(x.Exports) > 0:
-		return nil, errors.New("it needs a service for its hooks, kinds and exports")
 	}
-	if u, err := url.Parse(x.Service); x.Service != "" && (err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "") {
-		return nil, errors.New("service is an address with http or https")
-	}
-	for _, h := range x.Hooks {
-		if !slices.Contains(whenever, h.When) || !slices.Contains(moments, h.On) {
-			return nil, fmt.Errorf("a hook is before or after one of %s, not %q %q", strings.Join(moments, ", "), h.When, h.On)
-		}
+	if _, err := fs.Stat(x.files, "extension.js"); len(x.Has()) > 0 && err != nil {
+		return nil, errors.New("it needs its code in extension.js, for what it checks and exports")
 	}
 	return x, nil
-}
-
-func cmpOr(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 func (s *Set) add(x *Extension, builtin fs.FS, brings map[string]string) error {
@@ -233,7 +220,7 @@ func (s *Set) add(x *Extension, builtin fs.FS, brings map[string]string) error {
 		if !name.MatchString(e.ID) {
 			return fmt.Errorf("the export %q needs a name with small letters, numbers and dashes", e.ID)
 		}
-		if err := only(e.With, "material"); err != nil {
+		if err := only(e.With, "material", "style"); err != nil {
 			return fmt.Errorf("the export %s: %w", e.ID, err)
 		}
 		x.Exports[i].By, mine = x, append(mine, "export/"+e.ID)
@@ -266,10 +253,10 @@ func (s *Set) add(x *Extension, builtin fs.FS, brings map[string]string) error {
 	return nil
 }
 
-func only(all []string, one string) error {
+func only(all []string, some ...string) error {
 	for _, a := range all {
-		if a != one {
-			return fmt.Errorf("with can have %s, not %s", one, a)
+		if !slices.Contains(some, a) {
+			return fmt.Errorf("with can have %s, not %s", strings.Join(some, " and "), a)
 		}
 	}
 	return nil
@@ -389,14 +376,11 @@ func (k Kind) Needs(content json.RawMessage) (out []string) {
 	return out
 }
 
-// List is what a request can know about the extensions. Where a service is, its options and its secret are not in it.
+// List is what a request can know about the extensions. Its options are not in it.
 func (s *Set) List() []api.Extension {
 	out := []api.Extension{}
 	for _, x := range s.Extensions {
-		a := api.Extension{ID: x.ID, Title: x.Title, About: x.About, Version: x.Version, By: x.By, Licence: x.Licence, Home: x.Home, Replaces: x.Replaces}
-		for _, h := range x.Hooks {
-			a.Hooks = append(a.Hooks, api.Hook{When: h.When, On: h.On, Kinds: h.Kinds})
-		}
+		a := api.Extension{ID: x.ID, Title: x.Title, About: x.About, Version: x.Version, By: x.By, Licence: x.Licence, Home: x.Home, Checks: x.Checks, Replaces: x.Replaces}
 		for _, k := range x.Kinds {
 			a.Kinds = append(a.Kinds, api.Brought{ID: k.ID, Title: k.Title, About: k.About})
 		}

@@ -1,6 +1,6 @@
 # 0014: Extensions, which add to the server and take part in its work
 
-**Accepted**, 26 December 2026, by the owner. The first stage is built. [0015](0015-engine-and-workspaces.md) plans to run extensions inside Nabu, in place of the services here, after a trial. It changes one thing in [0012](0012-what-others-use.md): kinds of document are open now, because there is a second user for them.
+**Accepted**, 26 December 2026, by the owner. **Replaced in part by [0015](0015-engine-and-workspaces.md)**: the trial there worked, so the code of an extension runs inside Nabu. The services, the hooks before and after, and the secrets are gone. The folder, the list in the settings, the kinds, the exports and `replaces` stay as they are here. It changes one thing in [0012](0012-what-others-use.md): kinds of document are open now, because there is a second user for them.
 
 **Why.** A program that builds on Nabu has documents, files and rules of its own. Without a place for them it needs a second store, a second command and a second set of tools for agents, all beside ours. And whoever runs a server wants to change how it works without changing Nabu.
 

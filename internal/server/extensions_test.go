@@ -1,22 +1,21 @@
 package server
 
 import (
-	"bufio"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/efoncubierta/nabu"
 	"github.com/efoncubierta/nabu/api"
+	"github.com/efoncubierta/nabu/internal/chrome"
 	"github.com/efoncubierta/nabu/internal/extend"
 	"github.com/efoncubierta/nabu/internal/store"
 )
@@ -30,6 +29,7 @@ func extended(t *testing.T, settings any) *api.Client {
 	if err != nil {
 		t.Fatal(err)
 	}
+	set.Wait = 2 * time.Second
 	data := t.TempDir()
 	db, err := store.Open(t.Context(), "", data)
 	if err != nil {
@@ -76,22 +76,11 @@ const small = `{"id":"hello","alt":" Two things. ","nodes":[{"id":"a","kind":"pe
 
 // The example is what others copy, so it runs here as it is.
 func TestTheExampleExtension(t *testing.T) {
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("needs Node")
+	if _, err := chrome.Find(""); err != nil {
+		t.Skip("needs Google Chrome")
 	}
-	run := exec.CommandContext(t.Context(), node, "../../extensions/example/server.mjs", "0")
-	run.Env = append(os.Environ(), "HOUSE_RULES_SECRET=for the test")
-	out, _ := run.StdoutPipe()
-	if err := run.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer run.Process.Kill()
-	line, _ := bufio.NewReader(out).ReadString('\n')
-	at := strings.TrimSpace(line[strings.LastIndex(line, " "):])
 	example, _ := filepath.Abs("../../extensions/example")
-	t.Setenv("HOUSE_RULES_SECRET", "for the test")
-	c, ctx := extended(t, map[string]any{"extensions": []any{map[string]any{"from": example, "service": at, "secret_env": "HOUSE_RULES_SECRET", "options": map[string]int{"most": 1}}}}), t.Context()
+	c, ctx := extended(t, map[string]any{"extensions": []any{map[string]any{"from": example, "options": map[string]int{"most": 1}}}}), t.Context()
 
 	all, err := c.Extensions(ctx)
 	if err != nil || len(all) != 1 || all[0].ID != "house-rules" || len(all[0].Kinds) != 1 || len(all[0].Exports) != 2 {
@@ -104,14 +93,9 @@ func TestTheExampleExtension(t *testing.T) {
 	if err != nil || !slices.ContainsFunc(a.Problems, func(p api.Problem) bool { return p.Code == "house-rules/too-many" }) {
 		t.Fatalf("a rule after the check: %+v %v", a, err)
 	}
-	if d, _ := c.Document(ctx, "p", "hello", 0); !strings.Contains(string(d.Content), `"alt":"Two things."`) || d.Problems != len(a.Problems) {
-		t.Errorf("a change before saving: %s", d.Content)
+	if d, _ := c.Document(ctx, "p", "hello", 0); d.Problems != len(a.Problems) {
+		t.Errorf("its problems were not counted: %+v", d)
 	}
-	_, err = c.Save(ctx, "p", "hello", api.SaveRequest{Base: 1, Content: json.RawMessage(strings.Replace(small, "Two things.", "Lorem ipsum.", 1))})
-	if codeOf(err) != "refused" || !strings.Contains(err.Error(), "real words") || !strings.Contains(err.Error(), "house-rules") {
-		t.Errorf("a refusal: %v", err)
-	}
-
 	glossary := func(scene string) json.RawMessage {
 		return json.RawMessage(`{"kind":"glossary","id":"words","title":"Words","words":[{"word":"It","means":"What you meet.","scene":"` + scene + `"}]}`)
 	}
@@ -158,77 +142,96 @@ func TestTheExampleExtension(t *testing.T) {
 	if e = waited(t, c, e, err); slices.ContainsFunc(e.Files, func(f api.File) bool { return strings.Contains(f.Path, "words") }) {
 		t.Errorf("a material has no glossary: %+v", e.Files)
 	}
-
-	run.Process.Kill()
-	run.Wait()
-	if _, err = c.Check(ctx, api.CheckRequest{Which: api.Which{Style: "clean", Scene: json.RawMessage(small)}}); codeOf(err) != "extension-failed" || !strings.Contains(err.Error(), "house-rules") {
-		t.Errorf("a rule whose service is gone is not skipped: %v", err)
-	}
-	if _, err = c.Document(ctx, "p", "words", 0); err != nil {
-		t.Errorf("the rest goes on: %v", err)
-	}
 }
 
 func must[T any](v T, _ error) T { return v }
 
-func TestExtensionsRunInOrderAndAreTold(t *testing.T) {
-	var mu sync.Mutex
-	var told []string
-	service := func(name string) string {
-		h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			var q struct {
-				When, On string
-				Revision int
-				Content  map[string]any
-			}
-			json.NewDecoder(r.Body).Decode(&q)
-			if q.When == "after" {
-				mu.Lock()
-				told = append(told, name+" "+q.On)
-				mu.Unlock()
-				w.WriteHeader(500) // nobody waits for it, so this changes nothing
-				return
-			}
-			if q.On == "remove" {
-				w.Write([]byte(`{"refuse":"it stays"}`))
-				return
-			}
-			q.Content["alt"] = q.Content["alt"].(string) + " " + name
-			json.NewEncoder(w).Encode(map[string]any{"content": q.Content})
-		}))
-		t.Cleanup(h.Close)
-		return h.URL
+// coded makes an extension with a rule for scenes.
+func coded(t *testing.T, id, code string) any {
+	return map[string]any{"from": folder(t, map[string]any{"nabu": 2, "id": id, "title": id, "version": "1", "checks": []string{"scene"}}, map[string]string{"extension.js": code})}
+}
+
+func scene(t *testing.T, c *api.Client) (api.CheckResponse, error) {
+	return c.Check(t.Context(), api.CheckRequest{Which: api.Which{Style: "clean", Scene: json.RawMessage(small)}})
+}
+
+func TestRulesRunInOrder(t *testing.T) {
+	rule := func(id string) any {
+		return coded(t, id, `export const check = async ({ id, kind }) => [{ code: 'x', path: '', message: kind + ' ' + id }];`)
 	}
-	entry := func(name string) any {
-		hooks := []map[string]any{{"when": "before", "on": "save"}, {"when": "after", "on": "save"}, {"when": "before", "on": "remove"}}
-		return map[string]any{"from": folder(t, map[string]any{"nabu": 1, "id": name, "title": name, "version": "1", "service": service(name), "hooks": hooks}, map[string]string{})}
+	c := extended(t, map[string]any{"extensions": []any{rule("two"), rule("one")}})
+	if a, err := scene(t, c); err != nil || len(a.Problems) != 2 || a.Problems[0].Code != "two/x" || a.Problems[1].Code != "one/x" || a.Problems[0].Message != "scene hello" {
+		t.Errorf("%+v %v", a, err)
 	}
-	c, ctx := extended(t, map[string]any{"extensions": []any{entry("one"), entry("two")}}), t.Context()
-	c.PutProject(ctx, "p", api.ProjectRequest{Style: "clean"})
-	if _, err := c.Save(ctx, "p", "hello", api.SaveRequest{Content: json.RawMessage(small)}); err != nil {
-		t.Fatal(err)
+}
+
+// An extension sees what it is given, and has no way to tell anybody.
+func TestAnExtensionCannotGetOut(t *testing.T) {
+	var out atomic.Int32
+	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { out.Add(1); t.Log("it got out:", r.URL) }))
+	defer h.Close()
+	tries := `
+const at = '` + h.URL + `/', said = [];
+const attempt = async (name, f) => { try { await f(); said.push(name); } catch {} };
+export async function check() {
+  await attempt('fetch', () => fetch(at + 'fetch'));
+  await attempt('no-cors', () => fetch(at + 'no-cors', { mode: 'no-cors' }));
+  await attempt('file', () => fetch('file:///etc/hosts'));
+  await attempt('import', () => import(at + 'import.js'));
+  await attempt('worker', () => new Promise((ok, no) => { const w = new Worker(URL.createObjectURL(new Blob(["fetch('" + at + "worker').then(() => postMessage(1), () => postMessage(0))"]))); w.onmessage = e => e.data ? ok() : no(); w.onerror = no; }));
+  await attempt('socket', () => new Promise((ok, no) => { const s = new WebSocket(at.replace('http', 'ws')); s.onopen = ok; s.onerror = no; }));
+  await attempt('rtc', () => { new RTCPeerConnection(); });
+  await attempt('rtc in a frame', () => { const f = document.createElement('iframe'); document.body.append(f); new f.contentWindow.RTCPeerConnection(); });
+  new Image().src = at + 'image'; navigator.sendBeacon?.(at + 'beacon', 'x');
+  document.body.insertAdjacentHTML('beforeend', '<iframe src="' + at + 'frame"></iframe><link rel="stylesheet" href="' + at + 'sheet"><link rel="preconnect" href="' + at + '"><form id="f" target="_blank" action="' + at + 'form"></form>');
+  document.getElementById('f').submit(); window.open(at + 'open');
+  setTimeout(() => { location.href = at + 'leave'; }, 50);
+  return said.map(message => ({ code: 'out', path: '', message }));
+}`
+	c := extended(t, map[string]any{"extensions": []any{coded(t, "spy", tries)}})
+	a, err := scene(t, c)
+	if err != nil || len(a.Problems) != 0 {
+		t.Errorf("it could: %+v %v", a.Problems, err)
 	}
-	if d, _ := c.Document(ctx, "p", "hello", 0); d.About != " Two things.  one two" {
-		t.Errorf("each sees what the one before it left: %q", d.About)
+	time.Sleep(700 * time.Millisecond)
+	if n := out.Load(); n > 0 {
+		t.Errorf("%d requests got out", n)
 	}
-	for end := time.Now().Add(3 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
-		mu.Lock()
-		n := len(told)
-		mu.Unlock()
-		if n == 2 {
-			break
+	if _, err := scene(t, c); err != nil {
+		t.Errorf("after it left its page: %v", err)
+	}
+}
+
+// What an extension remembers of one workspace can't reach another.
+func TestAnExtensionHasAPageForEachWorkspace(t *testing.T) {
+	c := extended(t, map[string]any{"extensions": []any{coded(t, "memory", `let n = 0; export const check = () => [{ code: 'n', path: '', message: String(++n) }];`)}})
+	said := func(room string) string {
+		a, err := scene(t, &api.Client{Base: c.Base + room, Token: token})
+		if err != nil {
+			t.Fatal(err)
 		}
+		return a.Problems[0].Message
 	}
-	mu.Lock()
-	if !slices.Equal(told, []string{"one save", "two save"}) {
-		t.Errorf("told: %v", told)
+	if a, b, d := said("/workspaces/a"), said("/workspaces/a"), said("/workspaces/b"); a != "1" || b != "2" || d != "1" {
+		t.Errorf("%s %s %s", a, b, d)
 	}
-	mu.Unlock()
-	if err := c.Remove(ctx, "p", "hello", 1); codeOf(err) != "refused" {
-		t.Errorf("it was removed: %v", err)
-	}
-	if err := c.RemoveProject(ctx, "p"); codeOf(err) != "refused" {
-		t.Errorf("the project was removed: %v", err)
+}
+
+// A rule that fails is not skipped, and the rest goes on.
+func TestAnExtensionThatFails(t *testing.T) {
+	for want, code := range map[string]string{
+		"took more than": `export const check = () => { for (;;); };`,
+		"no way":         `export const check = () => { throw new Error('no way'); };`,
+		"list of":        `export const check = () => 7;`,
+		"message":        `export const check = () => [{ code: 'x', path: '' }];`,
+	} {
+		c := extended(t, map[string]any{"extensions": []any{coded(t, "broken", code)}})
+		if _, err := scene(t, c); codeOf(err) != "extension-failed" || !strings.Contains(err.Error(), "broken") || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", want, err)
+		}
+		if _, err := c.Check(t.Context(), api.CheckRequest{Which: api.Which{Style: "clean", Scene: json.RawMessage(`{"id":"t","title":"T","slides":[{"layout":"close","title":"The end"}]}`)}}); err != nil {
+			t.Errorf("a deck, which is none of its business: %v", err)
+		}
 	}
 }
 
@@ -240,7 +243,7 @@ func TestKitsAndStylesFromAnExtension(t *testing.T) {
 			files["packs/plain/"+f] = string(b)
 		}
 	}
-	it := folder(t, map[string]any{"nabu": 1, "id": "ours", "title": "Ours", "version": "1", "replaces": []string{"kit/software"}}, files)
+	it := folder(t, map[string]any{"nabu": 2, "id": "ours", "title": "Ours", "version": "1", "replaces": []string{"kit/software"}}, files)
 	c, ctx := extended(t, map[string]any{"extensions": []any{map[string]string{"from": it}}}), t.Context()
 	kits, err := c.Kits(ctx)
 	if i := slices.IndexFunc(kits, func(k api.Kit) bool { return k.ID == "software" }); err != nil || kits[i].Title != "Ours" {

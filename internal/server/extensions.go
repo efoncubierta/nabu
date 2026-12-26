@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/efoncubierta/nabu/api"
 	"github.com/efoncubierta/nabu/internal/engine"
@@ -28,8 +29,15 @@ func (m matter) of() extend.Project {
 	return extend.Project{ID: m.project.ID, Title: m.project.Title, Style: m.look.Style, Lang: m.look.Lang}
 }
 
-func (m matter) event(when, on string) extend.Event {
-	return extend.Event{When: when, On: on, Project: m.of(), ID: m.id, Kind: m.kind, Content: m.content}
+// self is the document as an extension gets it, and used are the ones it uses.
+func (m matter) self() extend.Doc { return extend.Doc{ID: m.id, Kind: m.kind, Content: m.content} }
+
+func (m matter) used() map[string]extend.Doc {
+	all := map[string]extend.Doc{}
+	for id, d := range m.documents {
+		all[id] = doc(d)
+	}
+	return all
 }
 
 // scenes are the pictures among the documents, for the engine.
@@ -112,11 +120,7 @@ func (s *Server) brought(ctx context.Context, m matter) ([]api.Problem, error) {
 	if err != nil {
 		return nil, err
 	}
-	all := map[string]extend.Doc{}
-	for id, d := range m.documents {
-		all[id] = doc(d)
-	}
-	return k.Check(ctx, m.of(), m.id, m.content, all, style)
+	return s.with.Check(ctx, k, m.of(), m.self(), m.used(), style)
 }
 
 // styleFor is the script of a look, for an extension that has to draw with it.
@@ -132,19 +136,14 @@ func (s *Server) styleFor(ctx context.Context, look engine.Look, with []string) 
 	return &extend.Style{Name: name, Script: script}, err
 }
 
-// tell lets the extensions know what happened, without making anybody wait.
-func (s *Server) tell(ctx context.Context, e extend.Event) {
-	if !s.with.Wants(e) {
-		return
+// inside asks the code of an extension. It has a page for each workspace, so what it remembers of one can't reach another.
+func (s *Server) inside(ctx context.Context, x *extend.Extension, alone bool, wait time.Duration, what string, out any, args ...any) error {
+	key := ""
+	if !alone {
+		room, _ := roomOf(ctx)
+		key = x.ID + " " + room
 	}
-	s.busy.Add(1)
-	s.telling.Go(func() { defer s.busy.Add(-1); s.with.Tell(context.WithoutCancel(ctx), e) })
-}
-
-// before asks the extensions that have a say in something. Only before saving can they change it.
-func (s *Server) before(ctx context.Context, e extend.Event) (json.RawMessage, error) {
-	content, _, err := s.with.Run(ctx, e)
-	return content, err
+	return s.engine.Closed(ctx, key, engine.Code{FS: x.Folder(), Has: x.Has()}, wait, what, out, args...)
 }
 
 // exporter finds a kind of files, and says which ones there are if it is not one.
@@ -173,6 +172,7 @@ func (s *Server) ways(kind string) string {
 
 // checkWork is look for an export, with the documents as they were when it was asked for.
 func (s *Server) checkWork(ctx context.Context, w exports.Work, d api.Document) ([]api.Problem, error) {
+	ctx = context.WithValue(ctx, roomKey{}, w.Workspace)
 	all := map[string]api.Document{}
 	for _, x := range w.Documents {
 		if x.ID != d.ID {

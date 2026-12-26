@@ -26,8 +26,16 @@ type Chrome struct {
 
 	mu      sync.Mutex
 	next    int
-	waiting map[int]chan reply
+	waiting map[int]waiter
 	closed  error
+}
+
+// Chrome stops reading a message that is larger than this, and never says so.
+const most = 100 << 20
+
+type waiter struct {
+	reply   chan reply
+	session string
 }
 
 // ErrClosed means the browser is gone.
@@ -46,9 +54,11 @@ type reply struct {
 }
 
 type message struct {
-	ID     int             `json:"id"`
-	Result json.RawMessage `json:"result"`
-	Error  *struct {
+	ID      int             `json:"id"`
+	Method  string          `json:"method"`
+	Session string          `json:"sessionId"`
+	Result  json.RawMessage `json:"result"`
+	Error   *struct {
 		Message string `json:"message"`
 	} `json:"error"`
 }
@@ -94,7 +104,7 @@ func Start(path string) (*Chrome, error) {
 	}
 	childIn.Close()
 	childOut.Close()
-	c := &Chrome{cmd: cmd, profile: profile, to: to, waiting: map[int]chan reply{}}
+	c := &Chrome{cmd: cmd, profile: profile, to: to, waiting: map[int]waiter{}}
 	go c.listen(from)
 	return c, nil
 }
@@ -107,11 +117,24 @@ func (c *Chrome) listen(from io.Reader) {
 			break
 		}
 		var m message
-		if json.Unmarshal(raw[:len(raw)-1], &m) != nil || m.ID == 0 {
+		if json.Unmarshal(raw[:len(raw)-1], &m) != nil {
+			continue
+		}
+		if m.Method == "Inspector.targetCrashed" { // it will never answer
+			c.mu.Lock()
+			for id, w := range c.waiting {
+				if w.session == m.Session {
+					w.reply <- reply{Err: ErrClosed}
+					delete(c.waiting, id)
+				}
+			}
+			c.mu.Unlock()
+		}
+		if m.ID == 0 {
 			continue // an event, not an answer
 		}
 		c.mu.Lock()
-		ch := c.waiting[m.ID]
+		ch := c.waiting[m.ID].reply
 		delete(c.waiting, m.ID)
 		c.mu.Unlock()
 		if ch == nil {
@@ -126,8 +149,8 @@ func (c *Chrome) listen(from io.Reader) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.closed = ErrClosed
-	for id, ch := range c.waiting {
-		ch <- reply{Err: c.closed}
+	for id, w := range c.waiting {
+		w.reply <- reply{Err: c.closed}
 		delete(c.waiting, id)
 	}
 }
@@ -147,8 +170,11 @@ func (c *Chrome) call(ctx context.Context, session, method string, params any, o
 		Method  string `json:"method"`
 		Params  any    `json:"params,omitempty"`
 	}{id, session, method, params})
+	if err == nil && len(body) > most {
+		err = fmt.Errorf("%d MB is more than Chrome takes at once", len(body)>>20)
+	}
 	if err == nil {
-		c.waiting[id] = ch
+		c.waiting[id] = waiter{ch, session}
 		_, err = c.to.Write(append(body, 0))
 	}
 	c.mu.Unlock()
@@ -189,6 +215,7 @@ type Tab struct {
 	chrome  *Chrome
 	session string
 	target  string
+	context string // of a closed page
 }
 
 // Size is a page's size in CSS pixels, and how many real pixels each one has.
@@ -199,17 +226,42 @@ type Size struct {
 
 // Blank opens an empty page.
 func (c *Chrome) Blank(ctx context.Context, url string, size Size) (*Tab, error) {
+	return c.blank(ctx, url, size, "")
+}
+
+// Closed opens an empty page for code that nobody here wrote. It has a profile of its own, and whatever it asks of a network, of this
+// computer too, goes to a proxy that is not there. The policy of the page stops most of that before, but not that it goes to another address.
+func (c *Chrome) Closed(ctx context.Context, url string) (*Tab, error) {
+	var own struct{ BrowserContextID string }
+	if err := c.call(ctx, "", "Target.createBrowserContext", obj{"proxyServer": "http://127.0.0.1:1", "proxyBypassList": "<-loopback>"}, &own); err != nil {
+		return nil, err
+	}
+	return c.blank(ctx, url, Size{1280, 720, 1}, own.BrowserContextID)
+}
+
+func (c *Chrome) blank(ctx context.Context, url string, size Size, own string) (*Tab, error) {
+	// In the background: a page that comes to the front makes Chrome draw the edges in the others in another way.
+	where := obj{"url": "about:blank", "background": true}
+	if own != "" {
+		where["browserContextId"] = own
+	}
 	var target struct{ TargetID string }
-	if err := c.call(ctx, "", "Target.createTarget", obj{"url": "about:blank"}, &target); err != nil {
+	if err := c.call(ctx, "", "Target.createTarget", where, &target); err != nil {
 		return nil, err
 	}
 	var attached struct{ SessionID string }
 	if err := c.call(ctx, "", "Target.attachToTarget", obj{"targetId": target.TargetID, "flatten": true}, &attached); err != nil {
 		return nil, err
 	}
-	t := &Tab{c, attached.SessionID, target.TargetID}
-	if err := t.Resize(ctx, size); err != nil {
+	t := &Tab{c, attached.SessionID, target.TargetID, own}
+	if err := errors.Join(t.Resize(ctx, size), t.call(ctx, "Inspector.enable", nil, nil)); err != nil {
 		return nil, err
+	}
+	if own != "" { // calls between browsers don't use the proxy. Frames get the script too
+		const none = `for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection']) delete globalThis[k];`
+		if err := errors.Join(t.call(ctx, "Page.enable", nil, nil), t.call(ctx, "Page.addScriptToEvaluateOnNewDocument", obj{"source": none}, nil)); err != nil {
+			return nil, err
+		}
 	}
 	return t, t.call(ctx, "Page.navigate", obj{"url": url}, nil)
 }
@@ -255,6 +307,9 @@ func (t *Tab) Stop() {
 	defer cancel()
 	t.call(ctx, "Runtime.terminateExecution", nil, nil)
 	t.chrome.call(ctx, "", "Target.closeTarget", obj{"targetId": t.target}, nil)
+	if t.context != "" { // with every window it opened
+		t.chrome.call(ctx, "", "Target.disposeBrowserContext", obj{"browserContextId": t.context}, nil)
+	}
 }
 
 func (t *Tab) call(ctx context.Context, method string, params, out any) error {

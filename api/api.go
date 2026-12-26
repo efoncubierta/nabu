@@ -246,9 +246,9 @@ type Extension struct {
 	Home     string    `json:"home,omitempty"`
 	Styles   []string  `json:"styles,omitempty"`
 	Kits     []string  `json:"kits,omitempty"`
-	Kinds    []Brought `json:"kinds,omitempty"`   // of document: check, save and export them like Nabu's own
-	Exports  []Brought `json:"exports,omitempty"` // kinds of files
-	Hooks    []Hook    `json:"hooks,omitempty"`
+	Kinds    []Brought `json:"kinds,omitempty"`    // of document: check, save and export them like Nabu's own
+	Exports  []Brought `json:"exports,omitempty"`  // kinds of files
+	Checks   []string  `json:"checks,omitempty"`   // the kinds it has rules for, besides its own
 	Replaces []string  `json:"replaces,omitempty"` // of Nabu's own
 }
 
@@ -258,13 +258,6 @@ type Brought struct {
 	Title string   `json:"title"`
 	About string   `json:"about,omitempty"`
 	Of    []string `json:"of,omitempty"` // for files: the kinds they are made from
-}
-
-// Hook is when an extension takes part: before or after a check, save, render, export or remove.
-type Hook struct {
-	When  string   `json:"when"`
-	On    string   `json:"on"`
-	Kinds []string `json:"kinds,omitempty"`
 }
 
 // Health says who is answering.

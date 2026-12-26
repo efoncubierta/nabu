@@ -213,7 +213,7 @@
         "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "about": {"type": "string"}, "version": {"type": "string"}, "by": {"type": "string"}, "licence": {"type": "string"}, "home": {"type": "string"},
           "styles": {"type": "array", "items": {"type": "string"}}, "kits": {"type": "array", "items": {"type": "string"}}, "replaces": {"type": "array", "items": {"type": "string"}, "description": "Of what Nabu brings itself, such as export/video"},
           "kinds": {"type": "array", "description": "Kinds of document", "items": {"$ref": "#/components/schemas/Brought"}}, "exports": {"type": "array", "description": "Kinds of files", "items": {"$ref": "#/components/schemas/Brought"}},
-          "hooks": {"type": "array", "items": {"type": "object", "properties": {"when": {"enum": ["before", "after"]}, "on": {"enum": ["check", "save", "render", "export", "remove"]}, "kinds": {"type": "array", "items": {"type": "string"}}}}}}
+          "checks": {"type": "array", "items": {"type": "string"}, "description": "Kinds of document it has rules for, besides its own"}}
       },
       "Brought": {
         "type": "object",

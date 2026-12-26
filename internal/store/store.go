@@ -146,6 +146,9 @@ func Open(ctx context.Context, where, folder string) (*Store, error) {
 	case where != "":
 		return nil, errors.New("the database has to be a postgres:// address; without one, Nabu keeps a SQLite file in its data folder")
 	default:
+		if folder, err = filepath.Abs(folder); err != nil {
+			return nil, err
+		}
 		if err := os.MkdirAll(folder, 0o700); err != nil {
 			return nil, err
 		}

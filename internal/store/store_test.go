@@ -172,3 +172,12 @@ func old(t *testing.T, where string) {
 		t.Error("a project went and its history stayed")
 	}
 }
+
+func TestTheFolderCanBeRelative(t *testing.T) {
+	t.Chdir(t.TempDir())
+	s, err := Open(t.Context(), "", "data")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+}

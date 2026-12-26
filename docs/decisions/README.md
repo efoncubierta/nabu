@@ -19,5 +19,5 @@ A decision is never rewritten when it changes. The new one says which it replace
 | [0011](0011-kits-are-data.md) | A kit is data, and a project keeps the version it has | Accepted |
 | [0012](0012-what-others-use.md) | What other programs may use | Accepted |
 | [0013](0013-kits-to-install.md) | Kits are installed, and go together on any style | Accepted |
-| [0014](0014-extensions.md) | Extensions, which add to the server and take part in its work | First stage built |
-| [0015](0015-engine-and-workspaces.md) | An engine that keeps nothing, and workspaces on top | Accepted, steps 1 and 2 built |
+| [0014](0014-extensions.md) | Extensions, which add to the server and take part in its work | Replaced in part by 0015 |
+| [0015](0015-engine-and-workspaces.md) | An engine that keeps nothing, and workspaces on top | Accepted, steps 1 to 3 built |

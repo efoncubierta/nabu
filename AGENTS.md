@@ -51,7 +51,7 @@ Nabu makes diagrams, animations, slides and video from one description: one engi
 - Change a value in the pack's `tokens.json`, never in CSS or code. The motion constants must match the motion tokens; a test checks it.
 - Every drawing is a pure function of its inputs, and every animation a pure function of time. No clocks, random numbers or page state inside a drawing.
 - TypeScript for what runs in a browser. Go for everything else.
-- What only one user of Nabu needs is an extension, not a change here: see `docs/runbooks/make-an-extension.md`. The core never names one, and a message to its service only changes with `extend.Format`.
+- What only one user of Nabu needs is an extension, not a change here: see `docs/runbooks/make-an-extension.md`. The core never names one, and what its code gets and gives only changes with `extend.Format`. It runs in `chrome.Closed`, and nothing may open that page to a network.
 - The engine keeps nothing and never looks anything up: what it needs comes in the request. What is saved is reached only through `saved` in `internal/server/workspaces.go`, so that no workspace can see another.
 - Everything Nabu can do is a request to the API. `internal/cli` and `internal/mcpserver` hold no rules.
 - A material that was made has to keep working. If its files change, change `Format` and what the player reads, together.

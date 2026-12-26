@@ -27,6 +27,7 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 	works := f.String("folder", ".", "folder with styles and kits of your own, in packs/ and kits/")
 	keep := f.Bool("workspaces", os.Getenv("NABU_WORKSPACES") != "off", "keep projects and kits; without it every request has to be complete. Also NABU_WORKSPACES=off")
 	data := f.String("data", local.Data(), "folder for what is saved; also NABU_DATA")
+	fetch := f.Bool("fetch", false, "get the extensions of the settings that come from an address, and stop")
 	idle := f.Duration("idle", 0, "stop after this long without a request; 0 never does")
 	state := f.String("state", "", "file to write the address and token to, for the nabu command")
 	from := f.String("source", os.Getenv("NABU_SOURCE"), "use the engine in this checkout of Nabu, to work on it")
@@ -73,6 +74,12 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 				return err
 			}
 		}
+	}
+	if *fetch {
+		if *settings == "" {
+			return errors.New("-fetch needs the settings: -config <file>")
+		}
+		return extend.Fetch(ctx, *settings, http.DefaultClient)
 	}
 	with := extend.New()
 	if *settings != "" {

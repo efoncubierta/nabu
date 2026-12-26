@@ -1,6 +1,6 @@
 # Make an extension
 
-For a kind of document, a kind of files, or a rule that Nabu doesn't have, without changing Nabu. If all you want is a kit, [install it](make-a-kit.md): an extension is for whoever runs the server. [Decision 0014](../decisions/0014-extensions.md) says why it works like this.
+For a kind of document, a kind of files, or a rule that Nabu doesn't have, without changing Nabu. If all you want is a kit, [install it](make-a-kit.md): an extension is for whoever runs the server. [Decision 0015](../decisions/0015-engine-and-workspaces.md) says why it works like this.
 
 `extensions/example` is a whole one, and the tests run it. Copy it.
 
@@ -9,55 +9,69 @@ For a kind of document, a kind of files, or a rule that Nabu doesn't have, witho
 | File | |
 |---|---|
 | `extension.json` | What it is and what it brings |
+| `extension.js` | Its code. Not needed if there are only kits and styles |
 | `kits/*.json`, `packs/<style>/` | Kits and styles |
-| `kinds/<kind>.json` | The format of a kind of document, in JSON Schema. Nabu checks it, so your service only gets documents that follow it |
+| `kinds/<kind>.json` | The format of a kind of document, in JSON Schema. Nabu checks it, so your code only gets documents that follow it |
 | `kinds/<kind>.md`, `kinds/<kind>.example.json` | How to write one, for people and agents |
 
-`extension.json` has `nabu: 1`, `id`, `title`, `about` and `version`, and if they apply `by`, `licence`, `home` and:
+`extension.json` has `nabu: 2`, `id`, `title`, `about` and `version`, and if they apply `by`, `licence`, `home` and:
 
-- `service`: where your program answers. Not needed if there are only kits and styles.
-- `hooks`: `{ "when": "before", "on": "save", "kinds": ["scene"] }`. `when` is before or after; `on` is check, save, render, export or remove. Without `kinds` it is for all of them.
-- `kinds`: `id`, `title`, `about`. `uses` says where the ids of other documents are, such as `/words/*/scene`: Nabu sends those along, and doesn't let them be removed. `"with": ["style"]` also sends the style, as a script.
-- `exports`: `id`, `title`, `about`, and `of`, the kinds it is made from. `"with": ["material"]` also sends the files that Nabu makes for a web page: scenes, pictures and style.
+- `checks`: the kinds of document it has rules for, besides its own, such as `["scene"]`.
+- `kinds`: `id`, `title`, `about`. `uses` says where the ids of other documents are, such as `/words/*/scene`: Nabu sends those along, and doesn't let them be removed. `"with": ["style"]` also gives the style, ready to draw.
+- `exports`: `id`, `title`, `about`, and `of`, the kinds it is made from. `"with": ["material"]` also gives the files that Nabu makes for a web page: scenes, pictures and style. `style` is possible here too.
 - `replaces`: what it takes the place of, such as `["export/video"]`.
 
 A document of your kind says so: `"kind": "glossary"`. From the format, Nabu understands `$ref`, `type`, `const`, `enum`, `anyOf`, `properties`, `required`, `additionalProperties`, `items`, `minItems` and `maxItems`. Check the rest yourself.
 
-## The service
+## The code
 
-Any language. It gets a `POST` with JSON and answers `200` with JSON. Every message has `nabu`, `options` (from the settings) and `project` (`id`, `title`, `style`, `lang`).
+A module that gives one or two functions. They can be `async`.
 
-| Address | Gets | Answers |
+| Function | Gets | Gives |
 |---|---|---|
-| `/hook` | `when`, `on`, `id`, `kind`, `revision`, `content`; for an export, `export` and `documents` | `{}`, or `refuse` with a sentence, or `content` (before save), or `problems` (after check) |
-| `/check` | `id`, `kind`, `content`, `documents` by id, `style` (`name`, `script`) | `problems`: each has `code`, `path` (a JSON Pointer) and `message` |
-| `/export` | `export`, `request`, `documents` (first the one asked for, then what it uses), `material` | `files`: each has `path` and `data` in base64. Or `error`, a sentence |
+| `check` | `kind`, `id`, `content`, `documents` by id, `style` (`name`, `kit`) | A list of problems: each has `code`, `path` (a JSON Pointer) and `message` |
+| `make` | `export`, `request`, `documents` (first the one asked for, then what it uses), `material`, `style` | A list of files: each has `path` and `data`, a text or a `Uint8Array` |
 
-- A problem with the code `shape` means that the document can't be kept. Any other is saved and told.
-- There are 10 seconds for a hook or a check, and 10 minutes for an export.
-- If you don't answer, the request fails and names you. After a save, render, export or remove you are only told: once, and nobody waits.
-- An answer with a field that Nabu doesn't know is a mistake, and fails.
+Both also get `options` (from the settings) and `project` (`id`, `title`, `style`, `lang`). The files in `material` are `path` and `data`, always a `Uint8Array`.
+
+- **It runs in a closed page of a browser**: there is no network, no disk and no Node. What needs those is for the program that uses Nabu.
+- **It can import** its own files, `nabu`, `nabu/player.css` and `nabu/slides.css`. `nabu` is [the library](../decisions/0012-what-others-use.md) of the server it runs in, so they never differ. A `.css`, `.html`, `.svg`, `.txt` or `.md` gives its text. To use anything else, or TypeScript with packages, build it into one `extension.js` first and leave `nabu` out of it.
+- A problem with the code `shape` means that a document of your kind can't be kept. Any other is saved and told, with the name of your extension in front.
+- To refuse an export, throw an error with a sentence that helps.
+- There are 10 seconds for a check and 10 minutes for an export, and 100 MB for its files.
+- If your code fails, the request fails and names you.
+- **Remember nothing.** Each workspace has a page of its own, and Nabu closes it when it wants to.
 
 ## The settings
 
 A file, given to the server with `-config` or `NABU_CONFIG`:
 
 ```json
-{ "extensions": [{ "from": "extensions/example", "service": "http://127.0.0.1:4400", "secret_env": "HOUSE_RULES_SECRET", "options": { "most": 6 } }] }
+{ "extensions": [{ "from": "extensions/example", "options": { "most": 6 } }] }
 ```
 
-`from` starts where the file is. `service` is only needed if it is not where the extension says. The secret is in the variable, never in the file, and arrives as `Authorization: Bearer …`. **Ask for it if your service can do any harm**: any web page open on the same computer can send a request to a local port, and a style is a script.
+`from` is a folder, from where the file is, or the address of a `.tar.gz` with that folder in it:
 
-They run in the order of the list. To see it work, in two terminals:
+```json
+{ "extensions": [{ "from": "https://example.com/house-rules-2.0.0.tar.gz", "version": "2.0.0", "sha256": "…" }] }
+```
+
+**Read the code before you write its checksum down**: `shasum -a 256 <file>` gives it. Then get what the file lists. It goes to `.extensions`, beside the file:
 
 ```bash
-node extensions/example/server.mjs
+nabu-server -config nabu.json -fetch
 ```
+
+A server never fetches by itself, and doesn't start if one is missing. The rules run in the order of the list. To see it work:
 
 ```bash
 NABU_CONFIG=nabu.json nabu extensions
 ```
 
-If a server for this folder was already running, the new settings wait until it stops, after ten minutes without work.
+If a server for this folder was already running, the new settings wait until it stops, after ten minutes without work. A change in `extension.js` is seen at once.
 
-**It worked if** `nabu extensions` lists it, `nabu style clean -for <kind>` shows your guide, and with your service stopped the checks fail and name it.
+**It worked if** `nabu extensions` lists it, `nabu style clean -for <kind>` shows your guide, and `nabu check` tells the problems of your rules.
+
+## From version 1
+
+Version 1 had a service instead of code. `/check` and `/export` are now `check` and `make`, and give a list without anything around it. A hook after `check` is `checks` and the same function. There are no other hooks: what happens before and after belongs to the program that asks Nabu.

@@ -42,8 +42,7 @@ type Server struct {
 	exports *exports.Exports
 	last    atomic.Int64
 	busy    atomic.Int64
-	with    *extend.Set    // Nabu's own kinds and exports, and those of the extensions
-	telling sync.WaitGroup // extensions that are being told something
+	with    *extend.Set // Nabu's own kinds and exports, and those of the extensions
 	mu      sync.Mutex
 	fine    map[[32]byte]bool // kits that were sent, and can be drawn
 }
@@ -54,6 +53,7 @@ const biggest = 8 << 20 // of a request, in bytes. A complete one has every kit 
 func New(source fs.FS, folder, data string, db *store.Store, token, version string, with *extend.Set) *Server {
 	s := &Server{Token: token, Folder: folder, Version: version, source: source, store: db, with: with, fine: map[[32]byte]bool{}}
 	s.engine = engine.New(source, folder, with.Files()...)
+	with.Run = s.inside
 	s.exports = exports.New(s.engine, source, filepath.Join(data, "exports"))
 	s.exports.Check = s.checkWork
 	s.last.Store(time.Now().UnixNano())
@@ -62,7 +62,6 @@ func New(source fs.FS, folder, data string, db *store.Store, token, version stri
 
 func (s *Server) Close() {
 	s.exports.Close()
-	s.telling.Wait()
 	s.engine.Close()
 }
 
@@ -389,9 +388,6 @@ func (s *Server) check(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.before(r.Context(), m.event("before", "check")); err != nil {
-		return nil, err
-	}
 	return s.look(r.Context(), m, q.Fix)
 }
 
@@ -414,7 +410,7 @@ func (s *Server) look(ctx context.Context, m matter, fix bool) (a api.CheckRespo
 		return a, err
 	}
 	if undrawable("", a.Problems) == nil { // what can't be read is not worth an opinion
-		_, more, err := s.with.Run(ctx, m.event("after", "check"))
+		more, err := s.with.Rules(ctx, m.of(), m.self(), m.used())
 		if err != nil {
 			return a, err
 		}
@@ -460,9 +456,6 @@ func (s *Server) render(r *http.Request) (any, error) {
 		return nil, bad("all steps on one sheet is a PNG, and has no step")
 	}
 	ctx := r.Context()
-	if _, err := s.before(ctx, m.event("before", "render")); err != nil {
-		return nil, err
-	}
 	var wrong []api.Problem
 	if err := s.engine.Ask(ctx, look, "blocked", &wrong, nil, content, scenes); err != nil {
 		return nil, err
@@ -472,11 +465,7 @@ func (s *Server) render(r *http.Request) (any, error) {
 	}
 	var a api.RenderResponse
 	if q.Format == "outline" {
-		err := s.engine.Ask(ctx, look, "outline", &a.Outline, nil, content, scenes)
-		if err == nil {
-			s.tell(ctx, m.event("after", "render"))
-		}
-		return &a, err
+		return &a, s.engine.Ask(ctx, look, "outline", &a.Outline, nil, content, scenes)
 	}
 	var steps struct{ Steps []any }
 	if err := s.engine.Ask(ctx, look, "outline", &steps, nil, content, scenes); err != nil {
@@ -502,8 +491,5 @@ func (s *Server) render(r *http.Request) (any, error) {
 		return err
 	}, content, how, scenes)
 	a.Width, a.Height, a.Alt = shown.Width, shown.Height, shown.Alt
-	if err == nil {
-		s.tell(ctx, m.event("after", "render"))
-	}
 	return a, err
 }

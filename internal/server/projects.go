@@ -148,15 +148,9 @@ func (s *Server) removeProject(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	e := matter{project: p, look: engine.Look{Style: p.Style, Lang: p.Lang}, id: p.ID, kind: "project"}.event("before", "remove")
-	if _, err := s.before(r.Context(), e); err != nil {
-		return nil, err
-	}
 	if err := db.RemoveProject(r.Context(), p.ID); err != nil {
 		return nil, err
 	}
-	e.When = "after"
-	s.tell(r.Context(), e)
 	return map[string]string{"removed": p.ID}, nil
 }
 
@@ -228,11 +222,6 @@ func (s *Server) save(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	before := matter{look: look, project: p, id: id, kind: s.with.KindOf(q.Content), content: q.Content}.event("before", "save")
-	before.Revision = q.Base
-	if q.Content, err = s.before(ctx, before); err != nil {
-		return nil, err
-	}
 	d, err := s.read(q.Content)
 	if err != nil {
 		return nil, err
@@ -277,9 +266,6 @@ func (s *Server) save(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	after := m.event("after", "save")
-	after.Revision = n
-	s.tell(ctx, after)
 	out := api.SaveResponse{ID: id, Kind: d.Kind, Revision: n, CheckResponse: a}
 	others, err := s.users(ctx, p.ID, id)
 	if err != nil {
@@ -351,22 +337,11 @@ func (s *Server) remove(r *http.Request) (any, error) {
 		}
 		return nil, &api.Error{Status: 409, Code: "in-use", Message: id + " is used in " + strings.Join(by, ", ") + ". Take it out of there first"}
 	}
-	p, err := db.Project(r.Context(), project)
-	if err != nil {
-		return nil, err
-	}
-	e := matter{look: engine.Look{Style: p.Style, Lang: p.Lang}, project: p, id: id, kind: d.Kind, content: d.Content}.event("before", "remove")
-	e.Revision = d.Revision
-	if _, err := s.before(r.Context(), e); err != nil {
-		return nil, err
-	}
 	d.Content, d.Problems = nil, 0
 	n, err := db.Save(r.Context(), project, d, base)
 	if err != nil {
 		return nil, err
 	}
-	e.When, e.Revision, e.Content = "after", n, nil
-	s.tell(r.Context(), e)
 	return api.Revision{Revision: n, Removed: true}, nil
 }
 
@@ -454,21 +429,16 @@ func (s *Server) begin(ctx context.Context, q api.ExportRequest, p api.Project, 
 			return nil, bad("bad-option", "%s is made from a %s, and %s is a %s", q.Kind, strings.Join(x.Of, " or "), d.ID, d.Kind)
 		}
 	}
-	e := matter{look: look, project: p}.event("before", "export")
-	e.Export, e.Of = &api.Export{Project: p.ID, Kind: q.Kind}, docs(w.Documents)
-	if _, err := s.before(ctx, e); err != nil {
-		return nil, err
-	}
 	if x.By != nil {
-		where := e.Project
+		style, err := s.styleFor(ctx, look, x.With)
+		if err != nil {
+			return nil, err
+		}
+		where := matter{look: look, project: p}.of()
 		w.With = slices.Contains(x.With, "material")
 		w.Make = func(ctx context.Context, material []extend.File) ([]extend.File, error) {
-			return x.Make(ctx, where, q, docs(w.Documents), material)
+			return s.with.Make(ctx, x, where, q, docs(w.Documents), material, style)
 		}
-	}
-	w.Ready = func(made api.Export) {
-		e.When, e.Export = "after", &made
-		s.tell(context.WithoutCancel(ctx), e)
 	}
 	return s.exports.Start(w)
 }

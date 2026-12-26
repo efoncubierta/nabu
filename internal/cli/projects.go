@@ -256,8 +256,8 @@ func (c *command) extensions(args []string) (int, error) {
 		for _, k := range x.Kits {
 			fmt.Fprintf(c.out, "  kit %s\n", k)
 		}
-		for _, h := range x.Hooks {
-			fmt.Fprintf(c.out, "  takes part %s %s\n", h.When, h.On)
+		for _, k := range x.Checks {
+			fmt.Fprintf(c.out, "  rules for %s\n", k)
 		}
 	}
 	return fine, nil

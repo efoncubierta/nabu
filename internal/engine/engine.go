@@ -257,8 +257,24 @@ func (e *Engine) Ask(ctx context.Context, look Look, what string, out any, then 
 	if err != nil {
 		return err
 	}
+	js, err := Call(what, args...)
+	if err != nil {
+		return err
+	}
 	// Two people can have a kit with the same name, so a page is known by what is in the kits.
-	p := e.take(fmt.Sprintf("%s %x", pack.name, sha256.Sum256([]byte(pack.extra))))
+	key := fmt.Sprintf("%s %x", pack.name, sha256.Sum256([]byte(pack.extra)))
+	return e.in(ctx, key, e.stamp(pack), func(ctx context.Context) (*chrome.Tab, error) { return e.open(ctx, pack) }, func(tab *chrome.Tab) error {
+		err := tab.Eval(ctx, js, out)
+		if err == nil && then != nil {
+			err = then(ctx, tab)
+		}
+		return err
+	})
+}
+
+// in does something in the page with this key, which is opened if it is not there, or if its stamp was another one.
+func (e *Engine) in(ctx context.Context, key, stamp string, open func(context.Context) (*chrome.Tab, error), do func(*chrome.Tab) error) (err error) {
+	p := e.take(key)
 	defer e.leave(p)
 	for _, place := range []chan struct{}{p.busy, e.room} {
 		select {
@@ -268,26 +284,23 @@ func (e *Engine) Ask(ctx context.Context, look Look, what string, out any, then 
 			return context.Cause(ctx)
 		}
 	}
-
-	stamp := e.stamp(pack)
-	if p.tab == nil || p.stamp != stamp {
-		if p.tab != nil {
+	if p.tab != nil {
+		var there bool // its own code can have taken it somewhere else
+		if err := p.tab.Eval(ctx, "'nabu' in window", &there); err != nil || !there || p.stamp != stamp {
 			p.tab.Stop()
 			p.tab = nil
 		}
-		if p.tab, err = e.open(ctx, pack); err != nil {
+	}
+	if p.tab == nil {
+		if p.tab, err = open(ctx); err != nil {
+			if ctx.Err() != nil {
+				err = context.Cause(ctx)
+			}
 			return err
 		}
 		p.stamp = stamp
 	}
-	js, err := Call(what, args...)
-	if err != nil {
-		return err
-	}
-	err = p.tab.Eval(ctx, js, out)
-	if err == nil && then != nil {
-		err = then(ctx, p.tab)
-	}
+	err = do(p.tab)
 	if ctx.Err() != nil || errors.Is(err, chrome.ErrClosed) { // the page is stuck or gone, so the next question gets a new one
 		p.tab.Stop()
 		p.tab = nil
@@ -298,34 +311,50 @@ func (e *Engine) Ask(ctx context.Context, look Look, what string, out any, then 
 	return err
 }
 
-func (e *Engine) open(ctx context.Context, pack dressed) (*chrome.Tab, error) {
-	script, err := e.bundle(pack)
-	if err != nil {
-		return nil, err
-	}
+// browser gives the one that is running, or starts it.
+func (e *Engine) browser() (*chrome.Chrome, error) {
 	e.mu.Lock()
+	defer e.mu.Unlock()
 	if e.chrome != nil && e.chrome.Gone() {
 		e.chrome.Close()
 		e.chrome = nil
 	}
 	if e.chrome == nil {
-		if e.chrome, err = chrome.Start(""); err != nil {
-			e.mu.Unlock()
+		c, err := chrome.Start("")
+		if err != nil {
 			return nil, &nabuapi.Error{Status: 503, Code: "no-chrome", Message: err.Error()}
 		}
+		e.chrome = c
 	}
-	c := e.chrome
-	e.mu.Unlock()
+	return e.chrome, nil
+}
+
+const loaded = `document.readyState === 'complete' && !!document.getElementById('stage')`
+
+// blank is the address of an empty page with a policy.
+func blank(policy string) string {
+	return `data:text/html;charset=utf-8,<!doctype html><html lang="en"><head><meta http-equiv="Content-Security-Policy" content="` + policy + `"></head><body><div id="stage"></div></body></html>`
+}
+
+func (e *Engine) open(ctx context.Context, pack dressed) (*chrome.Tab, error) {
+	script, err := e.bundle(pack)
+	if err != nil {
+		return nil, err
+	}
+	c, err := e.browser()
+	if err != nil {
+		return nil, err
+	}
 	// The page may load nothing, or only fonts if the style has none of its own. Whatever is in a scene can't call anybody.
 	policy := "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src data:"
 	if _, err := fs.Stat(pack, "fonts/fonts.css"); err != nil {
 		policy = "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src data:; connect-src https://fonts.googleapis.com https://fonts.gstatic.com"
 	}
-	tab, err := c.Blank(ctx, `data:text/html;charset=utf-8,<!doctype html><html lang="en"><head><meta http-equiv="Content-Security-Policy" content="`+policy+`"></head><body><div id="stage"></div></body></html>`, chrome.Size{Width: 1280, Height: 720, Scale: 1})
+	tab, err := c.Blank(ctx, blank(policy), chrome.Size{Width: 1280, Height: 720, Scale: 1})
 	if err != nil {
 		return nil, err
 	}
-	if err := tab.Until(ctx, `document.readyState === 'complete' && !!document.getElementById('stage')`); err != nil {
+	if err := tab.Until(ctx, loaded); err != nil {
 		return nil, err
 	}
 	return tab, tab.Eval(ctx, script+"\ntrue", nil)
@@ -368,7 +397,7 @@ func Call(what string, args ...any) (string, error) {
 
 // Player is the script that shows materials in a web page. It works with every style.
 func (e *Engine) Player() (string, error) {
-	return e.build(nil, `export * from 'nabu:packages/player/src/index.ts';`, api.FormatESModule, true)
+	return e.build(nil, "pack", `export * from 'nabu:packages/player/src/index.ts';`, api.FormatESModule, true)
 }
 
 // ready gets the style of a script ready, with its kits and its language. The JSON is a text that the page parses, so that nothing in it can be code.
@@ -387,7 +416,7 @@ func (e *Engine) Script(ctx context.Context, look Look) (string, map[string][]by
 	if err != nil {
 		return "", nil, err
 	}
-	js, err := e.build(pack, `import { kit } from 'pack:src/kit.js'; import { dress, join } from 'nabu:packages/engine/src/kits.ts'; `+pack.ready()+` export { kit };`, api.FormatESModule, true)
+	js, err := e.build(pack, "pack", `import { kit } from 'pack:src/kit.js'; import { dress, join } from 'nabu:packages/engine/src/kits.ts'; `+pack.ready()+` export { kit };`, api.FormatESModule, true)
 	return js, fonts, err
 }
 
@@ -416,7 +445,7 @@ func (e *Engine) Talk(ctx context.Context, look Look, scenes, words, decks any) 
 	if faced, err = faces(pack); err != nil {
 		return "", "", "", err
 	}
-	script, err = e.build(pack, fmt.Sprintf(`import { kit } from 'pack:src/kit.js'; import { connect } from 'nabu:packages/engine/src/index.ts'; import { dress, join } from 'nabu:packages/engine/src/kits.ts';
+	script, err = e.build(pack, "pack", fmt.Sprintf(`import { kit } from 'pack:src/kit.js'; import { connect } from 'nabu:packages/engine/src/index.ts'; import { dress, join } from 'nabu:packages/engine/src/kits.ts';
 `+strings.ReplaceAll(pack.ready(), "%", "%%")+`
 window[%s] = connect(kit, %s, %s, %s, false);`, parts...), api.FormatIIFE, true)
 	return script, faced, about.Namespace, err
@@ -483,7 +512,7 @@ func (e *Engine) bundle(pack dressed) (string, error) {
 	}
 	entry := fmt.Sprintf(`import { kit } from 'pack:src/kit.js'; import { host } from 'nabu:apps/host/src/host.ts';
 window.nabu = host(kit, JSON.parse(%s), %s, %s, { scene: JSON.parse(%s), board: JSON.parse(%s), deck: JSON.parse(%s), kit: JSON.parse(%s) }, %s, %s, () => { %s }, JSON.parse(%s));`, append(parts, string(inside), string(stage), string(extra))...)
-	return e.build(pack, entry, api.FormatIIFE, false)
+	return e.build(pack, "pack", entry, api.FormatIIFE, false)
 }
 
 // Fonts are the files in a style's fonts folder. A style without one gets its fonts from the web.
@@ -514,15 +543,21 @@ func faces(pack fs.FS) (string, error) {
 	}), nil
 }
 
-// build joins modules into one script. An entry can import from nabu: and pack:.
-func (e *Engine) build(pack fs.FS, entry string, format api.Format, small bool) (string, error) {
-	files := map[string]fs.FS{"nabu": e.source, "pack": pack}
+// loaders say what an import gives. A text is its content.
+var loaders = map[string]api.Loader{".ts": api.LoaderTS, ".json": api.LoaderJSON, ".css": api.LoaderText, ".txt": api.LoaderText, ".html": api.LoaderText, ".svg": api.LoaderText, ".md": api.LoaderText}
+
+// public are the parts of Nabu that an extension can import, as in the library.
+var public = map[string]string{"nabu": "packages/engine/src/public.ts", "nabu/player.css": "packages/engine/src/player.css", "nabu/slides.css": "packages/engine/src/slides.css"}
+
+// build joins modules into one script. An entry can import from nabu: and from own, by its name.
+func (e *Engine) build(own fs.FS, name, entry string, format api.Format, small bool) (string, error) {
+	files := map[string]fs.FS{"nabu": e.source, name: own}
 	r := api.Build(api.BuildOptions{
 		Stdin: &api.StdinOptions{Contents: entry, Loader: api.LoaderJS}, Bundle: true, Format: format, Target: api.ES2022, Charset: api.CharsetUTF8, LogLevel: api.LogLevelSilent,
 		MinifyWhitespace: small, MinifyIdentifiers: small, MinifySyntax: small,
 		Plugins: []api.Plugin{{Name: "nabu", Setup: func(b api.PluginBuild) {
 			b.OnResolve(api.OnResolveOptions{Filter: `.*`}, func(a api.OnResolveArgs) (api.OnResolveResult, error) {
-				if rest, ok := strings.CutPrefix(a.Path, "nabu/engine/"); ok {
+				if rest, ok := strings.CutPrefix(a.Path, "nabu/engine/"); ok && name == "pack" {
 					return api.OnResolveResult{Path: "packages/engine/src/" + rest, Namespace: "nabu"}, nil
 				}
 				if ns, rest, ok := strings.Cut(a.Path, ":"); ok && files[ns] != nil {
@@ -531,16 +566,20 @@ func (e *Engine) build(pack fs.FS, entry string, format api.Format, small bool) 
 				if strings.HasPrefix(a.Path, ".") {
 					return api.OnResolveResult{Path: path.Join(path.Dir(a.Importer), a.Path), Namespace: a.Namespace}, nil
 				}
-				return api.OnResolveResult{}, fmt.Errorf("a style can only import its own files and nabu/engine, not %s", a.Path)
+				if name == "pack" {
+					return api.OnResolveResult{}, fmt.Errorf("a style can only import its own files and nabu/engine, not %s", a.Path)
+				}
+				if public[a.Path] != "" {
+					return api.OnResolveResult{Path: public[a.Path], Namespace: "nabu"}, nil
+				}
+				return api.OnResolveResult{}, fmt.Errorf("an extension can only import its own files and nabu, not %s", a.Path)
 			})
 			for ns, f := range files {
 				b.OnLoad(api.OnLoadOptions{Filter: `.*`, Namespace: ns}, func(a api.OnLoadArgs) (api.OnLoadResult, error) {
 					text, err := fs.ReadFile(f, a.Path)
-					s, loader := string(text), api.LoaderJS
-					if strings.HasSuffix(a.Path, ".ts") {
-						loader = api.LoaderTS
-					} else if strings.HasSuffix(a.Path, ".css") {
-						loader = api.LoaderText
+					s, loader := string(text), loaders[path.Ext(a.Path)]
+					if loader == api.LoaderNone {
+						loader = api.LoaderJS
 					}
 					return api.OnLoadResult{Contents: &s, Loader: loader}, err
 				})
@@ -553,7 +592,7 @@ func (e *Engine) build(pack fs.FS, entry string, format api.Format, small bool) 
 		if m.Location != nil {
 			at = fmt.Sprintf(" (%s:%d)", m.Location.File, m.Location.Line)
 		}
-		return "", fmt.Errorf("the style can't be built: %s%s", m.Text, at)
+		return "", fmt.Errorf("the %s can't be built: %s%s", map[string]string{"pack": "style"}[name]+strings.TrimPrefix(name, "pack"), m.Text, at)
 	}
 	return string(r.OutputFiles[0].Contents), nil
 }

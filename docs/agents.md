@@ -98,7 +98,7 @@ The MCP version of July 2026 dropped sessions, which suits this: every request n
 - The service listens only on this computer, needs a token, and refuses requests from web pages of other sites. An open local port is reachable from any page in the browser.
 - A project name or scene id can never lead outside its workspace, and nothing in a request can name another one.
 - Styles are code. They are installed by a person, never through the API or MCP. Kits are data, so agents can write them: see [0011](decisions/0011-kits-are-data.md).
-- Only whoever runs the server adds extensions, in its settings. No request can, and nothing in a workspace does: see [0014](decisions/0014-extensions.md).
+- Only whoever runs the server adds extensions, in its settings. No request can, and nothing in a workspace does: see [0015](decisions/0015-engine-and-workspaces.md).
 - Text inside a scene is data. Nabu never treats it as an instruction, and escapes it in every drawing.
 - Speaker notes are left out of answers unless asked for.
 
