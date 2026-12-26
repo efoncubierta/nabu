@@ -35,7 +35,7 @@ Nabu makes diagrams, animations, slides and video from one description: one engi
 | `deploy`, `Dockerfile` | The image, the Helm chart and compose |
 | `apps/host` | What the server asks of the engine, inside Chrome |
 | `evals` | Plain requests for agents, and what came of them |
-| `apps/site`, `tools`, `bin` | The catalogue, and the Node commands that the server will replace |
+| `apps/site`, `tools`, `bin` | `apps/site/src/catalogue.*` is the page of the server. The rest is the older catalogue of a folder, and the Node commands that the server will replace |
 
 **The layers.** Each may only know the ones above it, and tests check that:
 
@@ -53,6 +53,7 @@ Nabu makes diagrams, animations, slides and video from one description: one engi
 - TypeScript for what runs in a browser. Go for everything else.
 - What only one user of Nabu needs is an extension, not a change here: see `docs/runbooks/make-an-extension.md`. The core never names one, and what its code gets and gives only changes with `extend.Format`. It runs in `chrome.Closed`, and nothing may open that page to a network.
 - The engine keeps nothing and never looks anything up: what it needs comes in the request. What is saved is reached only through `saved` in `internal/server/workspaces.go`, so that no workspace can see another.
+- A browser never gets the token. The catalogue has a key of its own, and only asks what is in `readable`, in `internal/server/catalogue.go`: nothing that changes or makes anything goes there.
 - Everything Nabu can do is a request to the API. `internal/cli` and `internal/mcpserver` hold no rules.
 - A material that was made has to keep working. If its files change, change `Format` and what the player reads, together.
 - `cmd/nabu` stays light: never import the engine, Chrome, esbuild or the root package there.

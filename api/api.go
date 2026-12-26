@@ -5,13 +5,18 @@ package api
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Spec describes the API in OpenAPI.
@@ -266,6 +271,7 @@ type Health struct {
 	Version    string `json:"version"`
 	Folder     string `json:"folder"`     // that it works on
 	Workspaces bool   `json:"workspaces"` // whether it keeps anything
+	Catalogue  bool   `json:"catalogue"`  // whether there is a page to look at what it has, at /catalogue/
 }
 
 // Error is what the server answers when it can't do something.
@@ -474,4 +480,13 @@ func (c *Client) Export(ctx context.Context, id string) (e Export, err error) {
 // File gives one file of an export.
 func (c *Client) File(ctx context.Context, export, path string) (b []byte, err error) {
 	return b, c.do(ctx, "GET", "/v1/exports/"+url.PathEscape(export)+"/files/"+(&url.URL{Path: path}).EscapedPath(), nil, (*json.RawMessage)(&b))
+}
+
+// CatalogueKey opens the catalogue of a server until a time, and nothing else. It comes from the token and doesn't tell it, because
+// the token is never for a browser. It ends because an address is kept in histories and logs.
+func CatalogueKey(token string, until time.Time) string {
+	end := strconv.FormatInt(until.Unix(), 10)
+	h := hmac.New(sha256.New, []byte(token))
+	h.Write([]byte("nabu catalogue " + end))
+	return end + "." + hex.EncodeToString(h.Sum(nil))
 }

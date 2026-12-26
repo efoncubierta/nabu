@@ -10,7 +10,7 @@
     "/v1/health": {
       "get": {
         "summary": "Who is answering",
-        "responses": {"200": {"description": "Name, version, the folder it works on, and whether it keeps workspaces"}}
+        "responses": {"200": {"description": "Name, version, the folder it works on, whether it keeps workspaces, and whether it has a catalogue, a page for people at /catalogue/"}}
       }
     },
     "/v1/openapi.json": {

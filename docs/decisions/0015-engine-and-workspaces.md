@@ -47,7 +47,7 @@
 1. Complete requests: kits and documents inside them, also for making files. Built.
 2. Workspaces, as a layer of its own that can be turned off. What is saved today moves to `default`. Built.
 3. A trial: the example and one real extension, inside the page. It worked, and the services of 0014 are gone: see below.
-4. For newcomers: a page that shows the kits, their parts and the examples, and backgrounds as data.
+4. For newcomers: a page that shows the kits, their parts and the examples, which is built: see below. And backgrounds as data.
 5. A version of the format in every document, and a way to bring old ones up to date, before the first release.
 
 **The trial.** The example, and an extension of another program with two kinds of document, a rule, two exports and about 1,000 lines of its own.
@@ -57,6 +57,13 @@
 - **There is less of it.** No program to start, no port and no secret. The engine that an extension draws with is the one of the server, so the two can't differ any more.
 - **It can't get out.** A test tries a request, a script, a worker, a socket, a call between browsers, a frame, a form, a window and going to another address. There are two walls, because the policy of a page doesn't stop it from leaving: the policy, and a proxy that is not there.
 - **It found two faults of ours.** A page that opened in front changed the edges in the drawings of the others by a hair. And a message of more than 100 MB stopped the whole server. Both have a test.
+
+**The catalogue** is for whoever runs the server, and it goes through every workspace: their projects, their documents and their kits, besides what comes with Nabu.
+
+- **A browser never gets the token.** `nabu catalogue` makes an address with a key that comes from the token and works for five minutes. The browser goes on with a cookie, for twelve hours.
+- **The key opens the catalogue and nothing else**, and the catalogue has a short list of what it may read. It can't change anything or make files. Other pages, also those on other ports of the same computer, are refused.
+- **It keeps nothing.** What it shows is a material that is made while somebody looks, without the notes of a deck.
+- It isn't for the customers of a program around Nabu: whoever opens it sees them all.
 
 **What was given up**: changing or refusing a document before it is saved, and being told afterwards. The program that asks Nabu does that itself, before and after it asks.
 

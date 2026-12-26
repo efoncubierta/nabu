@@ -29,14 +29,17 @@ func (s *Server) saved(ctx context.Context) (*store.Workspace, error) {
 
 // rooms answers /workspaces/{workspace}/… with what would answer without it, in that workspace. Nothing in the rest of a
 // request can name another one.
-func rooms(next http.Handler) http.Handler {
+func rooms(next http.Handler) http.Handler { return inRoom("/workspaces/", next) }
+
+// inRoom does the same for addresses that begin in another way.
+func inRoom(before string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("workspace")
 		if !projectName.MatchString(id) {
 			fail(w, bad("bad-name", "a workspace's name has small letters, numbers and dashes, and 64 of them at most. A UUID is one"))
 			return
 		}
-		http.StripPrefix("/workspaces/"+id, next).ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), roomKey{}, id)))
+		http.StripPrefix(before+id, next).ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), roomKey{}, id)))
 	})
 }
 

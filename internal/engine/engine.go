@@ -406,6 +406,11 @@ func (d dressed) ready() string {
 	return "{ const { kits, ...rest } = JSON.parse(" + string(quoted) + "); dress(kit.style, { ...rest, kit: join(kits) }); }"
 }
 
+// Catalogue is the script of the page to look at what a server has. It has the player in it.
+func (e *Engine) Catalogue() (string, error) {
+	return e.build(nil, "pack", `import 'nabu:apps/site/src/catalogue.ts';`, api.FormatESModule, true)
+}
+
 // Script is a style as a module, for the player.
 func (e *Engine) Script(ctx context.Context, look Look) (string, map[string][]byte, error) {
 	pack, err := e.dress(look)

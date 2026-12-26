@@ -35,6 +35,8 @@ type Server struct {
 	Version string
 	// Public is true if other computers may ask. Otherwise only requests addressed to this one are answered.
 	Public bool
+	// Catalogue is whether there is a page to look at everything, in catalogue.go.
+	Catalogue bool
 
 	engine  *engine.Engine
 	source  fs.FS
@@ -51,7 +53,7 @@ const biggest = 8 << 20 // of a request, in bytes. A complete one has every kit 
 
 // New makes a server. Exports go to a folder in data. Without a store it has no workspaces, and keeps nothing else. Without extensions, with is extend.New().
 func New(source fs.FS, folder, data string, db *store.Store, token, version string, with *extend.Set) *Server {
-	s := &Server{Token: token, Folder: folder, Version: version, source: source, store: db, with: with, fine: map[[32]byte]bool{}}
+	s := &Server{Token: token, Folder: folder, Version: version, Catalogue: true, source: source, store: db, with: with, fine: map[[32]byte]bool{}}
 	s.engine = engine.New(source, folder, with.Files()...)
 	with.Run = s.inside
 	s.exports = exports.New(s.engine, source, filepath.Join(data, "exports"))
@@ -78,7 +80,7 @@ func (s *Server) Idle() time.Duration {
 func (s *Server) Routes() map[string]func(*http.Request) (any, error) {
 	return map[string]func(*http.Request) (any, error){
 		"GET /v1/health": func(*http.Request) (any, error) {
-			return api.Health{Name: "nabu", Version: s.Version, Folder: s.Folder, Workspaces: s.store != nil}, nil
+			return api.Health{Name: "nabu", Version: s.Version, Folder: s.Folder, Workspaces: s.store != nil, Catalogue: s.Catalogue}, nil
 		},
 		"GET /v1/openapi.json":                  func(*http.Request) (any, error) { return json.RawMessage(api.Spec), nil },
 		"GET /v1/extensions":                    func(*http.Request) (any, error) { return s.with.List(), nil },
@@ -148,7 +150,7 @@ func (s *Server) Handler() http.Handler {
 	everywhere := http.NewServeMux()
 	everywhere.Handle("/workspaces/{workspace}/", rooms(all))
 	everywhere.Handle("/", all)
-	return s.guard(everywhere)
+	return s.guard(everywhere, s.catalogue())
 }
 
 func noSuch(r *http.Request) error {
@@ -169,7 +171,7 @@ func (d direct) RoundTrip(r *http.Request) (*http.Response, error) {
 
 // guard lets in whoever has the token. A local port can be reached by any page in a browser, so a request
 // that comes from a page, or that was sent to another name, is refused even before that.
-func (s *Server) guard(next http.Handler) http.Handler {
+func (s *Server) guard(next, catalogue http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "GET" && r.URL.Path == "/healthz" { // for whatever keeps the server alive, which has no token
 			if s.store != nil && s.store.Ping(r.Context()) != nil {
@@ -181,12 +183,16 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		}
 		s.busy.Add(1)
 		defer func() { s.last.Store(time.Now().UnixNano()); s.busy.Add(-1) }()
-		if r.Header.Get("Origin") != "" {
-			fail(w, &api.Error{Status: 403, Code: "from-a-page", Message: "requests from web pages are not allowed"})
-			return
-		}
 		if !s.Public && !loopback(r.Host) {
 			fail(w, &api.Error{Status: 403, Code: "wrong-host", Message: "this server only answers on this computer"})
+			return
+		}
+		if s.Catalogue && strings.HasPrefix(r.URL.Path, "/catalogue/") { // the only page, with a key of its own
+			catalogue.ServeHTTP(w, r)
+			return
+		}
+		if r.Header.Get("Origin") != "" {
+			fail(w, &api.Error{Status: 403, Code: "from-a-page", Message: "requests from web pages are not allowed"})
 			return
 		}
 		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")

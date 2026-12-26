@@ -643,14 +643,47 @@ func (c *command) view(args []string) (int, error) {
 	at := "http://" + l.Addr().String()
 	fmt.Fprintf(c.out, "%s\nCtrl+C stops it\n", at)
 	if !quiet {
-		if open := map[string]string{"darwin": "open", "linux": "xdg-open", "windows": "explorer"}[runtime.GOOS]; open != "" {
-			exec.Command(open, at).Start()
-		}
+		browse(at)
 	}
 	s := &http.Server{Handler: http.FileServer(http.Dir(rest[0])), ReadHeaderTimeout: 5 * time.Second}
 	go func() { <-c.ctx.Done(); s.Close() }()
 	if err := s.Serve(l); !errors.Is(err, http.ErrServerClosed) {
 		return 0, err
+	}
+	return fine, nil
+}
+
+func browse(at string) {
+	if open := map[string]string{"darwin": "open", "linux": "xdg-open", "windows": "explorer"}[runtime.GOOS]; open != "" {
+		exec.Command(open, at).Start()
+	}
+}
+
+// catalogue opens the page to look at what a server has. The address works for a few minutes, and the browser goes on from there.
+func (c *command) catalogue(args []string) (int, error) {
+	quiet := false
+	if _, err := c.flags("catalogue", args, 0, "", func(f *flag.FlagSet) { f.BoolVar(&quiet, "quiet", false, "don't open the browser") }); err != nil {
+		return 0, err
+	}
+	ask, err := local.Connect(c.ctx)
+	if err != nil {
+		return 0, err
+	}
+	h, err := ask.Health(c.ctx)
+	if err != nil {
+		return 0, err
+	}
+	if !h.Catalogue {
+		return 0, errors.New("this server has no catalogue: it is an old one, or was started with -catalogue=false")
+	}
+	base, room, _ := strings.Cut(strings.TrimSuffix(ask.Base, "/"), "/workspaces/")
+	at := base + "/catalogue/?key=" + api.CatalogueKey(ask.Token, time.Now().Add(5*time.Minute))
+	if room != "" {
+		at += "#/" + room
+	}
+	fmt.Fprintln(c.out, at)
+	if !quiet {
+		browse(at)
 	}
 	return fine, nil
 }

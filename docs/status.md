@@ -7,6 +7,7 @@
 - **The engine**: scenes, maths boards, 3D, slides, video; wide and tall, light and dark; a checker, and places found automatically.
 - **One API**, with a command and an MCP server on top. A request can bring everything it needs, so nothing has to be saved.
 - **Workspaces**: projects and kits with their versions, in SQLite or PostgreSQL. Each one is a closed room, and all of them can be turned off. [How](runbooks/run-a-server.md#for-a-program-around-nabu).
+- **The catalogue**: `nabu catalogue` opens a page to look at every workspace, with its projects, kits and styles. It only reads. [How](runbooks/run-a-server.md#look-at-what-is-in-it).
 - **The player**, to show materials in any web page.
 - **Two styles**: Clean, which the kits and the examples start from, and Sketchbook, a pencil.
 - **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software and Business come with Nabu, 52 drawings in six languages.
@@ -19,7 +20,7 @@
 
 The engine comes first: whatever is built with Nabu waits for it.
 
-1. **The rest of [0015](decisions/0015-engine-and-workspaces.md)**: a page that shows the kits, and backgrounds as data. Then a version in every document.
+1. **The rest of [0015](decisions/0015-engine-and-workspaces.md)**: backgrounds as data. Then a version in every document.
 2. **Try the design system**: an agent that has only read it makes a kit, and we look at the drawings.
 3. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
 4. **The first release**: a licence, a package and an image.

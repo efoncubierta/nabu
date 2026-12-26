@@ -30,37 +30,37 @@ var materialPage string
 //go:embed slides.html
 var slidesPage string
 
-type picture struct {
+type Picture struct {
 	Light string `json:"light"`
 	Dark  string `json:"dark"`
 }
-type sceneEntry struct {
+type SceneEntry struct {
 	File    string  `json:"file"`
 	Alt     string  `json:"alt"`
 	Steps   int     `json:"steps"`
-	Picture picture `json:"picture"`
+	Picture Picture `json:"picture"`
 }
-type deckEntry struct {
+type DeckEntry struct {
 	File   string `json:"file"`
 	Title  string `json:"title"`
 	Slides int    `json:"slides"`
 }
-type styleEntry struct {
+type StyleEntry struct {
 	Name   string `json:"name"`
 	Title  string `json:"title"`
 	Script string `json:"script"`
 	Sheet  string `json:"sheet"`
 	Fonts  string `json:"fonts,omitempty"`
 }
-type material struct {
+type Material struct {
 	Format int                   `json:"format"`
 	Name   string                `json:"name"`
 	Title  string                `json:"title"`
 	Lang   string                `json:"lang"`
 	Words  json.RawMessage       `json:"words,omitempty"`
-	Style  styleEntry            `json:"style"`
-	Scenes map[string]sceneEntry `json:"scenes"`
-	Decks  map[string]deckEntry  `json:"decks"`
+	Style  StyleEntry            `json:"style"`
+	Scenes map[string]SceneEntry `json:"scenes"`
+	Decks  map[string]DeckEntry  `json:"decks"`
 }
 
 // Drawn says if a document is a picture that others can use.
@@ -144,8 +144,8 @@ func (x *Exports) extended(ctx context.Context, j *job, w Work) error {
 	return nil
 }
 
-// quiet takes the speaker's notes out of a deck. They are for one person, and a material is for everybody.
-func quiet(content json.RawMessage) (json.RawMessage, error) {
+// Quiet takes the speaker's notes out of a deck. They are for one person, and a material is for everybody.
+func Quiet(content json.RawMessage) (json.RawMessage, error) {
 	var d map[string]json.RawMessage
 	var slides []map[string]json.RawMessage
 	if err := errors.Join(json.Unmarshal(content, &d)); err != nil {
@@ -168,14 +168,14 @@ func (x *Exports) material(ctx context.Context, j *job, w Work) error {
 	if err := x.check(ctx, w); err != nil {
 		return err
 	}
-	style, m := w.Look.Style, material{Format: Format, Name: cmp.Or(w.Project.ID, "material"), Title: w.Project.Title, Lang: w.Project.Lang, Words: w.Project.Words, Scenes: map[string]sceneEntry{}, Decks: map[string]deckEntry{}}
+	style, m := w.Look.Style, Material{Format: Format, Name: cmp.Or(w.Project.ID, "material"), Title: w.Project.Title, Lang: w.Project.Lang, Words: w.Project.Words, Scenes: map[string]SceneEntry{}, Decks: map[string]DeckEntry{}}
 	x.change(j, func(e *api.Export) { e.All = 2 * len(w.scenes()) })
 	for _, d := range w.Documents {
 		content := d.Content
 		if d.Kind == "deck" {
 			if !w.Notes {
 				var err error
-				if content, err = quiet(content); err != nil {
+				if content, err = Quiet(content); err != nil {
 					return err
 				}
 			}
@@ -184,7 +184,7 @@ func (x *Exports) material(ctx context.Context, j *job, w Work) error {
 				Slides []any
 			}
 			json.Unmarshal(content, &about)
-			m.Decks[d.ID] = deckEntry{File: "decks/" + d.ID + ".json", Title: about.Title, Slides: len(about.Slides)}
+			m.Decks[d.ID] = DeckEntry{File: "decks/" + d.ID + ".json", Title: about.Title, Slides: len(about.Slides)}
 			if err := j.write("decks/"+d.ID+".json", content); err != nil {
 				return err
 			}
@@ -197,7 +197,7 @@ func (x *Exports) material(ctx context.Context, j *job, w Work) error {
 		if err := x.Engine.Ask(ctx, w.Look, "outline", &about, nil, content); err != nil {
 			return err
 		}
-		e := sceneEntry{File: "scenes/" + d.ID + ".json", Alt: about.Alt, Steps: len(about.Steps), Picture: picture{"pictures/" + d.ID + ".light.png", "pictures/" + d.ID + ".dark.png"}}
+		e := SceneEntry{File: "scenes/" + d.ID + ".json", Alt: about.Alt, Steps: len(about.Steps), Picture: Picture{"pictures/" + d.ID + ".light.png", "pictures/" + d.ID + ".dark.png"}}
 		for theme, to := range map[string]string{"light": e.Picture.Light, "dark": e.Picture.Dark} {
 			var shown struct{ Width, Height int }
 			err := x.Engine.Ask(ctx, w.Look, "show", &shown, func(ctx context.Context, tab *chrome.Tab) error {
@@ -230,7 +230,7 @@ func (x *Exports) material(ctx context.Context, j *job, w Work) error {
 	if err != nil {
 		return err
 	}
-	m.Style = styleEntry{Name: style, Title: look.Title, Script: "style/style.js", Sheet: "style/style.css"}
+	m.Style = StyleEntry{Name: style, Title: look.Title, Script: "style/style.js", Sheet: "style/style.css"}
 	for name, b := range fonts {
 		m.Style.Fonts = "style/fonts/fonts.css"
 		if err := j.write("style/fonts/"+name, b); err != nil {
@@ -261,7 +261,7 @@ func (x *Exports) slides(ctx context.Context, j *job, w Work) error {
 	}
 	content, err := deck.Content, error(nil)
 	if !w.Notes {
-		if content, err = quiet(content); err != nil {
+		if content, err = Quiet(content); err != nil {
 			return err
 		}
 	}

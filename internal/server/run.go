@@ -26,6 +26,7 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 	listen := f.String("listen", "127.0.0.1:4322", "address to listen on; port 0 takes a free one")
 	works := f.String("folder", ".", "folder with styles and kits of your own, in packs/ and kits/")
 	keep := f.Bool("workspaces", os.Getenv("NABU_WORKSPACES") != "off", "keep projects and kits; without it every request has to be complete. Also NABU_WORKSPACES=off")
+	page := f.Bool("catalogue", os.Getenv("NABU_CATALOGUE") != "off", "have a page to look at everything in the server, which nabu catalogue opens; also NABU_CATALOGUE=off")
 	data := f.String("data", local.Data(), "folder for what is saved; also NABU_DATA")
 	fetch := f.Bool("fetch", false, "get the extensions of the settings that come from an address, and stop")
 	idle := f.Duration("idle", 0, "stop after this long without a request; 0 never does")
@@ -99,7 +100,7 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 		return err
 	}
 	s := New(source, folder, *data, db, token, version, with)
-	s.Public = public
+	s.Public, s.Catalogue = public, *page
 	defer s.Close()
 	at := "http://" + l.Addr().String()
 	if *state != "" {

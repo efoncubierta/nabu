@@ -45,6 +45,8 @@ const help = `nabu: explain things with pictures, step by step, from a scene in 
   nabu fetch <export>               the files of an export that was started somewhere else
   nabu view <folder>                look at a material in a browser
 
+  nabu catalogue                    look at everything in the server in a browser: styles, kits, and the projects of every workspace
+
   nabu mcp                          the same as MCP tools, over standard input and output
   nabu serve                        run the server in this terminal
   nabu version
@@ -87,7 +89,7 @@ func Run(ctx context.Context, version string, args []string, in io.Reader, out, 
 	}
 	do := map[string]func([]string) (int, error){
 		"styles": c.styles, "style": c.style, "schema": c.schema, "kits": c.kits, "extensions": c.extensions, "install": c.install, "kit": c.kit, "check": c.check, "render": c.render, "make": c.make, "mcp": c.mcp, "serve": c.serve,
-		"projects": c.projects, "project": c.project, "save": c.save, "patch": c.patch, "get": c.get, "remove": c.remove, "export": c.export, "fetch": c.fetchLater, "view": c.view,
+		"projects": c.projects, "project": c.project, "save": c.save, "patch": c.patch, "get": c.get, "remove": c.remove, "export": c.export, "fetch": c.fetchLater, "view": c.view, "catalogue": c.catalogue,
 		"version": func([]string) (int, error) { fmt.Fprintln(out, "nabu", version); return fine, nil },
 	}[args[0]]
 	if do == nil {

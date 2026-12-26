@@ -1,0 +1,40 @@
+/* The frame around the drawings. What is inside one comes from its style. */
+:root { color-scheme: light; --page: #fff; --soft: #f5f6f8; --rule: #e3e6ea; --quiet: #5b6472; --text: #171c24; --mark: #2f5fd0; --wrong: #a8322f; font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+:root[data-theme=dark] { color-scheme: dark; --page: #14171c; --soft: #1d2229; --rule: #333a45; --quiet: #a7b0bf; --text: #eef1f5; --mark: #9db8ff; --wrong: #ff9d97; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); -webkit-text-size-adjust: 100%; }
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; } ul { list-style: none; }
+a { color: inherit; text-decoration: none; } code, pre { font: 14px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; border-radius: 4px; } main:focus { outline: none; }
+.skip { position: absolute; left: -999px; } .skip:focus { left: 16px; top: 12px; z-index: 3; background: var(--page); padding: 8px 12px; }
+svg.icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: env(safe-area-inset-top) max(24px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left)); background: var(--page); border-bottom: 1px solid var(--rule); }
+nav { flex: 1; min-width: 0; } nav ol { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; min-width: 0; }
+nav li { display: flex; align-items: center; min-width: 0; } nav li:first-child { flex: none; font-weight: 650; } nav li:last-child { flex: 0 1 auto; }
+nav li + li::before { content: ''; flex: none; width: 6px; height: 6px; margin: 0 10px 0 6px; border: solid var(--quiet); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+nav a, nav span { display: block; padding: 10px 4px; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } nav a:hover, nav [aria-current], nav li:first-child a { color: var(--text); }
+button, select, input { font: inherit; color: inherit; min-height: 44px; background: var(--page); border: 1px solid var(--rule); border-radius: 8px; padding: 0 12px; } button, select { cursor: pointer; } button:hover, select:hover { background: var(--soft); }
+.theme { display: grid; place-items: center; width: 44px; padding: 0; border: 0; }
+
+main { max-width: 1240px; margin: 0 auto; padding: 40px max(24px, env(safe-area-inset-right)) 96px max(24px, env(safe-area-inset-left)); }
+h1 { font-size: 32px; line-height: 1.2; font-weight: 650; overflow-wrap: anywhere; } h2 { font-size: 20px; font-weight: 650; margin: 48px 0 16px; display: flex; align-items: center; gap: 8px; } h3 { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.lead { color: var(--quiet); max-width: 68ch; margin-top: 8px; } .facts { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 12px; color: var(--quiet); font-size: 15px; } .facts a, p a { color: var(--mark); } .facts a:hover, p a:hover { text-decoration: underline; }
+.tools { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; } .tools label { display: flex; align-items: center; gap: 8px; color: var(--quiet); } .tools select { color: var(--text); } .tools input { width: 320px; max-width: 100%; }
+.wrong { color: var(--wrong); } .none { color: var(--quiet); }
+
+.rows { border-top: 1px solid var(--rule); margin-top: 24px; } .rows a { display: flex; align-items: center; gap: 12px; padding: 14px 8px; border-bottom: 1px solid var(--rule); } .rows a:hover { background: var(--soft); } .rows b { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; } .rows span { color: var(--quiet); font-size: 15px; white-space: nowrap; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 32px 24px; }
+.card { display: block; } .card .frame { display: grid; align-items: center; grid-template-rows: minmax(0, 1fr); aspect-ratio: 3 / 2; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; background: var(--sheet, var(--page)); } .card:hover .frame { border-color: var(--quiet); } .card h3 { margin-top: 12px; } .card p { color: var(--quiet); font-size: 15px; }
+.card p.wrong { color: var(--wrong); } .two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.frame > .none { text-align: center; }
+.still { display: block; min-width: 0; } .frame > .still { height: 100%; } .frame .four { display: grid; grid-template-columns: 1fr 1fr; padding: 10px 28px; align-content: center; } .four .still { max-width: 120px; margin: 0 auto; }
+.parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 32px 24px; } .parts .still { max-width: 170px; } .parts code, .colours code { color: var(--quiet); overflow-wrap: anywhere; } .parts p, .colours p { font-size: 15px; color: var(--quiet); }
+.colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px 24px; } .colours li { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 14px; align-items: center; }
+.play { display: block; max-width: max(320px, calc(110vh - 160px)); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; margin-top: 24px; min-height: 200px; } .play + h3 { margin-top: 32px; }
+details { margin-top: 32px; border-top: 1px solid var(--rule); } summary { cursor: pointer; padding: 14px 0; font-weight: 600; } pre { margin: 0 0 12px; padding: 16px; background: var(--soft); border-radius: 8px; overflow: auto; max-height: 60vh; tab-size: 2; }
+@media (max-width: 600px) {
+  header { padding-left: 12px; padding-right: 8px; } main { padding: 24px 16px 64px; } h1 { font-size: 26px; } h2 { margin-top: 36px; }
+  .parts { grid-template-columns: 1fr 1fr; gap: 24px 16px; } .tools label { flex: 1 1 100%; } .tools select { flex: 1; min-width: 0; } .tools input { width: 100%; font-size: 16px; } .rows a { flex-wrap: wrap; gap: 0 12px; } .rows span:last-child { margin-left: 32px; }
+  nav li:not(:first-child):not(:nth-last-child(-n+2)) { display: none; }
+}

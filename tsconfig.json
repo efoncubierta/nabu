@@ -3,5 +3,5 @@
     "target": "esnext", "module": "nodenext", "moduleResolution": "nodenext", "lib": ["esnext", "dom", "dom.iterable"],
     "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "skipLibCheck": true, "types": []
   },
-  "include": ["packages/player", "packages/engine/src/**/*.ts", "apps/host/src/**/*.ts", "projects/**/*.ts"]
+  "include": ["packages/player", "packages/engine/src/**/*.ts", "apps/host/src/**/*.ts", "projects/**/*.ts", "apps/site/src/catalogue.ts"]
 }

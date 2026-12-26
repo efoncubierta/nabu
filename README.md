@@ -16,6 +16,7 @@ nabu styles                       # what there is to draw with
 nabu style clean -for scene       # its parts, how to write a scene, and an example
 nabu check scene.json             # what is wrong; -fix clears what small moves can clear
 nabu render scene.json -all       # every step on one picture; -tall for phones, -format outline for words
+nabu catalogue                    # look at the styles, the kits and what is saved, in a browser
 nabu mcp                          # the same, as MCP tools
 ```
 

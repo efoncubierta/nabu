@@ -35,6 +35,7 @@ It prints how to connect. `values.yaml` explains every option: ingress, database
 | `NABU_DATA` | Folder for what is saved. `/data` in the image |
 | `NABU_DATABASE` | `postgres://user:password@host:5432/nabu`. Without it, SQLite in the data folder |
 | `NABU_WORKSPACES` | `off` keeps no projects or kits, and needs no database. Every request has to be complete |
+| `NABU_CATALOGUE` | `off` takes away the page to look at what is in the server |
 | `NABU_CONFIG` | File with the [extensions](make-an-extension.md). Without it there are none |
 | `NABU_CHROME_SANDBOX` | `off` in the image: see [decision 0008](../decisions/0008-container.md) |
 
@@ -70,6 +71,18 @@ curl -s "$NABU_URL/workspaces/0b2f7c1e-8f43-4c55-9d5e-6d2f0c1a7b11/v1/projects" 
 - MCP is at `/workspaces/<id>/mcp`. The command takes `NABU_WORKSPACE=<id>`.
 - `GET /v1/workspaces` lists them, and `DELETE /v1/workspaces/<id>` removes one with everything in it, for good. Neither works from inside one.
 - Files are kept for an hour, so take them when they are done.
+
+## Look at what is in it
+
+```bash
+nabu catalogue
+```
+
+It opens a page with every workspace, and in each one its projects, kits and styles. It only reads. With `NABU_URL` and `NABU_TOKEN` it opens the one of another server.
+
+- **It is for whoever runs the server**: who opens it sees the work of every customer. The address that the command prints works for five minutes, so don't pass it on. The browser stays in for twelve hours, or until the token changes.
+- Over a network it needs TLS in front, like everything else.
+- `NABU_CATALOGUE=off`, or `-catalogue=false`, takes it away.
 
 ## Back up
 
