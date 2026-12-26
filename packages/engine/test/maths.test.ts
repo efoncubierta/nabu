@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Maths, between, compile, lay, num, scope, spoken } from '../src/maths.ts';
+import { type Maths, along, between, compile, lay, num, scope, spoken } from '../src/maths.ts';
 
 const face = { font: 'x', weight: 400, width: .5, widths: { i: .3 }, italic: false };
 
@@ -44,3 +44,10 @@ test('terms with the same id move, and the rest fades', () => {
 });
 
 test('an equation can be read aloud', () => assert.equal(spoken(['share = ', { over: ['1', { value: 'n' }] }], { n: 64 }), 'share = 1 / 64'));
+
+test('points along a curve are remembered, and never for another curve', () => {
+  const at = (y: string | number, v: ReturnType<typeof scope>, a = 0, b = 2) => [...along(y, 'x', a, b, 2, v)], one = scope({ 'f(x)': 'k * x' }, { k: 1 });
+  assert.deepEqual(at('f(x) + 1', one), [1, 2, 3]); assert.equal(along('f(x)', 'x', 0, 2, 2, one), along('f(x)', 'x', 0, 2, 2, scope({ 'f(x)': 'k * x' }, { k: 1 })), 'it was worked out twice');
+  assert.deepEqual(at('f(x) + 1', scope({ 'f(x)': 'k * x' }, { k: 5 })), [1, 6, 11]); assert.deepEqual(at('f(x) + 1', scope({ 'f(x)': 'k - x' }, { k: 1 })), [2, 1, 0]);
+  assert.deepEqual(at('f(x) + 1', one, 2, 4), [3, 4, 5]); assert.deepEqual([...along('t + k', 't', 0, 1, 1, one)], [1, 2]); assert.deepEqual(at(3, one), [3, 3, 3]);
+});

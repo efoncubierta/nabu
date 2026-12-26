@@ -63,9 +63,23 @@ export const num = (n: Num, v: Scope): number => typeof n === 'number' ? n : com
 export type Functions = Record<string, string>;
 export const signature = (s: string): { name: string; takes: string[] } => { const m = s.match(/^([a-z]\w*)\(([a-z]\w*(?:, ?[a-z]\w*)*)\)$/i); if (!m) throw new Error(`"${s}" is not a function, such as f(x)`); return { name: m[1], takes: m[2].split(/, ?/) }; };
 export const reserved = (name: string): boolean => name === 'pi' || Object.hasOwn(CALLS, name) || Object.hasOwn(OVER, name);
+/** What each scope was made of. */
+const made = new WeakMap<Scope, [Functions | undefined, Values] | string>();
+/** By what a scope was made of, and then by the sum and where it goes. */
+const walked = new Map<string, Map<string, readonly number[]>>();
+/**
+ * The sum at n + 1 places from a to b, where letter stands for the place. What was worked out once is remembered:
+ * a check draws the same board a hundred times, and moving a label changes no curve. v has to come from scope().
+ */
+export function along(y: Num, letter: string, a: number, b: number, n: number, v: Scope): readonly number[] {
+  let of = made.get(v); if (of === undefined) throw new Error('these values were not made by scope()'); if (typeof of !== 'string') made.set(v, of = JSON.stringify(of));
+  let here = walked.get(of); if (!here) { if (walked.size >= 200) walked.clear(); walked.set(of, here = new Map()); }
+  const key = [y, letter, a, b, n].join('|'), old = here.get(key); if (old) return old;
+  const own: Scope = { ...v }, out = Array.from({ length: n + 1 }, (_, k) => { own[letter] = a + (b - a) * (k / n); return num(y, own); }); here.set(key, out); return out;
+}
 /** The values, with the functions beside them. */
 export function scope(functions: Functions | undefined, values: Values): Scope {
-  const out: Scope = { ...values };
+  const out: Scope = { ...values }; made.set(out, [functions, values]);
   for (const [s, body] of Object.entries(functions ?? {})) { const { name, takes } = signature(s), { run } = compile(body), own: Scope = { ...out };
     // A surface asks thousands of times for each picture, so the letters are lent and given back, not copied.
     out[name] = (...a) => { const old = takes.map(t => own[t]); takes.forEach((t, i) => { own[t] = a[i]; }); const n = run(own); takes.forEach((t, i) => { own[t] = old[i]; }); return n; };

@@ -1,6 +1,6 @@
 import { type Box, type Track, faded, caption as lines, inside, letters, size, spread, track, wide } from './boxes.ts';
 import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg } from './draw.ts';
-import { type Functions, type Maths, type Num, type Scope, type Values, between, compile, lay, num, reserved, roles, scope, signature, spoken, sums, written } from './maths.ts';
+import { type Functions, type Maths, type Num, type Scope, type Values, between, along, compile, lay, num, reserved, roles, scope, signature, spoken, sums, written } from './maths.ts';
 import { type P3, behind, corners, heightAt, look, patches, survey } from './space.ts';
 import type { DialState, Thing, Viewer } from './player.ts';
 import type { FrameOptions } from './scene.ts';
@@ -225,7 +225,10 @@ export function board(style: Style) {
   };
 
   /** Everything on screen at one moment: the markup, and the boxes the checker looks at. */
-  function place(s: Board, st: State, tall: boolean, viewer?: Viewer) {
+  /** What a check draws with: it only asks where things are. */
+  const nothing = Object.fromEntries(Object.entries(B).map(([k, x]) => [k, typeof x === 'function' ? () => '' : x])) as unknown as typeof B;
+  function place(s: Board, st: State, tall: boolean, viewer?: Viewer, bare = false) {
+    const B = bare ? nothing : style.board;
     const Z = size(tall), boxes: Box[] = [], v = st.v, drawn: [number, string][] = [];
     const spot = (i: Axes | Space | Equation) => ({ at: i.at, size: i.size, ...(tall ? s.tall[i.id] : {}) });
     const frames = new Map(s.items.flatMap(i => {
@@ -277,7 +280,7 @@ export function board(style: Style) {
       const show = faded(1, st.dim[i.id])(art);
       return viewer ? `<g data-id="${esc(i.id)}" role="button" tabindex="0" aria-pressed="${viewer.chosen === i.id}" aria-label="${esc(heard(i))}">${area}${show}</g>` : show;
     };
-    const band = (ls: P[][]) => `<path d="${ls.map(l => dPath(l)).join('')}" fill="none" stroke="none" stroke-width="${tall ? 44 : 32}" pointer-events="stroke"/>`, block = (p: P[]) => `<path d="${dPath(p, null, true)}" fill="none" pointer-events="all"/>`;
+    const band = (ls: P[][]) => !viewer ? '' : `<path d="${ls.map(l => dPath(l)).join('')}" fill="none" stroke="none" stroke-width="${tall ? 44 : 32}" pointer-events="stroke"/>`, block = (p: P[]) => !viewer ? '' : `<path d="${dPath(p, null, true)}" fill="none" pointer-events="all"/>`;
 
     for (const i of s.items) {
       const here = st.on[i.id], motion = whole(i), on = motion ? 1 : here, before = boxes.length; if (here <= 0) continue;
@@ -359,7 +362,7 @@ export function board(style: Style) {
           for (let k = -r; k <= r; k++) for (const flip of [false, true]) { const ls = inFrame([[-r, k], [r, k]].map(p => up(bend(i.id, flip ? [p[1], p[0]] : p as P)))); if (!ls.length) continue; art += ls.map(l => B.rule(l, k === 0)).join(''); if (k === 0) all.push(...ls); }
           art = soft(art); area += band(all);
         } else if (i.kind === 'curve') {
-          const a = i.from === undefined ? f.i.x[0] : num(i.from, v), b = i.to === undefined ? f.i.x[1] : num(i.to, v), pts = Array.from({ length: 241 }, (_, k): P => { const x = mixed(a, b, k / 240); return up([x, num(i.y, { ...v, x })]); });
+          const a = i.from === undefined ? f.i.x[0] : num(i.from, v), b = i.to === undefined ? f.i.x[1] : num(i.to, v), pts = along(i.y, 'x', a, b, 240, v).map((y, k): P => up([mixed(a, b, k / 240), y]));
           const ls = inFrame(pts), some = share(ls, on); art += some.map(l => B.curve(l, i.role)).join(''); line(`the curve ${i.id}`, ls);
           const last = ls.at(-1)?.at(-1); if (last) name(i, last, [1, 0]);
         } else if (i.kind === 'bars') {
@@ -377,7 +380,7 @@ export function board(style: Style) {
           if (late > 0) art += faded(late, 0)(marks);
         } else if (i.kind === 'area') {
           const [x0, x1] = f.i.x, a = Math.max(x0, i.from === undefined ? x0 : num(i.from, v)), b = Math.min(x1, i.to === undefined ? x1 : num(i.to, v)), hold = ([x, y]: P): P => [x, Math.max(f.y0, Math.min(f.y1, y))];
-          const edge = (y: Num, share: number) => Array.from({ length: 121 }, (_, k): P => { const x = mixed(a, a + (b - a) * share, k / 120); return hold(up([x, num(y, { ...v, x })])); });
+          const edge = (y: Num, share: number) => { const z = a + (b - a) * share; return along(y, 'x', a, z, 120, v).map((n, k): P => hold(up([mixed(a, z, k / 120), n]))); };
           if (b > a) {
             const top = edge(i.y, 1), bottom = edge(i.base ?? 0, 1); art += B.area(edge(i.y, on), edge(i.base ?? 0, on), i.role);
             line(`the edge of ${i.id}`, [top, bottom]); area += block([...top, ...bottom.reverse()]); bottom.reverse();
@@ -416,7 +419,7 @@ export function board(style: Style) {
   /** The ground of a surface, as far as it has come up. */
   function land(i: Surface, f: Space, v: Scope, on: number) { const own: Scope = { ...v }; return survey(f.x, f.y, i.cells ?? 24, (x, y) => { own.x = x; own.y = y; return mixed(f.z[0], num(i.z, own), on); }); }
   /** Points along a path, as far as it has been walked. */
-  function way(i: Path, v: Scope, on: number): number[][] { const a = num(i.from ?? 0, v), b = mixed(a, num(i.to, v), on), own: Scope = { ...v }; return Array.from({ length: 121 }, (_, k) => { own.t = mixed(a, b, k / 120); return i.at.map(n => num(n, own)); }); }
+  function way(i: Path, v: Scope, on: number): number[][] { const a = num(i.from ?? 0, v), b = mixed(a, num(i.to, v), on), all = i.at.map(n => along(n, 't', a, b, 120, v)); return Array.from({ length: 121 }, (_, k) => all.map(l => l[k])); }
   function long(l: P[]) { return l.reduce((d, p, k) => k ? d + Math.hypot(p[0] - l[k - 1][0], p[1] - l[k - 1][1]) : 0, 0); }
   /** Zero, or the nearest end of the range. */
   function clamp0([a, b]: [number, number]) { return Math.max(a, Math.min(b, 0)); }
@@ -430,7 +433,7 @@ export function board(style: Style) {
   /** For a trimmed still: the top of the drawing and its height, the same in every step. */
   function trimmed(s: Board, tall: boolean): [number, number] {
     const all = fits.get(s) ?? {}, key = String(tall); if (all[key]) return all[key];
-    const ys = plan(s).beats.flatMap(b => place(s, stateAt(s, b.rest), tall).boxes.flatMap(x => x.points.map(p => p[1]))), top = Math.floor(Math.min(...ys)) - 28;
+    const ys = plan(s).beats.flatMap(b => place(s, stateAt(s, b.rest), tall, undefined, true).boxes.flatMap(x => x.points.map(p => p[1]))), top = Math.floor(Math.min(...ys)) - 28;
     all[key] = [top, Math.ceil((Math.max(...ys) + 28 - top) / 2) * 2]; fits.set(s, all); return all[key];
   }
 
@@ -455,7 +458,7 @@ export function board(style: Style) {
       if (d.at < d.from || d.at > d.to) found.push({ code: 'slider', text: `${d.value} is ${d.at}, which its slider can't reach`, step: n + 1 });
       return Array.from({ length: 9 }, (_, k) => { const to = Math.round((d.from + (d.to - d.from) * k / 8) * 1000) / 1000; return { say: s.dials![d.value].say, st: stateAt(s, beat.rest, { [d.value]: to }), step: n + 1, with: `${d.value} at ${to}`, round: s.items.some(i => i.kind === 'space' && [i.turn, i.tilt, i.lens].some(x => typeof x === 'string' && compile(x).uses.includes(d.value))) }; });
     })]).forEach(beat => {
-      const { st } = beat, Z = size(tall), say = (code: Code, text: string, owner?: string) => { found.push({ code, text, owner, layout: tall ? 'tall' : 'wide', step: beat.step, with: beat.with }); }, { boxes } = place(s, st, tall), floor = beat.say.length ? Z.sayY + (lines(beat.say, Z.say, SAY, Z.W - Z.sayX - (tall ? 20 : 36), 2).length - 1) * Z.sayGap + 14 : 0;
+      const { st } = beat, Z = size(tall), say = (code: Code, text: string, owner?: string) => { found.push({ code, text, owner, layout: tall ? 'tall' : 'wide', step: beat.step, with: beat.with }); }, { boxes } = place(s, st, tall, undefined, true), floor = beat.say.length ? Z.sayY + (lines(beat.say, Z.say, SAY, Z.W - Z.sayX - (tall ? 20 : 36), 2).length - 1) * Z.sayGap + 14 : 0;
       const room = Z.W - Z.sayX - (tall ? 20 : 36), told = lines(beat.say, Z.say, SAY, room, 2), whole = beat.say.join(' ');
       if (told.some(l => wide(l, Z.say, SAY) > room)) say('caption', `the caption "${whole}" is too long: it has ${whole.length} letters, and 2 lines of about ${letters(whole, Z.say, SAY, room)} fit`);
       // A letter nobody measured would be placed by guesswork.
