@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -33,7 +34,7 @@ const help = `nabu: explain things with pictures, step by step, from a scene in 
 
   nabu kits                         the kits there are: parts and colours that go on a style, as data
   nabu install <kit>                add one, from a file, an https address or the ones that come with Nabu; -update replaces it
-  nabu kit <kit>                    print one; -save <file> or -patch <file> change it, with -base; -revisions lists its versions
+  nabu kit <kit>                    print one; -save <file> puts a file in its place, and -patch <file> changes it, with -base; -revisions lists its versions
 
   nabu projects                     the projects there are
   nabu project <project>            what is in one; -style makes it, -title and -lang change it
@@ -51,7 +52,7 @@ const help = `nabu: explain things with pictures, step by step, from a scene in 
   nabu serve                        run the server in this terminal
   nabu version
 
-<file> can be - for standard input. check and render also take a saved document: -in <project> <id>. The style is -style, or "pack" in the nearest project.json.
+<file> can be - for standard input. check and render also take a saved document: -in <project> <id>, or the name of a kit. The style is -style, or "pack" in the nearest project.json.
 A style can have kits on it: clean,software,business. A kit alone uses the style it was made with.
 style, check, render and make take kits that are not installed with -kit <file>. check and render take what a deck shows with -use <file>.
 Every command takes -json for the answer of the API as it is, and -h for its options.
@@ -333,6 +334,9 @@ func (c *command) file(path string) (json.RawMessage, error) {
 }
 
 // which is a file, or a document of a project. The style of a file is looked for if none was given.
+// kitName is what a kit can be called, which no file with an ending is.
+var kitName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
 func (c *command) which(name, style, project string) (api.Which, error) {
 	if _, err := os.Stat(name); project != "" && (name == "-" || err == nil && strings.HasSuffix(name, ".json")) {
 		b, err := c.file(name) // a file, looked at as if it was in the project
@@ -340,6 +344,9 @@ func (c *command) which(name, style, project string) (api.Which, error) {
 	}
 	if project != "" {
 		return api.Which{Project: project, Document: name, Style: style}, nil
+	}
+	if _, err := os.Stat(name); err != nil && name != "-" && kitName.MatchString(name) {
+		return api.Which{Kit: name, Style: style}, nil
 	}
 	b, style, err := c.scene(name, style)
 	return api.Which{Scene: b, Style: style}, err
@@ -375,7 +382,7 @@ func (c *command) scene(path, style string) (json.RawMessage, string, error) {
 
 func (c *command) check(args []string) (int, error) {
 	style, in, fix, with := "", "", false, api.Which{}
-	rest, err := c.flags("check", args, 1, "<file or id>", func(f *flag.FlagSet) {
+	rest, err := c.flags("check", args, 1, "<file, id or kit>", func(f *flag.FlagSet) {
 		f.StringVar(&style, "style", "", "style to check it in")
 		f.StringVar(&in, "in", "", "project that the document is in, or that a file is meant for")
 		c.with(f, &with)
@@ -481,7 +488,7 @@ func list(w io.Writer, all []api.Problem) {
 
 func (c *command) render(args []string) (int, error) {
 	q, style, in, to, lang, with := api.RenderRequest{}, "", "", "", "", api.Which{}
-	rest, err := c.flags("render", args, 1, "<file or id>", func(f *flag.FlagSet) {
+	rest, err := c.flags("render", args, 1, "<file, id or kit>", func(f *flag.FlagSet) {
 		f.StringVar(&style, "style", "", "style to draw it in")
 		f.StringVar(&lang, "lang", "", "language of the names of parts, such as es; a project has its own")
 		f.StringVar(&in, "in", "", "project that the document is in, or that a file is meant for")
@@ -492,6 +499,7 @@ func (c *command) render(args []string) (int, error) {
 		f.BoolVar(&q.Tall, "tall", false, "the version for phones")
 		f.BoolVar(&q.Caption, "caption", false, "keep the caption and the full frame")
 		f.StringVar(&q.Theme, "theme", "light", "light or dark")
+		f.BoolVar(&q.Grey, "grey", false, "without colour, to see what is only told by it")
 		f.Float64Var(&q.Scale, "scale", 1, "pixels for each pixel of the drawing, up to 4")
 		f.StringVar(&to, "o", "", "file to write, or - for standard output (default the name of the scene, in this folder)")
 	})

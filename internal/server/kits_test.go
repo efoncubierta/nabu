@@ -3,10 +3,12 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -155,5 +157,73 @@ func TestInstallingAndCombiningKits(t *testing.T) {
 	}
 	if n, _ := run("install", strings.Replace(web.URL, "https", "http", 1)); n != 2 {
 		t.Error("took a kit from an address without https")
+	}
+}
+
+// Whoever makes a kit looks at the ones there are first, and at their own without colour.
+func TestLookingAtAKit(t *testing.T) {
+	h, c := start(t)
+	ctx := t.Context()
+	a, err := c.Render(ctx, api.RenderRequest{Which: api.Which{Kit: "everyday"}})
+	if err != nil || a.Alt != "Everyday" {
+		t.Fatalf("%q, %v", a.Alt, err)
+	}
+	if k, err := c.Check(ctx, api.CheckRequest{Which: api.Which{Kit: "everyday", Style: "sketchbook"}}); err != nil || !k.OK {
+		t.Errorf("%+v, %v", k, err)
+	}
+	_, err = c.Render(ctx, api.RenderRequest{Which: api.Which{Kit: "nothing"}})
+	refused(t, err, "not-found")
+	_, err = c.Render(ctx, api.RenderRequest{Which: api.Which{Kit: "everyday", Scene: json.RawMessage(`{}`)}})
+	refused(t, err, "no-scene")
+
+	t.Setenv("NABU_URL", h.URL)
+	t.Setenv("NABU_TOKEN", token)
+	t.Chdir(t.TempDir())
+	var out bytes.Buffer
+	if code := cli.Run(ctx, "test", []string{"render", "everyday", "-o", "all.png"}, nil, &out, &out); code != 0 {
+		t.Errorf("%d: %s", code, &out)
+	}
+	out.Reset()
+	if code := cli.Run(ctx, "test", []string{"render", "everyda.json"}, nil, &out, &out); code != 2 || !strings.Contains(out.String(), "no such file") {
+		t.Errorf("%d: %s", code, &out)
+	}
+
+	// Without colour, every point is as red as it is green and blue.
+	g, err := c.Render(ctx, api.RenderRequest{Which: api.Which{Kit: "everyday"}, Grey: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	coloured := func(b []byte) (n int) {
+		p, err := png.Decode(bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for x := 0; x < p.Bounds().Dx(); x += 3 {
+			for y := 0; y < p.Bounds().Dy(); y += 3 {
+				if r, g, b, _ := p.At(x, y).RGBA(); max(r, g, b)-min(r, g, b) > 0x300 {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	if coloured(a.Data) == 0 || coloured(g.Data) != 0 {
+		t.Errorf("%d points have a colour, and %d without it", coloured(a.Data), coloured(g.Data))
+	}
+}
+
+// A sheet that draws a thin part larger than a wide one hides which one is really small in a scene.
+func TestASheetHasOneScale(t *testing.T) {
+	_, c := start(t)
+	kit := json.RawMessage(`{"nabu":1,"id":"two","title":"Two","about":"Two parts.","base":"clean","colours":{"work":{"light":"#79bfe6","use":"Work."}},"parts":{
+		"wide":{"name":"Wide","use":"A wide one.","role":"work","shapes":[{"kind":"box","at":[0,0],"size":[148,100],"fill":"work"}]},
+		"thin":{"name":"Thin","use":"A thin one.","role":"work","shapes":[{"kind":"box","at":[0,0],"size":[30,100],"fill":"work"}]}}}`)
+	a, err := c.Render(t.Context(), api.RenderRequest{Which: api.Which{Scene: kit}, Format: "svg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := regexp.MustCompile(`scale\(([\d.]+)\)`).FindAllString(string(a.Data), -1)
+	if len(all) < 2 || len(slices.Compact(slices.Clone(all))) != 1 {
+		t.Errorf("the parts are drawn at %v", all)
 	}
 }

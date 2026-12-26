@@ -23,9 +23,8 @@
 
 The engine comes first: whatever is built with Nabu waits for it.
 
-1. **Try the design system**: an agent that has only read it makes a kit, and we look at the drawings.
-2. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
-3. **The first release**: a licence, a package and an image.
+1. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
+2. **The first release**: a licence, a package and an image.
 
 ## Known, and not done
 
@@ -43,6 +42,7 @@ The engine comes first: whatever is built with Nabu waits for it.
 - Boards and slides have no `motion`: their items appear in one way each.
 - In a tall film, a background with a pattern or a tint ends where the drawing does, and plain paper goes on above and below.
 - The format is still at 1, so bringing something up to date was only tried with a format 2 made up in the tests.
+- An agent made a good kit from the design system alone. What it stumbled on is [put right](../evals/README.md), and has not been tried again.
 - Your own pictures in a scene: not started.
 
 ## To be decided by the owner

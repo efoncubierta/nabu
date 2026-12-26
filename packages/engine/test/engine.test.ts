@@ -262,3 +262,13 @@ test('the directions of a space keep their names in sight', () => {
   for (let turn = 0; turn < 360; turn += 5) assert.deepEqual(kit.checkScene(make({ turn })), [], `at ${turn}`);
   assert.match(kit.checkScene(make({ labels: ['a', 'b'] })).join(), /three labels/);
 });
+
+test('an arrow that goes down leaves room for letters like p in the name above it, if it is long enough', () => {
+  const arrow = (ids: string[], gap: number, tall: boolean) => {
+    const at = Object.fromEntries(ids.map((id, i) => [id, [0, i]])), cell = [320, gap], s = small({ cell, nodes: Object.entries(at).map(([id, at]) => ({ id, kind: 'sun', at, label: 'pump' })), tall: { cell, at } });
+    const svg: string = kit.sceneFrame(s, 99, { tall, viewer: {} }), [, y, size] = svg.match(/<text[^>]* y="([\d.]+)"[^>]*font-size="([\d.]+)"[^>]*>pump</)!.map(Number), start = svg.match(/data-id="a->b"[^>]*><path d="M[\d.]+[ ,]([\d.]+)/);
+    return start && (+start[1] - y) / size;
+  };
+  for (const tall of [false, true]) assert.ok(arrow(['a', 'b', 'c'], 300, tall)! >= .4, `${arrow(['a', 'b', 'c'], 300, tall)} of its size below the line`);
+  assert.ok(arrow(['a', 'b', 'c', 'd'], 215, false), 'a short one is still there');
+});

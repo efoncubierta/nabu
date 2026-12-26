@@ -383,7 +383,7 @@ func (c *command) fetchKit(from string) (json.RawMessage, error) {
 func (c *command) kit(args []string) (int, error) {
 	save, patch, base, revision, all, gone := "", "", 0, 0, false, false
 	rest, err := c.flags("kit", args, 1, "<kit>", func(f *flag.FlagSet) {
-		f.StringVar(&save, "save", "", "file with the whole kit")
+		f.StringVar(&save, "save", "", "file with the whole kit, to keep it instead of the one there is; without this, nabu kit prints it")
 		f.StringVar(&patch, "patch", "", "file with small changes, a JSON Patch")
 		f.IntVar(&base, "base", 0, "revision that you changed; leave it out for a new kit, or for a starter")
 		f.IntVar(&revision, "revision", 0, "an old version; 0 is the last one")

@@ -318,10 +318,23 @@ func read(r *http.Request, into any) error {
 // which finds what a request is about: its style, its content, and the documents it uses.
 func (s *Server) which(r *http.Request, q api.Which) (m matter, err error) {
 	sent := len(q.Scene) > 0 && string(q.Scene) != "null"
-	if sent == (q.Document != "") {
-		return m, &api.Error{Status: 400, Code: "no-scene", Message: "send a scene, or name a project and a document in it"}
+	n := 0
+	for _, one := range []bool{sent, q.Document != "", q.Kit != ""} {
+		if one {
+			n++
+		}
+	}
+	if n != 1 {
+		return m, &api.Error{Status: 400, Code: "no-scene", Message: "send a scene, or name a project and a document in it, or a kit"}
 	}
 	ctx := r.Context()
+	if q.Kit != "" { // from here on, it is as if it had been sent
+		k, err := s.findKit(ctx, q.Kit, q.Revision)
+		if err != nil {
+			return m, err
+		}
+		q.Scene, sent = k.Content, true
+	}
 	if sent {
 		if q.Scene, m.from, err = s.engine.Current(ctx, q.Scene); err != nil {
 			return m, err
@@ -470,6 +483,8 @@ func (s *Server) render(r *http.Request) (any, error) {
 		return nil, bad("scale is more than 0 and 4 at most")
 	case q.Step < 0:
 		return nil, bad("steps count from 1, and 0 is the last one")
+	case q.Grey && q.Format != "png":
+		return nil, bad("grey is for a PNG")
 	case q.All && (q.Format != "png" || q.Step > 0):
 		return nil, bad("all steps on one sheet is a PNG, and has no step")
 	}
@@ -492,7 +507,7 @@ func (s *Server) render(r *http.Request) (any, error) {
 	if q.Step > len(steps.Steps) {
 		return nil, bad("the scene has fewer steps than that")
 	}
-	how := map[string]any{"lang": look.Lang, "step": q.Step, "all": q.All, "tall": q.Tall, "caption": q.Caption, "theme": q.Theme}
+	how := map[string]any{"lang": look.Lang, "step": q.Step, "all": q.All, "tall": q.Tall, "caption": q.Caption, "theme": q.Theme, "grey": q.Grey}
 	var shown struct {
 		Width, Height int
 		Alt           string

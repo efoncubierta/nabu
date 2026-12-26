@@ -75,6 +75,7 @@ type Which struct {
 	Scene    json.RawMessage   `json:"scene,omitempty"` // a scene, a board, a deck or a kit, or a document of an extension
 	Kits     []json.RawMessage `json:"kits,omitempty"`  // kits that the style names, whole. They go before saved ones
 	Uses     []json.RawMessage `json:"uses,omitempty"`  // documents that this one uses, such as the scenes of a deck
+	Kit      string            `json:"kit,omitempty"`   // or a kit by its name, saved or one that comes with Nabu
 	Project  string            `json:"project,omitempty"`
 	Document string            `json:"document,omitempty"`
 	Revision int               `json:"revision,omitempty"` // 0 is the last one
@@ -106,6 +107,7 @@ type RenderRequest struct {
 	Tall    bool    `json:"tall,omitempty"`
 	Caption bool    `json:"caption,omitempty"`
 	Theme   string  `json:"theme,omitempty"`
+	Grey    bool    `json:"grey,omitempty"` // a PNG without colour, to see what is only told by it
 	Scale   float64 `json:"scale,omitempty"`
 }
 

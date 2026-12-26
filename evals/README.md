@@ -46,6 +46,25 @@ Read the numbers with care. It is one run of each, and an agent that writes a sc
 | A project looked like a style, and styles had no description | Lists say which is which, and what a style looks like |
 | `check -fix` listed what it had already cleared | It lists what is left |
 
+## A kit from the guidelines, 26 December 2026
+
+An agent got a copy of `dist/design/project` and the command, and nothing else. It was asked for a kit about the energy of a home, for every look, in light and dark. It took 84 commands and under three minutes. The kit had ten parts, six colours and three languages, and one scene of five steps. The checker found nothing, in either style.
+
+A second agent saw only the drawings, with numbers for names. It named all ten, four of them without a doubt. The weakest were a pylon with solid arms ("a pagoda") and a car that shared its box with a charger.
+
+| What happened | Now |
+|---|---|
+| "Look at what is there", and no way to see it | `nabu render everyday`, or any kit by its name |
+| Without colour, as the guidelines ask, only with a script of its own | `-grey` |
+| The sheet drew thin parts larger than wide ones | One scale for all |
+| Two things in one box, both small. A sun inside a solar panel, shining at night | Two guidelines: one thing in each part, and nothing that may change |
+| It drew the ten parts before trying three | The steps say it in that order |
+| "A kit doesn't use `ink`", and "take `page` and `ink`" | It says what each is for |
+| The scene was right in one style and not in the other | "Check the scene in every style too" |
+| An arrow began on the tail of a p, and nobody said so | It begins below, if it is long enough |
+
+It is one run of one kit. The guidelines that changed because of it have not been tried again.
+
 ## What they still can't do
 
 - **Get a part the style doesn't have.** Roots, the Earth, a person, a price tag, a shoe, a yes or no. They drew them with maths on a board, which works and takes most of their effort. This is the strongest reason for parts that can be made without code: see [the studio](../docs/studio.md).

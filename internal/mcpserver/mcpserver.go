@@ -33,6 +33,7 @@ type whichInput struct {
 	Lang     string           `json:"lang,omitempty" jsonschema:"language of the names of parts, for a scene that is not in a project"`
 	Project  string           `json:"project,omitempty" jsonschema:"project of a saved document"`
 	Document string           `json:"document,omitempty" jsonschema:"id of a saved document, instead of scene"`
+	Kit      string           `json:"kit,omitempty" jsonschema:"id of a kit, to look at all its parts, instead of a scene"`
 	Kits     []map[string]any `json:"kits,omitempty" jsonschema:"whole kits that the style names and that are not saved"`
 	Uses     []map[string]any `json:"uses,omitempty" jsonschema:"whole documents that the scene uses and that are not saved, such as the scenes of a deck"`
 }
@@ -48,6 +49,7 @@ type renderInput struct {
 	Tall    bool   `json:"tall,omitempty" jsonschema:"the version for upright screens"`
 	Caption bool   `json:"caption,omitempty" jsonschema:"keep the caption"`
 	Dark    bool   `json:"dark,omitempty" jsonschema:"the dark theme"`
+	Grey    bool   `json:"grey,omitempty" jsonschema:"without colour, to see what is only told by it"`
 }
 
 type readInput struct {
@@ -84,7 +86,7 @@ type exportInput struct {
 }
 
 func (w whichInput) which() (q api.Which, err error) {
-	q = api.Which{Style: w.Style, Project: w.Project, Document: w.Document, Lang: w.Lang}
+	q = api.Which{Style: w.Style, Project: w.Project, Document: w.Document, Kit: w.Kit, Lang: w.Lang}
 	if w.Scene != nil {
 		q.Scene, err = json.Marshal(w.Scene)
 	}
@@ -135,14 +137,14 @@ func New(connect Connect, version string) *mcp.Server {
 				return c.Check(ctx, api.CheckRequest{Which: w, Fix: in.Fix})
 			})
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "render", Annotations: reads, Description: "Draws a scene or board and gives you the picture, or an outline in words."},
+	mcp.AddTool(s, &mcp.Tool{Name: "render", Annotations: reads, Description: "Draws a scene, a board or a kit and gives you the picture, or an outline in words."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in renderInput) (*mcp.CallToolResult, any, error) {
 			return ask(ctx, connect, func(c *api.Client) (any, error) {
 				w, err := in.which()
 				if err != nil {
 					return nil, err
 				}
-				q := api.RenderRequest{Which: w, Format: in.Format, Step: in.Step, All: in.All, Tall: in.Tall, Caption: in.Caption, Theme: "light", Scale: 1}
+				q := api.RenderRequest{Which: w, Format: in.Format, Step: in.Step, All: in.All, Tall: in.Tall, Caption: in.Caption, Grey: in.Grey, Theme: "light", Scale: 1}
 				if in.Format == "" {
 					q.Format = "png"
 				}

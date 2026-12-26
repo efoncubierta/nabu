@@ -4,6 +4,7 @@ A kit is parts, colours and backgrounds of your own, to put on a style. It is da
 - `"nabu": 1` at the top is the version of the format. Write it, so that this still opens when the format changes.
 - For a kit that goes on every style, use only its own colours, `page` and `ink`, and look at it with `-style` and each one. `by`, `licence` and `home` say whose it is, what others may do with it and where it lives.
 - **A part is a small drawing** from back to front, inside x -74 to 74 and y -52 to 50. 0, 0 is the middle, y goes down, and the part stands on y 50. Use all the room: beside other parts, a small drawing looks lost.
+- One thing in each part, and nothing that may change in a story: a sun drawn into a solar panel still shines at night. Leave what is open open: bars and wires are lines.
 - Shapes: `shape` (a closed outline through points), `circle` (one radius, or two for an oval), `box` (by its middle and size) and `line` (open, `thin` for details). `smooth: true` makes a curve of the points. `mirror: true` draws the shape again on the other side of x 0: half a leaf is enough.
 - `fill` is a colour role, never a value, `page` for the colour of the page (windows), or `ink` for something dark and small (eyes). Outlines come by themselves.
 - **Draw the thing by what makes it itself**, seen from the side where it is easiest to recognise: a fish from the side, a crab from above. Four to ten shapes. The big ones first, then one or two details. No letters or numbers inside: a name goes below.

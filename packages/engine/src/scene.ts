@@ -350,6 +350,8 @@ export function engine(style: Style) {
         p[i] += d * (f[i] + gap);
       };
       trim(pts[0], pts[1], fa, false); trim(pts[pts.length - 1], pts[pts.length - 2], fb, true);
+      // Letters like p hang lower than the others. An arrow with length to spare begins below them too.
+      if (flatView && named === 'below' && Math.abs(pts[1][0] - pts[0][0]) < 1 && pts[1][1] > pts[0][1]) pts[0][1] += clamp((pts[1][1] - pts[0][1] - 48 / cam.s) / (Z.name * .2 / cam.s)) * Z.name * .2 / cam.s;
       const line: P[] = pts.map(pr), path = rounded(line), whole = even(path, 4) as P[] & { L: number }, shown = whole.slice(0, Math.max(2, Math.round(whole.length * along)));
       const show = fade(id, fades ? on : 1);
       if (!bare && whole.L * along > 40) arrows += button(id, band(shown), show(style.arrow(e.kind, along < 1 ? shown : path)));

@@ -28,7 +28,7 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   const kit = connect(raw, {}), { style } = kit, own = tokens(extra.kit ? dye(source, extra.kit) : source), page = window as any;
   page[pack.namespace] = kit;
   document.documentElement.dataset.kit = pack.namespace;
-  const sheet = document.createElement('style'); sheet.textContent = `${own.css()}\n${css}\nbody { margin: 0; overflow: hidden; } #stage { background: var(--bg); } #stage svg { display: block; width: 100%; height: auto; } #stage.film { display: grid; align-content: center; height: 100vh; } #stage.sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; background: var(--line); }`; document.head.append(sheet);
+  const sheet = document.createElement('style'); sheet.textContent = `${own.css()}\n${css}\nbody { margin: 0; overflow: hidden; } #stage { background: var(--bg); } #stage svg { display: block; width: 100%; height: auto; } #stage.film { display: grid; align-content: center; height: 100vh; } [data-grey="yes"] #stage { filter: grayscale(1); } #stage.sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; background: var(--line); }`; document.head.append(sheet);
   // The colours of a kit that is only being looked at.
   const trial = document.createElement('style'); document.head.append(trial);
 
@@ -142,7 +142,9 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
     const undo = dress(style, { kit: d, lang });
     try {
       const { title: all, colours, backgrounds, sections } = told(d, lang), only = Object.keys(sections)[step - 1], title = only ? `${all}: ${sections[only].title}` : all, order = [...Object.keys(sections), undefined], at = (id: string) => order.indexOf(d.parts![id].section), views = Object.values(style.views), parts = Object.entries(style.parts).filter(([id]) => Object.hasOwn(d.parts ?? {}, id) && (!only || d.parts![id].section === only)).sort(([a], [b]) => at(a) - at(b)), high = 190, each = 150 + 160 * views.length, across = Math.floor(1240 / each), wide = 1240 / across;
-      const name = style.letters.name, draw = (view: View, id: string, x: number, y: number) => { const [w, deep, h, front = deep] = view.foot(id, 0), s = Math.min(1.3, 140 / Math.max(2 * w, view.solid ? h + (w + deep) / 2 : deep + front)); const cam = { x, y: view.solid ? y + h * s / 2 : y, s }; return view.part(cam, view.project(cam, [0, 0, 0]), id, { here: 1, rise: 1, face: 0 }); };
+      const name = style.letters.name, fits = (view: View, id: string) => { const [w, deep, h, front = deep] = view.foot(id, 0); return 140 / Math.max(2 * w, view.solid ? h + (w + deep) / 2 : deep + front); };
+      // One size for all of them, as in a scene. Otherwise a thin part looks larger than a wide one.
+      const sizes = new Map(views.map(v => [v, Math.min(1.3, ...parts.map(([id]) => fits(v, id)))])), draw = (view: View, id: string, x: number, y: number) => { const h = view.foot(id, 0)[2], s = sizes.get(view)!; const cam = { x, y: view.solid ? y + h * s / 2 : y, s }; return view.part(cam, view.project(cam, [0, 0, 0]), id, { here: 1, rise: 1, face: 0 }); };
       const rows = Math.ceil(parts.length / across), chips = Object.entries(colours).filter(([role]) => !only || [undefined, only].includes(d.colours![role].section)), papers = only ? [] : Object.entries(backgrounds), below = 90 + rows * high + (chips.length ? 40 + Math.ceil(chips.length / 3) * 62 : 0), H = below + (papers.length ? 20 + Math.ceil(papers.length / 3) * 270 : 0);
       const cells = parts.map(([id, [called, role]], i) => { const x = 20 + (i % across) * wide, y = 80 + Math.floor(i / across) * high; return views.map((view, k) => draw(view, id, x + wide / 2 + (k - (views.length - 1) / 2) * 170, y + 76)).join('') + T(x + wide / 2, y + 170, esc(called), { f: name.font, s: 20, w: name.weight, a: 'middle', c: `${role}-text` }); }).join('');
       const swatches = chips.map(([role, use], i) => { const x = 30 + (i % 3) * 410, y = 110 + rows * high + Math.floor(i / 3) * 62; return rect(x, y, 86, 44, role, 'outline') + T(x + 43, y + 29, 'Aa', { f: name.font, s: 20, w: name.weight, a: 'middle', c: `on-${role}` }) + T(x + 100, y + 18, esc(role), { f: name.font, s: 18, w: name.weight, c: `${role}-text` }) + T(x + 100, y + 40, esc(use.length > 40 ? `${use.slice(0, 39)}…` : use), { s: 14, c: 'muted' }); }).join('');
@@ -152,8 +154,8 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   }
 
   /** Puts a picture on the stage and gives its size. A step of 'all' is every step on one sheet. */
-  async function show(d: Doc, o: Look & { all?: boolean }, scenes?: Scenes) {
-    const stage = document.getElementById('stage')!, s = strip(d); stage.className = ''; trial.textContent = '';
+  async function show(d: Doc, o: Look & { all?: boolean; grey?: boolean }, scenes?: Scenes) {
+    const stage = document.getElementById('stage')!, s = strip(d); stage.className = ''; trial.textContent = ''; document.documentElement.dataset.grey = o.grey ? 'yes' : '';
     await prepare(o.theme);
     if (kindOf(d) === 'kit') { trial.textContent = tokens(dye(source, d as OwnKit)).css(); stage.innerHTML = sample(d as OwnKit, o.lang, o.step); await document.fonts.ready; const { width, height } = stage.querySelector('svg')!.viewBox.baseVal; return { width, height, alt: d.title }; }
     let frames: string[], alt: string;
