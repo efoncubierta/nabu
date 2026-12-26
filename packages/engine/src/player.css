@@ -23,8 +23,9 @@
 @media (max-width: 700px) {
   .reel { flex-wrap: wrap; padding: 12px 16px; }
   .reel input { flex-basis: 60%; }
-  .dials { grid-template-columns: 1fr auto; padding: 8px 16px; }
-  .dials input { grid-column: 1 / -1; order: 1; }
+  /* Each slider stays beside its own name, also when there are several. */
+  .dials { grid-template-columns: fit-content(45%) minmax(0, 1fr) auto; gap: 0 12px; padding: 8px 16px; }
+  .dials output { min-width: 2em; }
   .about { padding: 12px 16px; min-height: 78px; }
   .steps { padding: 0 16px 16px; }
 }

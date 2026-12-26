@@ -164,7 +164,7 @@ test('a step of a board says how its things come and go, and the picture it ends
   for (const motion of MOTIONS) { const f = made(motion), differs = (n: number) => [.35, .5, .65].some(t => f.frame(f.beats[n].from + t, false) !== plain.frame(plain.beats[n].from + t, false)); assert.deepEqual([0, 1, 2, 3].map(differs), [false, motion !== 'fade', motion !== 'fade', false], motion); }
   // What has a way of its own is drawn or grows along it, unless it is asked to fade or slide: then it comes whole.
   const half = (motion?: string) => { const f = made(motion, { kind: 'curve', at: undefined, y: 'x' }), d = f.frame(f.beats[1].from + .45, false).match(/<path d="M[^"]+"/g)!; return d.join('').length; };
-  assert.equal(half('draw'), half()); assert.equal(half('grow'), half()); assert.ok(half('fade') > half() * 1.2); 
+  assert.equal(half('draw'), half()); assert.equal(half('grow'), half()); assert.ok(half('fade') > half() * 1.2);
 });
 
 test('a slide says how what arrives does so, or its words if nothing does', () => {
