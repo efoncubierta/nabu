@@ -21,6 +21,12 @@ test('a scene without places gets good ones, always the same, and rain falls dow
   assert.ok(at('soil')[1] > at('cloud')[1]); assert.ok(a.tall.at.soil[1] > a.tall.at.cloud[1]);
 });
 
+test('a floor is not the mirror image of one that reads better', async () => {
+  const kit = open(await loadProject(join(root, 'projects/how-it-works'))).kit, parts = Object.keys(kit.style.parts);
+  const s = kit.placed({ id: 'x', alt: 'x', nodes: ([[0, 0], [1, 0], [1, 1], [0, 1], [2, 0]] as const).map((at, i) => ({ id: 'abcde'[i], kind: parts[i], at, label: ['Hero', 'Wish', 'Trouble', 'Idea', 'Ending'][i], ...i < 2 && { name: 'above' } })), edges: [['a', 'b', 'wants'], ['c', 'b', 'guards'], ['d', 'a', 'helps'], ['b', 'e', 'comes home']].map(([from, to, label]) => ({ from, to, kind: 'flows', label })) });
+  const goes = s.edges.map((e: any) => Math.sign(s.tall.at[e.to][0] - s.tall.at[e.from][0])); assert.ok(goes.reduce((a: number, b: number) => a + b, 0) >= 0, JSON.stringify(s.tall.at));
+});
+
 test('what has a place keeps it', () => {
   const d = draft(); d.nodes[0].at = [3, 0]; d.nodes[1].at = [3, 2]; d.tall = { at: { cloud: [1, 0] } };
   const a = made.placed(d); assert.deepEqual([a.nodes[0].at, a.nodes[1].at, a.tall.at.cloud], [[3, 0], [3, 2], [1, 0]]);

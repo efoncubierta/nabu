@@ -129,6 +129,8 @@ function floor(s: Scene, tall: boolean, free: Set<string>, cells: [number, numbe
     descend(found, 150);
   }
   best = ends.sort((a, b) => a.n - b.n)[0].x;
+  // No small step turns a whole floor round, so its mirror image gets a look of its own.
+  if (whole) { const all = s.nodes.map(n => at(best, n.id)[0]), sum = Math.min(...all) + Math.max(...all), x = put(best, new Map(s.nodes.map(n => { const [c, r] = at(best, n.id); return [n.id, [sum - c, r]]; }))); if (weigh(x).cost < weigh(best).cost - 1e-6) best = x; }
   // Counted from the corner, so people can read them.
   if (whole) { const all = s.nodes.map(n => at(best, n.id)), x0 = Math.min(...all.map(q => q[0])), y0 = Math.min(...all.map(q => q[1])); best = put(best, new Map(s.nodes.map(n => { const q = at(best, n.id); return [n.id, [q[0] - x0, q[1] - y0]]; }))); }
   return best;
