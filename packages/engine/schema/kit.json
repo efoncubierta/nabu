@@ -162,6 +162,27 @@
    ],
    "type": "object"
   },
+  "OwnBackground": {
+   "additionalProperties": false,
+   "description": "The paper that a scene is drawn on: a tint, a pattern, or both. It says nothing about the parts, and doesn't move with them.",
+   "properties": {
+    "fill": {
+     "description": "A tint of a colour role for the whole page. Nabu makes it as pale as it has to be for the words.",
+     "type": "string"
+    },
+    "tile": {
+     "$ref": "#/definitions/Tile"
+    },
+    "use": {
+     "description": "When to use it. Whoever writes scenes chooses by this.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "use"
+   ],
+   "type": "object"
+  },
   "OwnColour": {
    "additionalProperties": false,
    "description": "A colour with a meaning. Nabu works out a version for words, and what can be read on it.",
@@ -191,6 +212,13 @@
     "about": {
      "description": "What it is for, in a sentence or two.",
      "type": "string"
+    },
+    "backgrounds": {
+     "additionalProperties": {
+      "$ref": "#/definitions/OwnBackground"
+     },
+     "description": "Backgrounds by id, for any view. One with the id of a background of the style takes its place.",
+     "type": "object"
     },
     "base": {
      "description": "The style it was made with, and the one that draws it if nobody names another.",
@@ -511,6 +539,42 @@
    ],
    "type": "object"
   },
+  "Tile": {
+   "additionalProperties": false,
+   "description": "A pattern: a drawing that repeats over the whole page.",
+   "properties": {
+    "shapes": {
+     "description": "From back to front. 0, 0 is the middle of the tile, and what crosses an edge goes on in the next one. Lines are in the quiet colour of the style, and what has a fill has no outline.",
+     "items": {
+      "$ref": "#/definitions/Shape"
+     },
+     "maxItems": 12,
+     "minItems": 1,
+     "type": "array"
+    },
+    "size": {
+     "description": "How far apart it repeats, across and down. From 24 to 400.",
+     "items": [
+      {
+       "title": "width",
+       "type": "number"
+      },
+      {
+       "title": "height",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    }
+   },
+   "required": [
+    "size",
+    "shapes"
+   ],
+   "type": "object"
+  },
   "Translation": {
    "additionalProperties": false,
    "description": "The words of a style or a kit in one more language. What is left out stays as it is.",
@@ -522,6 +586,13 @@
      "additionalProperties": {
       "type": "string"
      },
+     "type": "object"
+    },
+    "backgrounds": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "When to use each background, by id.",
      "type": "object"
     },
     "colours": {

@@ -5,7 +5,8 @@
  "base": "clean",
  "colours": {
   "living": {"light": "#7dbd68", "use": "Plants and animals."},
-  "wood": {"light": "#c9a27c", "use": "Dry stems and seeds."}
+  "wood": {"light": "#c9a27c", "use": "Dry stems and seeds."},
+  "water": {"light": "#79bfe6", "use": "Water, and what is in it."}
  },
  "parts": {
   "fish": {
@@ -33,16 +34,28 @@
    ]
   }
  },
+ "backgrounds": {
+  "ripples": {
+   "use": "Still water, for a scene that happens in the pond.",
+   "fill": "water",
+   "tile": {"size": [120, 60], "shapes": [
+    {"kind": "line", "smooth": true, "points": [[-52, -15], [-39, -20], [-26, -15], [-13, -10], [0, -15]]},
+    {"kind": "line", "smooth": true, "points": [[8, 15], [21, 10], [34, 15], [47, 20], [60, 15]]}
+   ]}
+  }
+ },
  "words": {
   "es": {
    "title": "Estanque",
+   "backgrounds": {"ripples": "Agua tranquila, para una escena que pasa en el estanque."},
    "parts": {
     "fish": {"name": "Pez", "use": "Cualquier pez. Come lo más pequeño, y lo más grande se lo come a él."},
     "reed": {"name": "Juncos", "use": "Plantas de la orilla. Hacen su alimento con la luz del sol."}
    },
    "colours": {
     "living": "Plantas y animales.",
-    "wood": "Tallos secos y semillas."
+    "wood": "Tallos secos y semillas.",
+    "water": "Agua, y lo que hay en ella."
    }
   }
  }

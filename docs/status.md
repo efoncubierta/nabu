@@ -10,7 +10,7 @@
 - **The catalogue**: `nabu catalogue` opens a page to look at every workspace, with its projects, kits and styles. It only reads. [How](runbooks/run-a-server.md#look-at-what-is-in-it).
 - **The player**, to show materials in any web page.
 - **Two styles**: Clean, which the kits and the examples start from, and Sketchbook, a pencil.
-- **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software and Business come with Nabu, 52 drawings in six languages.
+- **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software and Business come with Nabu, 52 drawings in six languages. A kit can also bring [backgrounds](decisions/0016-backgrounds.md).
 - **Extensions**: a server can have more kits, styles, kinds of document, exports and rules, from anybody, without changing Nabu. Their code runs inside it, in a closed page. [How](runbooks/make-an-extension.md).
 - **A library**, for programs that put scenes in pages of their own: `npm run library`. Not published.
 - **A design system for kits and styles**, drawn by Nabu with its own kits: [design](../design/README.md).
@@ -20,7 +20,7 @@
 
 The engine comes first: whatever is built with Nabu waits for it.
 
-1. **The rest of [0015](decisions/0015-engine-and-workspaces.md)**: backgrounds as data. Then a version in every document.
+1. **The last step of [0015](decisions/0015-engine-and-workspaces.md)**: a version in every document, and a way to bring old ones up to date.
 2. **Try the design system**: an agent that has only read it makes a kit, and we look at the drawings.
 3. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
 4. **The first release**: a licence, a package and an image.
@@ -37,7 +37,6 @@ The engine comes first: whatever is built with Nabu waits for it.
 - Nothing says that an installed kit has a newer version at its address.
 - The two styles share only one arrow, so a scene that changes style may need others.
 - The design system doesn't show boards of maths or the seven layouts of a slide.
-- Backgrounds can't be made as data. They belong to a style.
 - Your own pictures in a scene: not started.
 
 ## To be decided by the owner

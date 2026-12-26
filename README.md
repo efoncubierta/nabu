@@ -44,7 +44,7 @@ nabu export how video -of one-description
 
 **Extensions** add to a server what Nabu doesn't have: kinds of document, exports, rules, kits and styles. Their code is JavaScript, and runs in a closed page inside Nabu: see [how to make one](docs/runbooks/make-an-extension.md).
 
-**Kits** are parts and colours that go on a style, as data: nobody's code runs. Three come with Nabu, in six languages: Everyday, Software and Business. Anybody can make one, and install one that somebody else made:
+**Kits** are parts, colours and backgrounds that go on a style, as data: nobody's code runs. Three come with Nabu, in six languages: Everyday, Software and Business. Anybody can make one, and install one that somebody else made:
 
 ```bash
 nabu kits                                          # the ones there are

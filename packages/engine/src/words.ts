@@ -30,6 +30,8 @@ export interface Translation {
   sections?: Record<string, { title: string; about: string }>;
   /** What each colour means, by role. */
   colours?: Record<string, string>;
+  /** When to use each background, by id. */
+  backgrounds?: Record<string, string>;
 }
 /** Puts a style in a language: the names of its parts and arrows, and the comma or point in numbers. The result undoes it. */
 export function speak(style: Style, lang = 'en', words: Record<string, Translation> = {}): () => void {

@@ -30,9 +30,20 @@
    ]
   }
  },
+ "backgrounds": {
+  "ripples": {
+   "use": "Still water, for a scene that happens in the pond.",
+   "fill": "water",
+   "tile": {"size": [120, 60], "shapes": [
+    {"kind": "line", "smooth": true, "points": [[-52, -15], [-39, -20], [-26, -15], [-13, -10], [0, -15]]},
+    {"kind": "line", "smooth": true, "points": [[8, 15], [21, 10], [34, 15], [47, 20], [60, 15]]}
+   ]}
+  }
+ },
  "words": {
   "es": {
    "title": "Estanque",
+   "backgrounds": {"ripples": "Agua tranquila, para una escena que pasa en el estanque."},
    "parts": {
     "fish": {"name": "Pez", "use": "Cualquier pez. Come lo más pequeño, y lo más grande se lo come a él."},
     "reed": {"name": "Juncos", "use": "Plantas de la orilla. Hacen su alimento con la luz del sol."}

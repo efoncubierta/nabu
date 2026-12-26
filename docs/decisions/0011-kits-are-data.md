@@ -1,6 +1,6 @@
 # 0011: A kit is data, and a project keeps the version it has
 
-**Accepted**, 26 December 2026. [0013](0013-kits-to-install.md) changes two things: a project can have several kits, and a kit can go on other styles.
+**Accepted**, 26 December 2026. [0013](0013-kits-to-install.md) changes two things: a project can have several kits, and a kit can go on other styles. [0016](0016-backgrounds.md) adds backgrounds.
 
 **Why.** Until now, a new part meant new code in a style, put there by whoever runs the server. Somebody who needs a tractor will ask a model for one, and code written by a model at a stranger's request can't run on a server or in somebody's browser.
 

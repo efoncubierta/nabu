@@ -139,16 +139,17 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
     } catch (e) { link.remove(); ready = undefined; throw e; }
   };
 
-  /** Every part of a kit in every view, with its name, and then its colours. A step is one of its sections. It is drawn as if this page had the kit. */
+  /** Every part of a kit in every view, with its name, and then its colours and backgrounds. A step is one of its sections. It is drawn as if this page had the kit. */
   function sample(d: OwnKit, lang?: string, step = 0): string {
     const undo = dress(style, { kit: d, lang });
     try {
-      const { title: all, colours, sections } = told(d, lang), only = Object.keys(sections)[step - 1], title = only ? `${all}: ${sections[only].title}` : all, order = [...Object.keys(sections), undefined], at = (id: string) => order.indexOf(d.parts![id].section), views = Object.values(style.views), parts = Object.entries(style.parts).filter(([id]) => Object.hasOwn(d.parts ?? {}, id) && (!only || d.parts![id].section === only)).sort(([a], [b]) => at(a) - at(b)), high = 190, each = 150 + 160 * views.length, across = Math.floor(1240 / each), wide = 1240 / across;
+      const { title: all, colours, backgrounds, sections } = told(d, lang), only = Object.keys(sections)[step - 1], title = only ? `${all}: ${sections[only].title}` : all, order = [...Object.keys(sections), undefined], at = (id: string) => order.indexOf(d.parts![id].section), views = Object.values(style.views), parts = Object.entries(style.parts).filter(([id]) => Object.hasOwn(d.parts ?? {}, id) && (!only || d.parts![id].section === only)).sort(([a], [b]) => at(a) - at(b)), high = 190, each = 150 + 160 * views.length, across = Math.floor(1240 / each), wide = 1240 / across;
       const name = style.letters.name, draw = (view: View, id: string, x: number, y: number) => { const [w, deep, h, front = deep] = view.foot(id, 0), s = Math.min(1.3, 140 / Math.max(2 * w, view.solid ? h + (w + deep) / 2 : deep + front)); const cam = { x, y: view.solid ? y + h * s / 2 : y, s }; return view.part(cam, view.project(cam, [0, 0, 0]), id, { here: 1, rise: 1, face: 0 }); };
-      const rows = Math.ceil(parts.length / across), chips = Object.entries(colours).filter(([role]) => !only || [undefined, only].includes(d.colours![role].section)), H = 90 + rows * high + (chips.length ? 40 + Math.ceil(chips.length / 3) * 62 : 0);
+      const rows = Math.ceil(parts.length / across), chips = Object.entries(colours).filter(([role]) => !only || [undefined, only].includes(d.colours![role].section)), papers = only ? [] : Object.entries(backgrounds), below = 90 + rows * high + (chips.length ? 40 + Math.ceil(chips.length / 3) * 62 : 0), H = below + (papers.length ? 20 + Math.ceil(papers.length / 3) * 270 : 0);
       const cells = parts.map(([id, [called, role]], i) => { const x = 20 + (i % across) * wide, y = 80 + Math.floor(i / across) * high; return views.map((view, k) => draw(view, id, x + wide / 2 + (k - (views.length - 1) / 2) * 170, y + 76)).join('') + T(x + wide / 2, y + 170, esc(called), { f: name.font, s: 20, w: name.weight, a: 'middle', c: `${role}-text` }); }).join('');
       const swatches = chips.map(([role, use], i) => { const x = 30 + (i % 3) * 410, y = 110 + rows * high + Math.floor(i / 3) * 62; return rect(x, y, 86, 44, role, 'outline') + T(x + 43, y + 29, 'Aa', { f: name.font, s: 20, w: name.weight, a: 'middle', c: `on-${role}` }) + T(x + 100, y + 18, esc(role), { f: name.font, s: 18, w: name.weight, c: `${role}-text` }) + T(x + 100, y + 40, esc(use.length > 40 ? `${use.slice(0, 39)}…` : use), { s: 14, c: 'muted' }); }).join('');
-      return svg(1280, H, esc(title), rect(0, 0, 1280, H, 'bg') + T(30, 48, esc(title), { f: name.font, s: 28, w: name.weight }) + cells + swatches);
+      const sheets = papers.map(([id, use], i) => { const x = 30 + (i % 3) * 410, y = below + 10 + Math.floor(i / 3) * 270; return `<svg x="${x}" y="${y}" width="390" height="200" viewBox="0 0 390 200">${views[0].ground(id, { x: 0, y: 0, s: 1 }, 390, 200)}</svg>` + `<rect x="${x}" y="${y}" width="390" height="200" fill="none" stroke="var(--line)" stroke-width="1.5"/>` + T(x, y + 226, esc(id), { f: name.font, s: 18, w: name.weight }) + T(x, y + 248, esc(use.length > 52 ? `${use.slice(0, 51)}…` : use), { s: 14, c: 'muted' }); }).join('');
+      return svg(1280, H, esc(title), rect(0, 0, 1280, H, 'bg') + T(30, 48, esc(title), { f: name.font, s: 28, w: name.weight }) + cells + swatches + sheets);
     } finally { undo(); }
   }
 
@@ -181,6 +182,7 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
     arrows: Object.entries(style.arrows).map(([kind, a]) => ({ kind, name: a.name })),
     roles: roles.map(role => ({ role, use: about?.colours[role] ?? (extra.words?.[extra.lang ?? 'en'] ?? extra.words?.[langOf(extra.lang)])?.colours?.[role] ?? own.colours.find(c => c.name === role)?.usage })),
     views: Object.entries(style.views).map(([view, v]) => ({ view, backgrounds: ['plain', ...v.backgrounds] })),
+    backgrounds: about && Object.keys(about.backgrounds).length ? Object.entries(about.backgrounds).map(([background, use]) => ({ background, use })) : undefined,
     layouts: Object.keys(style.slides), guide,
   });
 

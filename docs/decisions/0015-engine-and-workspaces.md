@@ -47,7 +47,7 @@
 1. Complete requests: kits and documents inside them, also for making files. Built.
 2. Workspaces, as a layer of its own that can be turned off. What is saved today moves to `default`. Built.
 3. A trial: the example and one real extension, inside the page. It worked, and the services of 0014 are gone: see below.
-4. For newcomers: a page that shows the kits, their parts and the examples, which is built: see below. And backgrounds as data.
+4. For newcomers: a page that shows the kits, their parts and the examples, and backgrounds as data. Built: see below, and [0016](0016-backgrounds.md).
 5. A version of the format in every document, and a way to bring old ones up to date, before the first release.
 
 **The trial.** The example, and an extension of another program with two kinds of document, a rule, two exports and about 1,000 lines of its own.

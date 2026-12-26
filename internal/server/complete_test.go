@@ -171,3 +171,46 @@ func TestACompleteRequestThroughTheOtherDoors(t *testing.T) {
 }
 
 func second[T any](_ T, err error) error { return err }
+
+// A background of a kit is offered, accepted and drawn, and has its colour in both the picture and what a page gets.
+func TestABackgroundOfAKit(t *testing.T) {
+	if _, err := chrome.Find(""); err != nil {
+		t.Skip("needs Google Chrome")
+	}
+	_, c := start(t)
+	ctx := t.Context()
+	kit, err := nabu.Files.ReadFile("packs/clean/examples/kit.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	with := func(background string) api.Which {
+		return api.Which{Style: "clean,pond", Kits: []json.RawMessage{kit}, Scene: json.RawMessage(strings.Replace(string(bed("fish")), `"nodes"`, `"background":"`+background+`","nodes"`, 1))}
+	}
+	about, err := c.Describe(ctx, api.StyleRequest{Style: "clean,pond", Lang: "es", Kits: []json.RawMessage{kit}})
+	if err != nil || !strings.Contains(string(about), `"background":"ripples","use":"Agua tranquila`) {
+		t.Errorf("it is not offered: %s %v", about, err)
+	}
+	if a, err := c.Check(ctx, api.CheckRequest{Which: with("ripples")}); err != nil || !a.OK {
+		t.Errorf("%+v %v", a, err)
+	}
+	if a, err := c.Check(ctx, api.CheckRequest{Which: with("nothing")}); err != nil || a.OK {
+		t.Errorf("one that doesn't exist: %+v %v", a, err)
+	}
+	size := map[string]int{}
+	for _, background := range []string{"plain", "ripples"} {
+		p, err := c.Render(ctx, api.RenderRequest{Which: with(background), Format: "svg", Theme: "light", Scale: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		size[background] = strings.Count(string(p.Data), "<path") + strings.Count(string(p.Data), "<rect")
+	}
+	if size["ripples"] != size["plain"]+3 { // a tint and two waves
+		t.Errorf("the background is not in the picture: %v", size)
+	}
+	if _, err := c.SaveKit(ctx, "pond", api.SaveRequest{Content: kit}); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := c.Render(ctx, api.RenderRequest{Which: api.Which{Scene: kit}, Format: "png", Theme: "dark", Scale: 1}); err != nil || len(p.Data) == 0 {
+		t.Errorf("the sheet of the kit: %v", err)
+	}
+}

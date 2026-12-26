@@ -117,6 +117,12 @@ function colourList(m: Material, roles: Doc[]) {
   return h('ul', { class: 'colours' }, ...roles.map(r => { const chip = paper(m, '<div>Aa</div>'), inside = chip.shadowRoot!.querySelector<HTMLElement>('.nabu > div')!; Object.assign(inside.style, { background: `var(--${r.role})`, color: `var(--on-${r.role}, var(--ink))`, border: '2px solid var(--outline)', borderRadius: '6px', padding: '10px 0', textAlign: 'center', fontWeight: '600' }); return h('li', {}, chip, h('div', {}, h('code', {}, r.role), say(r.use, ''))); }));
 }
 
+/** The backgrounds, and in which views each one can be. use is only known for the ones of kits. */
+function backgroundList(m: Material, all: { id: string; use?: string; views?: string[] }[]) {
+  const views = m.kit.style.views, sheet = (id: string) => { const view = Object.values(views).find(x => x.backgrounds.includes(id)); return `<svg viewBox="0 0 480 270">${view?.ground(id, { x: 0, y: 0, s: 1 }, 480, 270) ?? ''}</svg>`; };
+  return h('ul', { class: 'cards' }, ...all.map(b => h('li', {}, h('div', { class: 'frame wide' }, paper(m, sheet(b.id))), h('code', {}, b.id), say(b.use, ''), b.views && say(`Views: ${b.views.join(', ')}`, ''))));
+}
+
 const chosen: { style?: string; lang?: string } = {};
 function choice(label: string, all: [value: string, name: string][], now: string, change: (v: string) => void) {
   const s = h('select', {}, ...all.map(([value, name]) => h('option', { value }, name))) as HTMLSelectElement; s.value = now; s.onchange = async () => { change(s.value); await show(true); for (const l of document.querySelectorAll('.tools label')) if (l.firstChild!.textContent === label) l.querySelector('select')!.focus(); }; return h('label', {}, label, s);
@@ -127,23 +133,25 @@ async function kit(room: string, id: string): Promise<Page> {
   const style = pens.some(s => s.name === chosen.style) ? chosen.style! : own.base, lang = langs.includes(chosen.lang!) ? chosen.lang! : 'en', look = `${style},${id}`;
   const about: Doc = await ask(room, 'styles', look, `?lang=${lang}`), wrong: string[] = (about.problems ?? []).map((x: Doc) => x.message);
   const parts: Doc[] = about.parts.filter((x: Doc) => Object.hasOwn(own.parts ?? {}, x.kind)), roles = about.roles.filter((r: Doc) => Object.hasOwn(own.colours ?? {}, r.role)), named = (x: string) => new Intl.DisplayNames('en-GB', { type: 'language' }).of(x) ?? x;
+  const papers = (about.backgrounds ?? []).filter((b: Doc) => Object.hasOwn(own.backgrounds ?? {}, b.background)).map((b: Doc) => ({ id: b.background, use: b.use }));
   const m = wrong.length ? undefined : await shown(room, 'style', look), sections: Doc[] = about.sections ?? [], rest = parts.filter(x => !sections.some(s => s.section === x.section));
   return {
     title: about.title ?? k.title, lang, way: [[room, to(room)], [k.title]],
     body: [say(about.about ?? k.about), h('div', { class: 'facts' }, h('span', {}, k.starter ? 'Comes with the server' : `Revision ${k.revision}`), own.by && h('span', {}, `By ${own.by}`), own.licence && h('span', {}, own.licence), h('span', {}, `Made for ${own.base}`), h('span', {}, count(parts.length, 'part'))),
       h('div', { class: 'tools' }, choice('Style', pens.map(s => [s.name, s.title]), style, v => { chosen.style = v; }), langs.length > 1 && choice('Language', langs.map(x => [x, named(x)]), lang, v => { chosen.lang = v; })),
       ...wrong.map(x => say(x, 'wrong')),
-      ...m ? [...sections.flatMap(s => [h('h2', {}, s.title), say(s.about, 'none'), partList(m, parts.filter(x => x.section === s.section))]), ...rest.length ? [h('h2', {}, sections.length ? 'Other parts' : 'Parts'), partList(m, rest)] : [], ...roles.length ? [h('h2', {}, 'Colours'), colourList(m, roles)] : []] : []],
+      ...m ? [...sections.flatMap(s => [h('h2', {}, s.title), say(s.about, 'none'), partList(m, parts.filter(x => x.section === s.section))]), ...rest.length ? [h('h2', {}, sections.length ? 'Other parts' : 'Parts'), partList(m, rest)] : [], ...roles.length ? [h('h2', {}, 'Colours'), colourList(m, roles)] : [], ...papers.length ? [h('h2', {}, 'Backgrounds'), backgroundList(m, papers)] : []] : []],
   };
 }
 
 async function style(room: string, id: string): Promise<Page> {
   const [about, all, m]: [Doc, Doc[], Material] = await Promise.all([ask(room, 'styles', id), ask(room, 'styles'), shown(room, 'style', id)]), src = `shown/${room}/style/${e(id)}`, kinds = { ...Object.fromEntries(Object.keys(m.about.scenes).map(s => [s, 'scene'])), ...Object.fromEntries(Object.keys(m.about.decks).map(s => [s, 'deck'])) };
+  const papers = [...new Set<string>(about.views.flatMap((x: Doc) => x.backgrounds))].filter(b => b !== 'plain').map(id => ({ id, views: about.views.length > 1 ? about.views.filter((x: Doc) => x.backgrounds.includes(id)).map((x: Doc) => x.view) : undefined }));
   return {
     title: about.title, way: [[room, to(room)], [about.title]],
     body: [say(all.find(s => s.name === id)?.about), h('div', { class: 'facts' }, h('span', {}, `Views: ${about.views.map((v: Doc) => v.view).join(', ')}`), h('span', {}, `Arrows: ${about.arrows.map((a: Doc) => a.name).join(', ')}`)),
       ...Object.keys(kinds).length ? [h('h2', {}, 'Examples'), ...Object.entries(kinds).map(([x, kind]) => kind === 'deck' ? player('nabu-slides', src, 'deck', x) : player('nabu-scene', src, 'scene', x))] : [],
-      h('h2', {}, 'Parts'), partList(m, about.parts), h('h2', {}, 'Colours'), colourList(m, about.roles)],
+      h('h2', {}, 'Parts'), partList(m, about.parts), h('h2', {}, 'Colours'), colourList(m, about.roles), ...papers.length ? [h('h2', {}, 'Backgrounds'), backgroundList(m, papers)] : []],
   };
 }
 

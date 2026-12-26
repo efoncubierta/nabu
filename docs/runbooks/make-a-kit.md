@@ -1,6 +1,6 @@
 # Make or change a kit
 
-**When:** somebody needs parts or colours that no style has.
+**When:** somebody needs parts, colours or a background that no style has.
 
 1. `nabu style clean -for kit` says how, with an example.
 2. Write the kit, and look at it: `nabu check kit.json`, then `nabu render kit.json`, `-theme dark` and `-style sketchbook`. Would somebody who can't read recognise each part?

@@ -1,7 +1,7 @@
-import type { P } from './draw.ts';
+import { type P, f1, v } from './draw.ts';
 import type { Problem } from './problems.ts';
-import type { Art, Style } from './style.ts';
-import { type Theme, contrast, tokens } from './tokens.ts';
+import type { Art, Style, View } from './style.ts';
+import { type Theme, contrast, luminance, tokens } from './tokens.ts';
 import { type Translation, langOf, speak } from './words.ts';
 
 /**
@@ -49,6 +49,21 @@ export interface OwnPart {
 export interface OwnColour { /** Such as #5aa6e6. */ light: string; /** For the dark theme. Left out, it is the same. */ dark?: string; /** What it means. */ use: string; /** The section it is for. Colours of different sections may look alike, but not in one scene. */ section?: string }
 /** Parts that belong together, such as the ones of a subject. */
 export interface Section { title: string; /** What is in it, in a sentence. */ about: string }
+/** A pattern: a drawing that repeats over the whole page. */
+export interface Tile {
+  /** How far apart it repeats, across and down. From 24 to 400. */
+  size: [width: number, height: number];
+  /** From back to front. 0, 0 is the middle of the tile, and what crosses an edge goes on in the next one. Lines are in the quiet colour of the style, and what has a fill has no outline. @minItems 1 @maxItems 12 */
+  shapes: Shape[];
+}
+/** The paper that a scene is drawn on: a tint, a pattern, or both. It says nothing about the parts, and doesn't move with them. */
+export interface OwnBackground {
+  /** When to use it. Whoever writes scenes chooses by this. */
+  use: string;
+  /** A tint of a colour role for the whole page. Nabu makes it as pale as it has to be for the words. */
+  fill?: string;
+  tile?: Tile;
+}
 export interface OwnKit {
   /** Small letters, numbers and dashes. */
   id: string;
@@ -69,6 +84,8 @@ export interface OwnKit {
   colours?: Record<string, OwnColour>;
   /** Parts by id. One with the id of a part of the style takes its place. */
   parts?: Record<string, OwnPart>;
+  /** Backgrounds by id, for any view. One with the id of a background of the style takes its place. */
+  backgrounds?: Record<string, OwnBackground>;
   /** The language of the texts above. Left out, en. */
   lang?: string;
   /** The same texts in other languages, by language code. A project gets the ones of its own language. */
@@ -109,6 +126,38 @@ export function art(part: OwnPart): Art {
   return { strokes, blocks: part.blocks?.length ? part.blocks.map(b => b.kind === 'box' ? { at: b.at, up: b.up ?? 0, w: b.size[0], d: b.size[1], h: b.size[2], role: b.role } : { at: b.at, up: b.up ?? 0, r: b.r, w: 2 * b.r, d: 2 * b.r, h: b.height, role: b.role }) : undefined, half: Math.max(...xs.map(Math.abs)), top: Math.min(...ys), bottom: Math.max(...ys) };
 }
 
+/* ---------- backgrounds ---------- */
+/** The pale version of a colour, to write on. No role can have this name, because of the line in the middle. */
+const tint = (role: string) => role === 'page' ? 'bg' : `paper_${role}`;
+/** A shape as a path that can start anywhere, as short as it can be. side is -1 for its mirror. */
+function strand(s: Shape, side = 1): { from: P; rest: string } {
+  const p = (s.kind === 'line' || s.kind === 'shape' ? s.points : s.kind === 'circle' ? outline(s).filter((_, i) => i % 5 === 0) : outline(s)).map(([x, y]): P => [f1(side * x), f1(y)]), closed = s.kind !== 'line', n = p.length;
+  const get = (i: number) => closed ? p[(i + n) % n] : p[Math.max(0, Math.min(n - 1, i))], to = (q: P, from: P) => `${f1(q[0] - from[0])} ${f1(q[1] - from[1])}`; let rest = '';
+  // The same curve as in a part, with the two points that hold it in place of the ones along it.
+  for (let i = 0; i < (closed ? n : n - 1); i++) { const [a, b, c, d] = [get(i - 1), get(i), get(i + 1), get(i + 2)]; rest += s.kind === 'circle' || 'smooth' in s && s.smooth && n > 2 ? `c${to([b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6], b)} ${to([c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6], b)} ${to(c, b)}` : `l${to(c, b)}`; }
+  return { from: p[0], rest: rest + (closed ? 'z' : '') };
+}
+/** Draws a background over a page. It is the same for every frame of a film, so it is only worked out once. */
+export function ground(b: OwnBackground): (W: number, H: number) => string {
+  const made = new Map<string, string>(), shapes = (b.tile?.shapes ?? []).map(s => {
+    const lines = [strand(s), ...s.mirror ? [strand(s, -1)] : []];
+    const fill = 'fill' in s && s.fill ? `fill="${v(tint(s.fill))}"` : `fill="none" stroke="${v('line')}" stroke-width="${s.kind === 'line' && s.thin ? 1 : 1.5}" stroke-linecap="round" stroke-linejoin="round"`;
+    return { fill, lines };
+  });
+  return (W, H) => {
+    const key = `${W} ${H}`; let out = made.get(key); if (out !== undefined) return out;
+    out = b.fill ? `<rect width="${W}" height="${H}" fill="${v(tint(b.fill))}"/>` : '';
+    // One more tile on every side, for what crosses an edge.
+    if (b.tile) { const [w, h] = b.tile.size; for (const s of shapes) { let d = ''; for (let y = -h / 2; y < H + 1.5 * h; y += h) for (let x = -w / 2; x < W + 1.5 * w; x += w) for (const l of s.lines) d += `M${f1(x + l.from[0])} ${f1(y + l.from[1])}${l.rest}`; out += `<path d="${d}" ${s.fill}/>`; } }
+    made.set(key, out); return out;
+  };
+}
+/** A view that also has the backgrounds of a kit. */
+function papered(view: View, own: Record<string, OwnBackground>): View {
+  const mine = new Map(Object.entries(own).map(([id, b]) => [id, ground(b)]));
+  return { ...view, backgrounds: [...new Set([...view.backgrounds, ...mine.keys()])], ground: (id, cam, W, H) => mine.get(id)?.(W, H) ?? view.ground(id, cam, W, H) };
+}
+
 /* ---------- several kits ---------- */
 /**
  * Several kits as one, each with a section of its own, or the ones it has. The first keeps its names. A part, a colour or a section
@@ -116,18 +165,19 @@ export function art(part: OwnPart): Art {
  */
 export function join(kits: OwnKit[]): OwnKit | undefined {
   if (kits.length < 2) return kits[0];
-  const out = { id: kits.map(k => k.id).join('-'), title: kits.map(k => k.title).join(', '), about: kits.map(k => k.about).join(' '), base: kits[0].base, lang: kits[0].lang, sections: {} as Record<string, Section>, colours: {} as Record<string, OwnColour>, parts: {} as Record<string, OwnPart>, words: {} as Record<string, Translation> } satisfies OwnKit;
+  const out = { id: kits.map(k => k.id).join('-'), title: kits.map(k => k.title).join(', '), about: kits.map(k => k.about).join(' '), base: kits[0].base, lang: kits[0].lang, sections: {} as Record<string, Section>, colours: {} as Record<string, OwnColour>, parts: {} as Record<string, OwnPart>, backgrounds: {} as Record<string, OwnBackground>, words: {} as Record<string, Translation> } satisfies OwnKit;
   const langs = [...new Set(kits.flatMap(k => Object.keys(k.words ?? {})))];
   for (const k of kits) {
     const names = (all: object, taken: object) => { const to = new Map<string, string>(); for (const id of Object.keys(all)) { let name = id; while (Object.hasOwn(taken, name) || [...to.values()].includes(name)) name = `${k.id}-${name}`; to.set(id, name); } return (id: string) => to.get(id) ?? id; };
     const loose = [...Object.values(k.parts ?? {}), ...Object.values(k.colours ?? {})].some(x => !x.section), mine = { ...k.sections, ...loose && !Object.hasOwn(k.sections ?? {}, k.id) ? { [k.id]: { title: k.title, about: k.about } } : {} };
-    const part = names(k.parts ?? {}, out.parts), role = names(k.colours ?? {}, out.colours), section = names(mine, out.sections), to = <A, B>(all: Record<string, A> | undefined, name: (id: string) => string, f: (x: A) => B) => Object.fromEntries(Object.entries(all ?? {}).map(([id, x]) => [name(id), f(x)]));
+    const part = names(k.parts ?? {}, out.parts), role = names(k.colours ?? {}, out.colours), section = names(mine, out.sections), back = names(k.backgrounds ?? {}, out.backgrounds), to = <A, B>(all: Record<string, A> | undefined, name: (id: string) => string, f: (x: A) => B) => Object.fromEntries(Object.entries(all ?? {}).map(([id, x]) => [name(id), f(x)]));
     const filled = (s: Shape): Shape => 'fill' in s && s.fill ? { ...s, fill: role(s.fill) } : s;
     Object.assign(out.sections, to(mine, section, s => s));
     Object.assign(out.colours, to(k.colours, role, c => ({ ...c, section: section(c.section ?? k.id) })));
     Object.assign(out.parts, to(k.parts, part, p => ({ ...p, role: role(p.role), section: section(p.section ?? k.id), shapes: p.shapes.map(filled), ...p.blocks && { blocks: p.blocks.map(b => ({ ...b, role: role(b.role) })) } })));
+    Object.assign(out.backgrounds, to(k.backgrounds, back, b => ({ ...b, ...b.fill && { fill: role(b.fill) }, ...b.tile && { tile: { ...b.tile, shapes: b.tile.shapes.map(filled) } } })));
     for (const l of langs) {
-      const t = k.words?.[l] ?? k.words?.[langOf(l)], all = out.words[l] ??= { parts: {}, arrows: {}, sections: {}, colours: {} }; if (!t) continue;
+      const t = k.words?.[l] ?? k.words?.[langOf(l)], all = out.words[l] ??= { parts: {}, arrows: {}, sections: {}, colours: {}, backgrounds: {} }; if (!t) continue; Object.assign(all.backgrounds!, to(t.backgrounds, back, x => x));
       Object.assign(all.parts!, to(t.parts, part, x => x)); all.arrows = { ...t.arrows, ...all.arrows }; Object.assign(all.colours!, to(t.colours, role, x => x));
       Object.assign(all.sections!, to({ ...Object.hasOwn(mine, k.id) && t.title && { [k.id]: { title: t.title, about: t.about ?? k.about } }, ...t.sections }, section, x => x));
     }
@@ -135,31 +185,34 @@ export function join(kits: OwnKit[]): OwnKit | undefined {
   for (const l of langs) { const said = kits.map(k => k.words?.[l] ?? k.words?.[langOf(l)]); out.words[l].title = kits.map((k, i) => said[i]?.title ?? k.title).join(', '); out.words[l].about = kits.map((k, i) => said[i]?.about ?? k.about).join(' '); }
   return out;
 }
-/** Every colour that is in a drawing of a kit. */
-const uses = (kit: OwnKit) => new Set(Object.values(kit.parts ?? {}).flatMap(p => [p.role, ...p.shapes.map(s => 'fill' in s ? s.fill : undefined), ...(p.blocks ?? []).map(b => b.role)]).filter((r): r is string => !!r));
+const filling = (shapes: Shape[] = []) => shapes.map(s => 'fill' in s ? s.fill : undefined), named = (all: (string | undefined)[]) => new Set(all.filter((r): r is string => !!r));
+/** Every colour that is in a part of a kit, and in a background. */
+const inParts = (kit: OwnKit) => named(Object.values(kit.parts ?? {}).flatMap(p => [p.role, ...filling(p.shapes), ...(p.blocks ?? []).map(b => b.role)]));
+const inPaper = (kit: OwnKit) => named(Object.values(kit.backgrounds ?? {}).flatMap(b => [b.fill, ...filling(b.tile?.shapes)]));
 /** The colours that a kit takes from its style and this one hasn't got. source has the tokens of the style. */
 export function misfit(kit: OwnKit, source: string): string[] {
-  const has = new Set([...tokens(source).roles, ...Object.keys(kit.colours ?? {}), 'page', 'ink']); return [...uses(kit)].filter(r => !has.has(r));
+  const has = new Set([...tokens(source).roles, ...Object.keys(kit.colours ?? {}), 'page', 'ink']); return [...new Set([...inParts(kit), ...inPaper(kit)])].filter(r => !has.has(r));
 }
 
 /** Gets a style ready: in a language, and with the parts of a kit if there is one. words are the style's own translations. The result puts it back. */
 export function dress(style: Style, { kit, words, lang = kit?.lang ?? 'en' }: { kit?: OwnKit | null; words?: Record<string, Translation> | null; lang?: string }): () => void {
   const undo = [speak(style, lang, words ?? {})];
   if (kit) {
-    const parts = kit.parts ?? {}, was = { parts: style.parts, levels: style.levels, roles: style.roles }, each = <A>(of: (p: OwnPart) => A) => Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, of(p)]));
+    const parts = kit.parts ?? {}, was = { parts: style.parts, levels: style.levels, roles: style.roles, views: style.views }, each = <A>(of: (p: OwnPart) => A) => Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, of(p)]));
     if (!style.own) throw new Error('this style can only draw its own parts');
     const forget = style.own(each(art));
     style.parts = { ...style.parts, ...each(p => [p.name, p.role, p.use] as [string, string, string]) };
     if (style.levels) style.levels = { ...style.levels, ...each(p => LEVELS[p.level ?? 'ground']) };
     style.roles = [...style.roles ?? [], ...Object.keys(kit.colours ?? {})];
+    if (kit.backgrounds) style.views = Object.fromEntries(Object.entries(style.views).map(([id, view]) => [id, papered(view, kit.backgrounds!)]));
     undo.push(() => { forget(); Object.assign(style, was); }, speak(style, lang, kit.words));
   }
   return () => { for (const f of undo.reverse()) f(); };
 }
 /** The title, use and colours of a kit in a language. */
-export function told(kit: OwnKit, lang = kit.lang ?? 'en'): { title: string; about: string; colours: Record<string, string>; sections: Record<string, Section> } {
+export function told(kit: OwnKit, lang = kit.lang ?? 'en'): { title: string; about: string; colours: Record<string, string>; backgrounds: Record<string, string>; sections: Record<string, Section> } {
   const t = kit.words?.[lang] ?? kit.words?.[langOf(lang)];
-  return { title: t?.title ?? kit.title, about: t?.about ?? kit.about, colours: Object.fromEntries(Object.entries(kit.colours ?? {}).map(([id, c]) => [id, t?.colours?.[id] ?? c.use])), sections: { ...kit.sections, ...t?.sections } };
+  return { title: t?.title ?? kit.title, about: t?.about ?? kit.about, colours: Object.fromEntries(Object.entries(kit.colours ?? {}).map(([id, c]) => [id, t?.colours?.[id] ?? c.use])), backgrounds: Object.fromEntries(Object.entries(kit.backgrounds ?? {}).map(([id, b]) => [id, t?.backgrounds?.[id] ?? b.use])), sections: { ...kit.sections, ...t?.sections } };
 }
 
 /* ---------- colours ---------- */
@@ -172,11 +225,20 @@ function apart(a: string, b: string): number {
   const [x, y] = [lab(a), lab(b)]; return Math.hypot(...x.map((n, i) => n - y[i]));
 }
 
+/**
+ * A colour as a tint that any words can be read on. They pass on bg and on raised, and how well a word can be read depends only on
+ * how light both are. So the tint is as light as something between those two.
+ */
+function pale(fill: string, bg: string, raised: string): string {
+  const [low, high] = [luminance(bg), luminance(raised)].sort((a, b) => a - b), toward = luminance(fill) > high ? '#000000' : '#ffffff';
+  for (let k = 0; k <= 256; k++) { const x = mix(fill, toward, k / 256), l = luminance(x); if (l >= low && l <= high) return x; }
+  return bg;
+}
 /** The tokens of a style with the colours of a kit in them. Words in the colour, and words on it, always pass WCAG AA. */
 export function dye(source: string, kit: OwnKit): string {
-  if (!Object.keys(kit.colours ?? {}).length) return source;
+  const paper = [...inPaper(kit)].filter(r => r !== 'page'); if (!Object.keys(kit.colours ?? {}).length && !paper.length) return source;
   const base = tokens(source), data = JSON.parse(source), themes: Theme[] = ['light', 'dark'], each = (f: (t: Theme) => string) => Object.fromEntries(themes.map(t => [t, f(t)]));
-  for (const [role, c] of Object.entries(kit.colours!)) {
+  for (const [role, c] of Object.entries(kit.colours ?? {})) {
     const fill = { light: c.light.toLowerCase(), dark: (c.dark ?? c.light).toLowerCase() }, inks = [base.colour('ink', 'light'), base.colour('ink', 'dark'), '#000000', '#ffffff'];
     const made = [
       { name: role, value: fill, usage: c.use },
@@ -185,6 +247,9 @@ export function dye(source: string, kit: OwnKit): string {
     ];
     for (const token of made) { const i = data.color.tokens.findIndex((x: { name: string }) => x.name === token.name); if (i < 0) data.color.tokens.push(token); else data.color.tokens[i] = token; }
   }
+  const dyed = tokens(JSON.stringify(data));
+  // One that the style hasn't got is a misfit, which is said somewhere else.
+  for (const role of paper) if (dyed.roles.includes(role)) data.color.tokens.push({ name: tint(role), value: each(t => pale(dyed.colour(role, t), base.colour('bg', t), base.colour('raised', t))), usage: `Paper in the colour ${role}.` });
   return JSON.stringify(data);
 }
 
@@ -217,7 +282,7 @@ export function kitProblems(kit: OwnKit, style: Style, source: string): Problem[
   for (const [role, c] of colours) inSection(`/colours/${role}`, c.section);
   // A colour that looks like another one says the wrong thing. The style's own only count if the kit draws with them: lookalikes finds the rest in a scene.
   if (!out.length) {
-    const dyed = tokens(dye(source, kit)), own = new Set(colours.map(c => c[0])), used = uses(kit), all = dyed.roles.filter(r => own.has(r) || used.has(r)), section = (r: string) => kit.colours?.[r]?.section, together = (a: string, b: string) => !section(a) || !section(b) || section(a) === section(b);
+    const dyed = tokens(dye(source, kit)), own = new Set(colours.map(c => c[0])), used = inParts(kit), all = dyed.roles.filter(r => own.has(r) || used.has(r)), section = (r: string) => kit.colours?.[r]?.section, together = (a: string, b: string) => !section(a) || !section(b) || section(a) === section(b);
     for (const t of dyed.themes) all.forEach((a, i) => { for (const b of all.slice(i + 1)) if ((own.has(a) || own.has(b)) && together(a, b) && apart(dyed.colour(a, t), dyed.colour(b, t)) < ALIKE) { const mine = own.has(b) ? b : a; say('colour', `/colours/${mine}/${t}`, `${a} and ${b} look the same in the ${t} theme, so a viewer can't tell what the colour means`); } });
   }
 
@@ -228,6 +293,7 @@ export function kitProblems(kit: OwnKit, style: Style, source: string): Problem[
     for (const [id, p] of Object.entries(t.parts ?? {})) { if (!Object.hasOwn(kit.parts ?? {}, id) && !Object.hasOwn(style.parts, id)) say('meaning', `${path}/parts/${id}`, `there is no part called ${id}`); words(`${path}/parts/${id}/name`, p.name, 30); if (p.use !== undefined) words(`${path}/parts/${id}/use`, p.use, 300); }
     for (const [id, s] of Object.entries(t.sections ?? {})) { if (!Object.hasOwn(sections, id)) say('meaning', `${path}/sections/${id}`, `there is no section called ${id}`); words(`${path}/sections/${id}/title`, s.title, 40); words(`${path}/sections/${id}/about`, s.about, 200); }
     for (const id of Object.keys(t.arrows ?? {})) if (!Object.hasOwn(style.arrows, id)) say('meaning', `${path}/arrows/${id}`, `there is no arrow called ${id}. There is: ${Object.keys(style.arrows).join(', ')}`);
+    for (const id of Object.keys(t.backgrounds ?? {})) { if (!Object.hasOwn(kit.backgrounds ?? {}, id)) say('meaning', `${path}/backgrounds/${id}`, `there is no background called ${id}`); words(`${path}/backgrounds/${id}`, t.backgrounds![id], 200); }
     const missing = Object.keys(kit.parts ?? {}).filter(id => !Object.hasOwn(t.parts ?? {}, id) || !t.parts![id].use); if (missing.length) say('language', path, `${lang} has no name or no use for ${missing.join(', ')}. A viewer reads both, so a scene would mix two languages`);
   }
 
@@ -248,6 +314,24 @@ export function kitProblems(kit: OwnKit, style: Style, source: string): Problem[
     for (const [i, b] of (art(p).blocks ?? []).entries()) if (Math.abs(b.at[0]) + b.w / 2 > FLOOR.side + .5 || Math.abs(b.at[1]) + b.d / 2 > FLOOR.side + .5 || b.up < 0 || b.up + b.h > FLOOR.height + .5) say('outside', `${path}/blocks/${i}`, `the block leaves its room: ${FLOOR.side} to every side of the middle, and from the floor to ${FLOOR.height}`);
     const a = art(p), xs = a.strokes.flatMap(s => s.points.map(q => q[0])), wide = Math.max(...xs) - Math.min(...xs), high = a.bottom - a.top;
     if (Math.max(wide, high) < 60) say('small', path, `${id} is ${Math.round(wide)} by ${Math.round(high)}, and there is room for ${2 * ROOM.x} by ${ROOM.bottom - ROOM.top}. Beside other parts it would look tiny`);
+  }
+
+  const papers = Object.entries(kit.backgrounds ?? {}), [LEAST, MOST, WEIGHT] = [24, 400, 60_000];
+  if (papers.length > 12) say('meaning', '/backgrounds', `there are ${papers.length} backgrounds, and a kit can have 12`);
+  for (const [id, b] of papers) {
+    const path = `/backgrounds/${id}`, before = out.length, role = (r: string, where: string, more = '') => { if (r === 'ink') say('meaning', where, 'ink is too dark for a background: words go on it'); else if (r !== 'page' && !roles.has(r)) say('meaning', where, `there is no colour role called ${r}. There is: ${more}${known}`); };
+    if (!NAME.test(id) || id === 'plain') say('meaning', path, id === 'plain' ? 'plain is the page without a background, so choose another name' : `a background can't be called ${id}: use small letters, numbers and dashes, and start with a letter`);
+    words(`${path}/use`, b.use, 200); if (b.fill !== undefined) role(b.fill, `${path}/fill`);
+    if (!b.fill && !b.tile) say('meaning', path, `${id} has no fill and no tile, so it would look like plain`);
+    if (!b.tile) continue;
+    const [w, h] = b.tile.size; if (![w, h].every(n => n >= LEAST && n <= MOST)) { say('meaning', `${path}/tile/size`, `a tile goes from ${LEAST} to ${MOST}, and this one is ${w} by ${h}`); continue; }
+    b.tile.shapes.forEach((s, i) => {
+      const at = `${path}/tile/shapes/${i}`; if ('fill' in s && s.fill) role(s.fill, `${at}/fill`, 'page, ');
+      if (s.kind === 'circle' && [s.r].flat().some(r => r <= 0) || s.kind === 'box' && s.size.some(n => n <= 0)) { say('meaning', at, `${at} has no size`); return; }
+      if (outline(s).some(([x, y]) => Math.abs(x) > w || Math.abs(y) > h)) say('outside', at, `the ${s.kind} reaches past the next tile. 0, 0 is the middle, so it has up to ${w} to each side and ${h} up and down`);
+    });
+    const size = out.length > before ? 0 : ground(b)(1280, 720).length;
+    if (size > WEIGHT) say('meaning', `${path}/tile`, `${id} takes ${Math.round(size / 1000)} thousand characters to draw, and every frame of a film has it. At most ${WEIGHT / 1000}: make the tile larger, or its shapes simpler`);
   }
   return out;
 }

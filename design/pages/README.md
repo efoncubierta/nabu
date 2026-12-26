@@ -3,7 +3,7 @@
 Nabu turns a description into diagrams, boards, slides and video. What they look like comes from a **style** and a **kit**. This is how to make both, for people and for agents.
 
 - A **style** is a pen: how lines, arrows, words, slides and maths are drawn. It is code, and there are few. [Making a style](styles.md)
-- A **kit** is what there is to draw: parts and colours, as data. Anybody can make one, and nobody's code runs. A project puts one or more on a style: `clean,software,business`.
+- A **kit** is what there is to draw: parts, colours and backgrounds, as data. Anybody can make one, and nobody's code runs. A project puts one or more on a style: `clean,software,business`.
 - A **part** is one small drawing with a name and a meaning, such as a server.
 - A **scene** puts parts in their places and shows them in steps. It never says how they look.
 
@@ -45,6 +45,13 @@ An agent does the same with `describe_style`, `check`, `render` and `write`.
 - **Few.** Up to eight or so that meet in one scene. A kit takes 24 at most.
 - **Two that meet in a scene must look different**, also to somebody who confuses red and green. Colours of different kits may be alike, if they never meet. The check says when they do.
 - `bg`, `raised`, `line`, `muted`, `ink` and `outline` belong to the style. A kit doesn't use them for meaning.
+
+## Backgrounds
+
+- **Most scenes need none.** White, or the page of the style, is the best paper.
+- **It is paper, and not a place.** It stays where it is when parts move, so a horizon or a shore in it would say something false. For an area with a meaning, a scene has groups.
+- **Choose a colour by its meaning**, as for a part. Nabu makes it pale, so that every word can be read on it.
+- **Few and large shapes**, far apart. If you see the pattern before the parts, it is too much.
 
 ## A kit for everybody
 

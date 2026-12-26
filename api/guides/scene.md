@@ -10,6 +10,7 @@ A scene is a diagram of parts and arrows that unfolds in steps.
 - The caption says what the picture can't. `alt` tells the whole story in words.
 - `label` names a part for this story, and `about` is what people read when they click it. Without one they get the style's own words, so write it.
 - `groups` draw a box around parts: `{ "id": "house", "label": "House", "around": ["kitchen", "cat"] }`. `around` takes other groups too, for a box in a box. Whatever stands inside a box has to be part of it.
+- `background` is the paper, such as squares or one of a kit. It means nothing, so leave it out unless its `use` fits the whole scene.
 - `legend: false` takes away the list of arrows at the bottom. Do that if their meaning is clear.
 - No part for what you need? Use the nearest one with another `label`, or make the part: `-for kit` says how to add your own to a style, as data. Maths goes on a board (`-for board`).
 - Write every word in the language of the project. The names of parts come in it by themselves, in English, Spanish, French, Italian, German and Portuguese.

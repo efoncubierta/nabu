@@ -225,7 +225,8 @@ func (c *command) style(args []string) (int, error) {
 			View        string
 			Backgrounds []string
 		}
-		Example json.RawMessage
+		Backgrounds []struct{ Background, Use string }
+		Example     json.RawMessage
 	}
 	if err := json.Unmarshal(raw, &s); err != nil {
 		return 0, err
@@ -257,6 +258,12 @@ func (c *command) style(args []string) (int, error) {
 	fmt.Fprintln(c.out, "\nViews and backgrounds")
 	for _, v := range s.Views {
 		fmt.Fprintf(c.out, "  %s\t%s\n", v.View, strings.Join(v.Backgrounds, ", "))
+	}
+	if len(s.Backgrounds) > 0 {
+		fmt.Fprintln(c.out, "\nBackgrounds of the kits (when to use them)")
+	}
+	for _, b := range s.Backgrounds {
+		fmt.Fprintf(c.out, "  %s\t%s\n", b.Background, b.Use)
 	}
 	if s.How != "" {
 		fmt.Fprintf(c.out, "\n%s", s.How)
