@@ -93,6 +93,7 @@ func (x *Exports) Start(w Work) (api.Export, error) {
 	x.mu.Lock()
 	x.jobs[j.ID] = j
 	x.mu.Unlock()
+	asked := j.Export // before anybody else can change it
 	x.all.Go(func() {
 		select {
 		case x.one <- struct{}{}:
@@ -114,7 +115,7 @@ func (x *Exports) Start(w Work) (api.Export, error) {
 		}
 		x.finish(j, w, err)
 	})
-	return j.Export, nil
+	return asked, nil
 }
 
 func (x *Exports) change(j *job, do func(*api.Export)) {
