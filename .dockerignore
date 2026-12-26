@@ -1,0 +1,13 @@
+*
+!go.mod
+!go.sum
+!embed.go
+!api
+!apps/host/src
+!apps/site/src
+!cmd
+!internal
+!packages/engine/src
+!packages/engine/schema
+!packages/player/src
+!packs

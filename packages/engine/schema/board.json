@@ -1,0 +1,1341 @@
+{
+ "$ref": "#/definitions/BoardFile",
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "definitions": {
+  "Arc": {
+   "additionalProperties": false,
+   "description": "The arc between two directions, in radians from the x axis.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "from": {
+     "$ref": "#/definitions/Num"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "arc",
+     "type": "string"
+    },
+    "label": {
+     "$ref": "#/definitions/Maths"
+    },
+    "name": {
+     "type": "string"
+    },
+    "nudge": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "on": {
+     "type": "string"
+    },
+    "radius": {
+     "type": "number"
+    },
+    "role": {
+     "type": "string"
+    },
+    "to": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "required": [
+    "about",
+    "from",
+    "id",
+    "kind",
+    "name",
+    "on",
+    "radius",
+    "role",
+    "to"
+   ],
+   "type": "object"
+  },
+  "Area": {
+   "additionalProperties": false,
+   "description": "The ground between a curve and a base, which is zero unless it says otherwise. The label goes in the middle.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "base": {
+     "$ref": "#/definitions/Num"
+    },
+    "from": {
+     "$ref": "#/definitions/Num"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "area",
+     "type": "string"
+    },
+    "label": {
+     "$ref": "#/definitions/Maths"
+    },
+    "name": {
+     "type": "string"
+    },
+    "nudge": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "on": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "to": {
+     "$ref": "#/definitions/Num"
+    },
+    "y": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "required": [
+    "about",
+    "id",
+    "kind",
+    "name",
+    "on",
+    "role",
+    "y"
+   ],
+   "type": "object"
+  },
+  "Axes": {
+   "additionalProperties": false,
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "at": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "axes",
+     "type": "string"
+    },
+    "labels": {
+     "items": [
+      {
+       "title": "x",
+       "type": "string"
+      },
+      {
+       "title": "y",
+       "type": "string"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "name": {
+     "type": "string"
+    },
+    "size": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "ticks": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "x": {
+     "items": [
+      {
+       "title": "from",
+       "type": "number"
+      },
+      {
+       "title": "to",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "y": {
+     "items": [
+      {
+       "title": "from",
+       "type": "number"
+      },
+      {
+       "title": "to",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    }
+   },
+   "required": [
+    "about",
+    "at",
+    "id",
+    "kind",
+    "name",
+    "size",
+    "x",
+    "y"
+   ],
+   "type": "object"
+  },
+  "Bars": {
+   "additionalProperties": false,
+   "description": "One bar for each name, at 1, 2, 3 along the x axis.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "digits": {
+     "type": "number"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "bars",
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "names": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "on": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "unit": {
+     "type": "string"
+    },
+    "write": {
+     "$ref": "#/definitions/Num"
+    },
+    "y": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "required": [
+    "about",
+    "id",
+    "kind",
+    "name",
+    "names",
+    "on",
+    "role",
+    "y"
+   ],
+   "type": "object"
+  },
+  "Board": {
+   "additionalProperties": false,
+   "properties": {
+    "alt": {
+     "type": "string"
+    },
+    "background": {
+     "type": "string"
+    },
+    "dials": {
+     "additionalProperties": {
+      "$ref": "#/definitions/Dial"
+     },
+     "description": "Values a viewer can move, by name.",
+     "type": "object"
+    },
+    "functions": {
+     "$ref": "#/definitions/Functions",
+     "description": "Functions of its own, such as 'loss(x)': '(x - 2) ^ 2'."
+    },
+    "id": {
+     "type": "string"
+    },
+    "items": {
+     "description": "Drawn in this order.",
+     "items": {
+      "$ref": "#/definitions/Item"
+     },
+     "type": "array"
+    },
+    "steps": {
+     "items": {
+      "$ref": "#/definitions/BoardStep"
+     },
+     "type": "array"
+    },
+    "tall": {
+     "additionalProperties": {
+      "additionalProperties": false,
+      "properties": {
+       "at": {
+        "description": "Across and down, in pixels.",
+        "items": [
+         {
+          "title": "x",
+          "type": "number"
+         },
+         {
+          "title": "y",
+          "type": "number"
+         }
+        ],
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+       },
+       "nudge": {
+        "description": "Across and down, in pixels.",
+        "items": [
+         {
+          "title": "x",
+          "type": "number"
+         },
+         {
+          "title": "y",
+          "type": "number"
+         }
+        ],
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+       },
+       "size": {
+        "anyOf": [
+         {
+          "description": "Across and down, in pixels.",
+          "items": [
+           {
+            "title": "x",
+            "type": "number"
+           },
+           {
+            "title": "y",
+            "type": "number"
+           }
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       }
+      },
+      "type": "object"
+     },
+     "description": "Where axes and equations go in the portrait version.",
+     "type": "object"
+    },
+    "values": {
+     "$ref": "#/definitions/Values"
+    },
+    "view": {
+     "type": "string"
+    },
+    "$schema": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "alt",
+    "items",
+    "steps",
+    "tall"
+   ],
+   "type": "object"
+  },
+  "BoardFile": {
+   "$ref": "#/definitions/Board"
+  },
+  "BoardStep": {
+   "additionalProperties": false,
+   "properties": {
+    "hide": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "highlight": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "hold": {
+     "type": "number"
+    },
+    "name": {
+     "type": "string"
+    },
+    "say": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "set": {
+     "additionalProperties": {
+      "$ref": "#/definitions/Num"
+     },
+     "description": "New values, or sums that work them out from the old ones. Everything that uses them moves.",
+     "type": "object"
+    },
+    "show": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "write": {
+     "additionalProperties": {
+      "$ref": "#/definitions/Maths"
+     },
+     "description": "New equations, by id. Terms with the same id move to their new place.",
+     "type": "object"
+    }
+   },
+   "type": "object"
+  },
+  "Curve": {
+   "additionalProperties": false,
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "from": {
+     "$ref": "#/definitions/Num"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "curve",
+     "type": "string"
+    },
+    "label": {
+     "$ref": "#/definitions/Maths"
+    },
+    "name": {
+     "type": "string"
+    },
+    "nudge": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "on": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "to": {
+     "$ref": "#/definitions/Num"
+    },
+    "y": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "required": [
+    "about",
+    "id",
+    "kind",
+    "name",
+    "on",
+    "role",
+    "y"
+   ],
+   "type": "object"
+  },
+  "Dial": {
+   "additionalProperties": false,
+   "description": "A value that viewers can move with a slider. Pictures and video never show it.",
+   "properties": {
+    "digits": {
+     "type": "number"
+    },
+    "drag": {
+     "description": "Dragging sideways on the picture moves it too. 'round' starts again after the end, for a full turn.",
+     "enum": [
+      true,
+      "round"
+     ],
+     "type": [
+      "boolean",
+      "string"
+     ]
+    },
+    "from": {
+     "type": "number"
+    },
+    "name": {
+     "description": "What the slider is called.",
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "say": {
+     "description": "Takes the place of the step's caption once it moves, so it has to be true everywhere on the slider.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "step": {
+     "type": "number"
+    },
+    "to": {
+     "type": "number"
+    },
+    "unit": {
+     "type": "string"
+    },
+    "with": {
+     "description": "The item it belongs to. The slider works while that is on screen.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "with",
+    "from",
+    "to",
+    "step",
+    "say"
+   ],
+   "type": "object"
+  },
+  "Dot": {
+   "additionalProperties": false,
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "at": {
+     "$ref": "#/definitions/Spot"
+    },
+    "by": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "dot",
+     "type": "string"
+    },
+    "label": {
+     "$ref": "#/definitions/Maths"
+    },
+    "name": {
+     "type": "string"
+    },
+    "nudge": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "on": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "about",
+    "at",
+    "id",
+    "kind",
+    "name",
+    "on",
+    "role"
+   ],
+   "type": "object"
+  },
+  "Equation": {
+   "additionalProperties": false,
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "at": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "id": {
+     "type": "string"
+    },
+    "is": {
+     "$ref": "#/definitions/Maths"
+    },
+    "kind": {
+     "const": "equation",
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "size": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "about",
+    "at",
+    "id",
+    "is",
+    "kind",
+    "name"
+   ],
+   "type": "object"
+  },
+  "Functions": {
+   "additionalProperties": {
+    "type": "string"
+   },
+   "description": "Functions as a board writes them: { 'loss(x)': '(x - 2) ^ 2 + 1' }. Each may use the values, and the functions above it.",
+   "type": "object"
+  },
+  "Grid": {
+   "additionalProperties": false,
+   "description": "A grid that a matrix can bend. Its columns are where the two unit arrows land.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "grid",
+     "type": "string"
+    },
+    "matrix": {
+     "items": {
+      "items": {
+       "$ref": "#/definitions/Num"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+     },
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "name": {
+     "type": "string"
+    },
+    "on": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "about",
+    "id",
+    "kind",
+    "name",
+    "on"
+   ],
+   "type": "object"
+  },
+  "Item": {
+   "anyOf": [
+    {
+     "$ref": "#/definitions/Axes"
+    },
+    {
+     "$ref": "#/definitions/Space"
+    },
+    {
+     "$ref": "#/definitions/Line"
+    },
+    {
+     "$ref": "#/definitions/Path"
+    },
+    {
+     "$ref": "#/definitions/Surface"
+    },
+    {
+     "$ref": "#/definitions/Curve"
+    },
+    {
+     "$ref": "#/definitions/Vector"
+    },
+    {
+     "$ref": "#/definitions/Dot"
+    },
+    {
+     "$ref": "#/definitions/Arc"
+    },
+    {
+     "$ref": "#/definitions/Bars"
+    },
+    {
+     "$ref": "#/definitions/Area"
+    },
+    {
+     "$ref": "#/definitions/Grid"
+    },
+    {
+     "$ref": "#/definitions/Equation"
+    }
+   ]
+  },
+  "Line": {
+   "additionalProperties": false,
+   "description": "A straight line between two places.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "from": {
+     "$ref": "#/definitions/Spot"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "line",
+     "type": "string"
+    },
+    "label": {
+     "$ref": "#/definitions/Maths"
+    },
+    "name": {
+     "type": "string"
+    },
+    "nudge": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "on": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "to": {
+     "$ref": "#/definitions/Spot"
+    }
+   },
+   "required": [
+    "about",
+    "from",
+    "id",
+    "kind",
+    "name",
+    "on",
+    "role",
+    "to"
+   ],
+   "type": "object"
+  },
+  "Maths": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "items": {
+      "$ref": "#/definitions/Maths"
+     },
+     "type": "array"
+    },
+    {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "is": {
+       "$ref": "#/definitions/Maths"
+      },
+      "role": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "is"
+     ],
+     "type": "object"
+    },
+    {
+     "additionalProperties": false,
+     "properties": {
+      "over": {
+       "items": [
+        {
+         "$ref": "#/definitions/Maths",
+         "title": "top"
+        },
+        {
+         "$ref": "#/definitions/Maths",
+         "title": "bottom"
+        }
+       ],
+       "maxItems": 2,
+       "minItems": 2,
+       "type": "array"
+      }
+     },
+     "required": [
+      "over"
+     ],
+     "type": "object"
+    },
+    {
+     "additionalProperties": false,
+     "properties": {
+      "base": {
+       "$ref": "#/definitions/Maths"
+      },
+      "sub": {
+       "$ref": "#/definitions/Maths"
+      },
+      "sup": {
+       "$ref": "#/definitions/Maths"
+      }
+     },
+     "required": [
+      "base"
+     ],
+     "type": "object"
+    },
+    {
+     "additionalProperties": false,
+     "properties": {
+      "root": {
+       "$ref": "#/definitions/Maths"
+      }
+     },
+     "required": [
+      "root"
+     ],
+     "type": "object"
+    },
+    {
+     "additionalProperties": false,
+     "properties": {
+      "matrix": {
+       "items": {
+        "items": {
+         "$ref": "#/definitions/Maths"
+        },
+        "type": "array"
+       },
+       "type": "array"
+      }
+     },
+     "required": [
+      "matrix"
+     ],
+     "type": "object"
+    },
+    {
+     "additionalProperties": false,
+     "properties": {
+      "digits": {
+       "type": "number"
+      },
+      "unit": {
+       "type": "string"
+      },
+      "value": {
+       "$ref": "#/definitions/Num"
+      }
+     },
+     "required": [
+      "value"
+     ],
+     "type": "object"
+    }
+   ],
+   "description": "An equation as data. A string is symbols, with a space where there should be one. Give a term an id, and it moves to its new place when the equation is rewritten."
+  },
+  "Num": {
+   "description": "A number, or a sum such as '1 / n' or 'cos(turn) * 2' that uses the values of the scene.",
+   "type": [
+    "number",
+    "string"
+   ]
+  },
+  "Path": {
+   "additionalProperties": false,
+   "description": "The way of a moving point: two or three sums of t and the values.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "at": {
+     "$ref": "#/definitions/Spot"
+    },
+    "from": {
+     "$ref": "#/definitions/Num"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "path",
+     "type": "string"
+    },
+    "label": {
+     "$ref": "#/definitions/Maths"
+    },
+    "name": {
+     "type": "string"
+    },
+    "nudge": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "on": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "to": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "required": [
+    "about",
+    "at",
+    "id",
+    "kind",
+    "name",
+    "on",
+    "role",
+    "to"
+   ],
+   "type": "object"
+  },
+  "Space": {
+   "additionalProperties": false,
+   "description": "A box of space, seen by a camera. turn, tilt and lens can use the values, so a step or a slider can move the camera.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "at": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "space",
+     "type": "string"
+    },
+    "labels": {
+     "description": "What across, deep and up are called. They keep to the edges nearest the viewer. One letter looks as it does in an equation.",
+     "items": [
+      {
+       "title": "x",
+       "type": "string"
+      },
+      {
+       "title": "y",
+       "type": "string"
+      },
+      {
+       "title": "z",
+       "type": "string"
+      }
+     ],
+     "maxItems": 3,
+     "minItems": 3,
+     "type": "array"
+    },
+    "lens": {
+     "$ref": "#/definitions/Num",
+     "description": "0 is flat, 0.1 a calm lens. Not much more, or it bends."
+    },
+    "name": {
+     "type": "string"
+    },
+    "open": {
+     "description": "Only the floor, without the box around it.",
+     "type": "boolean"
+    },
+    "size": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "tick": {
+     "description": "Distance between the lines on the floor.",
+     "type": "number"
+    },
+    "tilt": {
+     "$ref": "#/definitions/Num",
+     "description": "Degrees above the floor."
+    },
+    "turn": {
+     "$ref": "#/definitions/Num",
+     "description": "Degrees round the space. 0 looks along y, so y can't be seen."
+    },
+    "x": {
+     "description": "Across, deep and up. A unit has the same length in all three.",
+     "items": [
+      {
+       "title": "from",
+       "type": "number"
+      },
+      {
+       "title": "to",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "y": {
+     "items": [
+      {
+       "title": "from",
+       "type": "number"
+      },
+      {
+       "title": "to",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "z": {
+     "items": [
+      {
+       "title": "from",
+       "type": "number"
+      },
+      {
+       "title": "to",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    }
+   },
+   "required": [
+    "about",
+    "at",
+    "id",
+    "kind",
+    "name",
+    "size",
+    "x",
+    "y",
+    "z"
+   ],
+   "type": "object"
+  },
+  "Spot": {
+   "anyOf": [
+    {
+     "items": {
+      "$ref": "#/definitions/Num"
+     },
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    {
+     "items": {
+      "$ref": "#/definitions/Num"
+     },
+     "maxItems": 3,
+     "minItems": 3,
+     "type": "array"
+    }
+   ],
+   "description": "Two sums on axes, three in a space."
+  },
+  "Surface": {
+   "additionalProperties": false,
+   "description": "Ground over the floor of a space. What is behind a hill is drawn faintly, so it is never lost.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "cells": {
+     "type": "number"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "surface",
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "on": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "z": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "required": [
+    "about",
+    "id",
+    "kind",
+    "name",
+    "on",
+    "role",
+    "z"
+   ],
+   "type": "object"
+  },
+  "Values": {
+   "additionalProperties": {
+    "type": "number"
+   },
+   "type": "object"
+  },
+  "Vector": {
+   "additionalProperties": false,
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "by": {
+     "type": "string"
+    },
+    "from": {
+     "$ref": "#/definitions/Spot"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "vector",
+     "type": "string"
+    },
+    "label": {
+     "$ref": "#/definitions/Maths"
+    },
+    "name": {
+     "type": "string"
+    },
+    "nudge": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "on": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "to": {
+     "$ref": "#/definitions/Spot"
+    }
+   },
+   "required": [
+    "about",
+    "id",
+    "kind",
+    "name",
+    "on",
+    "role",
+    "to"
+   ],
+   "type": "object"
+  }
+ }
+}

@@ -1,0 +1,13 @@
+{{- $name := include "nabu.name" . -}}
+Nabu is starting. To use it from this computer:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $name }} 4322:{{ .Values.service.port }}
+  export NABU_URL=http://localhost:4322
+  export NABU_TOKEN=$(kubectl -n {{ .Release.Namespace }} get secret {{ .Values.existingTokenSecret | default $name }} -o jsonpath='{.data.token}' | base64 -d)
+  nabu styles
+
+MCP is at the same address, at /mcp, with the token as a bearer token.
+{{- if and (not .Values.database.url) (not .Values.database.existingSecret) (not .Values.persistence.enabled) }}
+
+There is no database and no volume: everything saved is lost when the pod stops.
+{{- end }}

@@ -1,0 +1,105 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"sync"
+	"sync/atomic"
+	"testing"
+
+	"github.com/efoncubierta/nabu/api"
+)
+
+// The same on both databases. PostgreSQL only runs with NABU_TEST_DATABASE, an empty database.
+func TestStore(t *testing.T) {
+	for name, where := range map[string]string{"SQLite": "", "PostgreSQL": os.Getenv("NABU_TEST_DATABASE")} {
+		t.Run(name, func(t *testing.T) {
+			if name == "PostgreSQL" && where == "" {
+				t.Skip("needs NABU_TEST_DATABASE")
+			}
+			folder, ctx := t.TempDir(), t.Context()
+			// Two servers start at once on the same empty database.
+			var both [2]*Store
+			var wg sync.WaitGroup
+			for i := range both {
+				wg.Go(func() {
+					s, err := Open(ctx, where, folder)
+					if err != nil {
+						t.Error(err)
+					}
+					both[i] = s
+				})
+			}
+			wg.Wait()
+			if t.Failed() {
+				t.FailNow()
+			}
+			defer both[0].Close()
+			defer both[1].Close()
+			s := both[0]
+			if _, err := s.PutProject(ctx, api.Project{ID: "p", Title: "P", Style: "s", Lang: "en"}); err != nil {
+				t.Fatal(err)
+			}
+			defer s.RemoveProject(context.Background(), "p")
+			doc := func(text string) api.Document {
+				return api.Document{ID: "a/b", Kind: "scene", Content: json.RawMessage(text)}
+			}
+			if n, err := s.Save(ctx, "p", doc(`{"n":1}`), 0); n != 1 || err != nil {
+				t.Fatal(n, err)
+			}
+			// Many change the same revision, and only one can.
+			var won atomic.Int32
+			for i := range 12 {
+				wg.Go(func() {
+					_, err := both[i%2].Save(ctx, "p", doc(`{"n":2}`), 1)
+					var known *api.Error
+					if err == nil {
+						won.Add(1)
+					} else if !errors.As(err, &known) || known.Code != "conflict" {
+						t.Error(err)
+					}
+				})
+			}
+			wg.Wait()
+			if won.Load() != 1 {
+				t.Errorf("%d changes to one revision were saved", won.Load())
+			}
+			// Removed, it can still be read as it was, and saved again after what it had.
+			if _, err := s.Save(ctx, "p", doc(""), 2); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Document(ctx, "p", "a/b", 0); err == nil {
+				t.Error("it is still there")
+			}
+			if d, err := s.Document(ctx, "p", "a/b", 1); err != nil || string(d.Content) != `{"n":1}` {
+				t.Error(string(d.Content), err)
+			}
+			if n, err := s.Save(ctx, "p", doc(`{"n":4}`), 0); n != 4 || err != nil {
+				t.Error(n, err)
+			}
+			if r, err := s.Revisions(ctx, "p", "a/b"); err != nil || len(r) != 4 || !r[1].Removed {
+				t.Error(r, err)
+			}
+			// Kits are kept the same way, and an old revision stays as it was.
+			kit := func(base, text string) api.Kit {
+				return api.Kit{ID: "k", Title: "K", Base: base, Content: json.RawMessage(text)}
+			}
+			for i, k := range []api.Kit{kit("one", `{"base":"one"}`), kit("two", `{"base":"two"}`)} {
+				if n, err := s.SaveKit(ctx, k, i); n != i+1 || err != nil {
+					t.Fatal(n, err)
+				}
+			}
+			if _, err := s.SaveKit(ctx, kit("one", `{}`), 1); err == nil {
+				t.Error("an old kit was saved over a new one")
+			}
+			if k, err := s.Kit(ctx, "k", 1); err != nil || k.Base != "one" || string(k.Content) != `{"base":"one"}` {
+				t.Error(k, err)
+			}
+			if all, err := s.Kits(ctx); err != nil || len(all) != 1 || all[0].Revision != 2 {
+				t.Error(all, err)
+			}
+		})
+	}
+}

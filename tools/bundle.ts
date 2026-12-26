@@ -1,0 +1,19 @@
+import { join as path } from 'node:path';
+import { pieceName } from '../packages/engine/src/index.ts';
+import { root } from './lib.ts';
+import { join } from './modules.ts';
+import type { Piece, Project } from './project.ts';
+
+/** What the catalogue shows: the pieces of the pack, then every scene of the project. */
+export const catalogue = (p: Project): Piece[] => [...p.pack.pieces, ...Object.entries(p.scenes).map(([id, s]) => {
+  const steps = s.steps?.length ?? 1;
+  return { name: pieceName(id), group: 'Scenes', width: 960, height: 1480, subtitle: `${steps} step${steps === 1 ? '' : 's'}`, about: s.alt };
+})];
+
+/** The engine, one pack and one project's scenes, as a classic script that sets window[namespace]. */
+export function bundle(p: Project): string {
+  const engine = path(root, 'packages/engine/src/index.ts'), { code, names } = join([engine, p.pack.entry]);
+  const header = `/* @ds-bundle: ${JSON.stringify({ format: 4, namespace: p.pack.namespace, components: catalogue(p).map(c => ({ name: c.name })) })} */\n`;
+  return (`${header}(() => {\n'use strict';\n${code}window.${p.pack.namespace} = ${names[engine]}.connect(${names[p.pack.entry]}.kit, ${JSON.stringify(p.scenes)}, ${JSON.stringify(p.words)}, ${JSON.stringify(p.decks)});\n})();\n`)
+    .replace(/<!--/g, '<\\!--').replace(/<\/script/gi, '<\\/script');
+}

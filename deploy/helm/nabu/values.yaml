@@ -1,0 +1,44 @@
+image:
+  repository: nabu-server
+  tag: ""                 # the version of the chart's app if empty
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Who has the token can do everything. Empty makes one, and keeps it when the chart is upgraded.
+token: ""
+existingTokenSecret: ""   # or the name of a secret of yours, with a key called token
+
+# Without a database, projects are in a SQLite file on the volume. That is fine for one person or a team.
+database:
+  url: ""                 # postgres://user:password@host:5432/nabu
+  existingSecret: ""      # or the name of a secret of yours, with a key called url
+
+# For the SQLite file and the exports of the last week.
+persistence:
+  enabled: true
+  size: 5Gi
+  storageClass: ""
+  existingClaim: ""
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: nabu.example.com
+  tlsSecret: ""
+
+# Styles of your own: mount them in /workspace/packs/<style>.
+extraVolumes: []
+extraVolumeMounts: []
+
+resources:
+  requests: { cpu: 250m, memory: 512Mi }
+  limits: { memory: 2Gi }
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

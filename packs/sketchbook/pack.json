@@ -1,0 +1,16 @@
+{
+  "title": "Sketchbook",
+  "about": "Drawn by hand, in pencil and crayon on squared paper. Its parts are weather and nature.",
+  "namespace": "Sketchbook",
+  "fonts": {
+    "sheet": "https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=block",
+    "check": [
+      "400 24px Andika",
+      "700 26px Andika"
+    ],
+    "oneWeight": []
+  },
+  "samples": {
+    "body": "Where does the rain come from?"
+  }
+}

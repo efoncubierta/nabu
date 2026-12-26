@@ -1,0 +1,121 @@
+import { drags, sliders } from './dials.ts';
+
+/** What the viewer is doing. A frame depends on it as it does on the time: same viewer, same picture. */
+export interface Viewer { /** The id of the chosen thing. */ chosen?: string; /** Values the viewer has moved, by name. */ values?: Record<string, number>; /** Shows what the viewer sees, with nothing to choose. */ plain?: boolean }
+/** A value the viewer can move, as it is at a moment. on is false while there is nothing on screen to move. */
+export interface DialState { value: string; name: string; role?: string; from: number; to: number; step: number; /** Dragging the picture sideways moves it too. */ drag?: true | 'round'; at: number; text: string; on: boolean }
+export interface Thing { id: string; what: 'part' | 'arrow' | 'group'; name: string; about: string }
+
+/** Something that can be played: a pure function of time, with steps. rest is when a step has settled. */
+export interface Film {
+  end: number;
+  beats: { from: number; rest: number; name?: string; say?: string[] }[];
+  /** Without a viewer it is a plain picture. With one, it carries an id on everything that can be chosen. */
+  frame(seconds: number, tall: boolean, viewer?: Viewer): string;
+  /** What an id means at a moment. A film without it has nothing to choose. */
+  thing?(id: string, seconds: number): Thing | undefined;
+  /** The values a viewer can move, always the same ones in the same order. A film without it has none. */
+  dials?(seconds: number, viewer?: Viewer): DialState[];
+}
+
+/** Some steps of a film, as a film. */
+export function clip(film: Film, from = 1, to = film.beats.length): Film {
+  if (from === 1 && to === film.beats.length) return film;
+  const start = film.beats[from - 1].from, beats = film.beats.slice(from - 1, to).map(b => ({ ...b, from: b.from - start, rest: b.rest - start })), end = to === film.beats.length ? film.end - start : beats.at(-1)!.rest;
+  return { end, beats, frame: (t, tall, viewer) => film.frame(t + start, tall, viewer), ...(film.thing ? { thing: (id: string, t: number) => film.thing!(id, t + start) } : {}), ...(film.dials ? { dials: (t: number, viewer?: any) => film.dials!(t + start, viewer) } : {}) };
+}
+
+export const WORDS = { play: 'Play', pause: 'Pause', next: 'Next step', position: 'Position in the animation', step: 'Step {n} of {all}', steps: 'Steps', hint: 'Choose a part or an arrow to read about it.' };
+export type Words = typeof WORDS;
+
+/** What a page can do with a player. Steps count from 1. */
+export interface Control {
+  step(): number; steps(): number;
+  /** Shows a step, finished. Anything out of range becomes the nearest one. */
+  go(step: number): void;
+  play(): void; pause(): void;
+  /** Chooses a part by its id, as a click would, or nothing. */
+  choose(id?: string): void;
+  /** Moves a value, or gives the scene its own back. */
+  turn(value: string, to?: number): void;
+}
+
+let uid = 0;
+/**
+ * Play, step and scrub any film, choose what is in it, and move the values it offers.
+ * It reports with three events that bubble from el, `choose`, `step` and `turn`, and keeps no record: what they mean is up to the page.
+ */
+export function player(el: HTMLElement, film: Film, words: Words = WORDS): Control {
+  const END = film.end, BEATS = film.beats, beatAt = (t: number) => { let b = 0; BEATS.forEach((q, i) => { if (t >= q.from) b = i; }); return b; };
+  const id = 'player' + (++uid), still = matchMedia('(prefers-reduced-motion: reduce)'), named = BEATS.length > 1 && BEATS.every(b => b.name);
+  const offered = film.dials?.(BEATS[0].rest) ?? [];
+  el.innerHTML = `<div class="film"></div>${offered.length ? `<div class="dials"></div>` : ''}${film.thing ? '<p class="about" aria-live="polite"></p>' : ''}<div class="reel"><button type="button" class="play">${words.play}</button><button type="button" class="next">${words.next}</button><label for="${id}" class="off">${words.position}</label><input id="${id}" type="range" min="0" max="${END}" step="0.05"><span class="clock"></span><p class="off" aria-live="polite"></p></div>${named ? `<div class="steps" role="group" aria-label="${words.steps}">${BEATS.map(() => '<button type="button"></button>').join('')}</div>` : ''}`;
+  const get = <E extends HTMLElement>(q: string) => el.querySelector(q) as E;
+  const screen = get('.film'), about = get('.about'), play = get<HTMLButtonElement>('.play'), next = get<HTMLButtonElement>('.next'), bar = get<HTMLInputElement>('.reel input'), clock = get('.clock'), live = get('.reel [aria-live]'), jumps = [...el.querySelectorAll<HTMLButtonElement>('.steps button')];
+  jumps.forEach((b, i) => { b.textContent = BEATS[i].name!; });
+  let t = BEATS[0].rest, on = false, last = 0, tall = false, said = 0, fresh = true, chosen: string | undefined, values: Viewer['values'];
+  const tell = (name: string, detail: object) => el.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
+  const page = () => el.getRootNode() as Document | ShadowRoot;
+  const idOf = (n: Element | null | undefined) => n && screen.contains(n) ? n.closest<SVGElement>('[data-id]')?.dataset.id : undefined;
+
+  const show = () => {
+    // Drawing replaces everything on screen, so give the keyboard its place back.
+    const held = on ? undefined : idOf(page().activeElement);
+    screen.innerHTML = film.frame(t, tall, on || !(film.thing || values) ? undefined : { chosen, values }); screen.classList.toggle('playing', on);
+    if (held !== undefined) [...screen.querySelectorAll<SVGElement>('[tabindex]')].find(n => n.dataset.id === held)?.focus({ preventScroll: true });
+    bar.value = String(t); clock.textContent = Math.floor(t) + ' / ' + Math.round(END) + ' s';
+    if (film.dials) turned?.(film.dials(t, { values }));
+    const b = beatAt(t); bar.setAttribute('aria-valuetext', words.step.replace('{n}', String(b + 1)).replace('{all}', String(BEATS.length)));
+    jumps.forEach((j, i) => i === b ? j.setAttribute('aria-current', 'step') : j.removeAttribute('aria-current'));
+    if (b !== said) { said = b; live.textContent = (BEATS[b].say || []).join(' '); tell('step', { step: b + 1, name: BEATS[b].name }); }
+  };
+  const choose = (want: string | undefined) => {
+    const was = chosen, it = want === undefined ? undefined : film.thing?.(want, t), b = beatAt(t);
+    chosen = it?.id;
+    if (about) { about.textContent = it ? `: ${it.about}` : words.hint; if (it) { const name = document.createElement('b'); name.textContent = it.name; about.prepend(name); } }
+    if (chosen !== was) tell('choose', { id: null, ...it, step: b + 1, stepName: BEATS[b].name });
+  };
+  const stop = () => { on = false; play.textContent = words.play; };
+  // The step finishes first, so that nothing else moves while the viewer does.
+  const move = (value: string, to?: number) => {
+    const b = beatAt(t); stop(); fresh = false; t = BEATS[b].rest; values = to === undefined ? undefined : { ...values, [value]: to }; choose(undefined); show();
+    if (to !== undefined) tell('turn', { value, to, step: b + 1, stepName: BEATS[b].name });
+  };
+  const turned = offered.length ? sliders(get('.dials'), offered, move) : undefined;
+  if (offered.some(d => d.drag)) { screen.style.touchAction = 'pan-y'; drags(screen, () => film.dials!(t, { values }), move, () => true); }
+  // Another moment, another picture: whatever was chosen may be gone, and the values are the scene's again.
+  const go = (to: number) => { stop(); values = undefined; fresh = false; t = to; choose(undefined); show(); };
+  const tick = (now: number) => { if (!on) return; if (!el.isConnected) return stop(); t = Math.min(END, t + Math.min(.1, (now - last) / 1000)); last = now; if (t >= END) stop(); show(); if (on) requestAnimationFrame(tick); };
+  const start = () => { if (on || still.matches) return; if (fresh || t >= BEATS.at(-1)!.rest) t = 0; fresh = false; on = true; values = undefined; choose(undefined); play.textContent = words.pause; last = performance.now(); requestAnimationFrame(tick); };
+  const pause = () => { if (on) { stop(); show(); } };
+  play.onclick = () => { if (on) pause(); else start(); };
+  next.onclick = () => go((BEATS.find(q => q.rest > t + .01) || BEATS[0]).rest);
+  jumps.forEach((b, i) => { b.onclick = () => go(BEATS[i].rest); });
+  bar.oninput = () => go(+bar.value);
+  if (film.thing) {
+    const pick = (it: string | undefined) => { choose(it === chosen ? undefined : it); show(); };
+    // While it plays, the drawing changes under the pointer. Stop first, then look at what is there.
+    screen.onclick = e => { if (on) { stop(); show(); } fresh = false; pick(idOf(page().elementFromPoint(e.clientX, e.clientY))); };
+    screen.onkeydown = e => { const it = idOf(e.target as Element); if (it !== undefined && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(it); } else if (e.key === 'Escape' && chosen !== undefined) pick(undefined); };
+  }
+  const calm = () => { play.hidden = still.matches; if (still.matches && on) { stop(); show(); } };
+  still.addEventListener('change', calm); calm();
+  new ResizeObserver(e => { const n = e[0].contentRect.width < 600; if (n !== tall) { tall = n; show(); } }).observe(el);
+  choose(undefined); show();
+  return {
+    step: () => beatAt(t) + 1, steps: () => BEATS.length, play: start, pause,
+    go: n => go(BEATS[Math.max(1, Math.min(BEATS.length, Math.trunc(n) || 1)) - 1].rest),
+    choose: id => { pause(); choose(id); show(); },
+    turn: (value, to) => { if (to === undefined || (Number.isFinite(to) && film.dials?.(BEATS[beatAt(t)].rest).some(d => d.on && d.value === value))) move(value, to); },
+  };
+}
+
+/** Draws something once for each theme, or for the one asked for. */
+export function mount(el: HTMLElement, mode: string | undefined, outside: string, inside: string, draw: (section: HTMLElement) => void): void {
+  el.innerHTML = ''; el.className = outside;
+  for (const m of mode ? [mode] : ['light', 'dark']) {
+    const s = document.createElement('section');
+    s.className = inside; s.dataset.theme = m; s.setAttribute('aria-label', m);
+    el.appendChild(s); draw(s);
+  }
+}

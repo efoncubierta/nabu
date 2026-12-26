@@ -1,0 +1,39 @@
+/** Drawing helpers any style can use: numbers, paths, and SVG text. No parts, no brand, no projection. */
+export type P = [number, number];
+
+export const v = (token: string): string => `var(--${token})`;
+export const f1 = (n: number): number => Math.round(n * 10) / 10;
+export const clamp = (x: number): number => Math.max(0, Math.min(1, x));
+/** Starts and stops gently. The code version of the motion-ease token. */
+export const ease = (n: number): number => { const x = clamp(n); return x * x * x * (x * (x * 6 - 15) + 10); };
+export const mixed = (a: number, b: number, k: number): number => a + (b - a) * k;
+export const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+/* ---------- lines ---------- */
+export const lerp = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+export const dist = (a: P, b: P): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
+/** The same line as evenly spaced points. L is its length. */
+export function even(pts: P[], step: number): P[] & { L: number } {
+  const len = [0];
+  for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + dist(pts[i - 1], pts[i]));
+  const L = len[len.length - 1], n = Math.max(2, Math.round(L / step)), out: P[] = [];
+  let j = 1;
+  for (let k = 0; k <= n; k++) {
+    const s = L * k / n;
+    while (j < pts.length - 1 && len[j] < s) j++;
+    out.push(lerp(pts[j - 1], pts[j], (s - len[j - 1]) / ((len[j] - len[j - 1]) || 1)));
+  }
+  return Object.assign(out, { L });
+}
+export const normal = (p: P[], i: number): P => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], d = dist(a, b) || 1; return [-(b[1] - a[1]) / d, (b[0] - a[0]) / d]; };
+/** Moves every point sideways by fn(index, count). */
+export const shift = (p: P[], fn: (i: number, n: number) => number): P[] => p.map((q, i) => { const n = normal(p, i), k = fn(i, p.length); return [q[0] + n[0] * k, q[1] + n[1] * k]; });
+export const dPath = (p: P[], pr?: ((q: P) => P) | null, close?: boolean): string => 'M' + p.map(q => { const s = pr ? pr(q) : q; return f1(s[0]) + ' ' + f1(s[1]); }).join('L') + (close ? 'Z' : '');
+
+/* ---------- svg ---------- */
+export type TextOptions = { /** Font token, without font-. */ f?: string; s?: number; w?: number; c?: string; a?: string; halo?: string };
+export const svg = (w: number, h: number, label: string, body: string): string => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}">${body}</svg>`;
+export const T = (x: number, y: number, s: string, o: TextOptions = {}): string =>
+  `<text x="${f1(x)}" y="${f1(y)}" font-family="${v('font-' + (o.f || 'body'))}" font-size="${o.s || 16}" font-weight="${o.w || 400}" fill="${v(o.c || 'ink')}" text-anchor="${o.a || 'start'}"${o.f === 'code' ? ' font-variant-ligatures="none"' : ''} xml:space="preserve"${o.halo ? ` paint-order="stroke" stroke="${v(o.halo)}" stroke-width="5" stroke-linejoin="round"` : ''}>${s}</text>`;
+export const lines = (x: number, y: number, a: string[], gap: number, o?: TextOptions): string => a.map((t, i) => T(x, y + i * gap, t, o)).join('');
+export const rect = (x: number, y: number, w: number, h: number, fill: string, stroke?: string): string => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${v(fill)}"${stroke ? ` stroke="${v(stroke)}" stroke-width="${v('line-main')}"` : ''}/>`;

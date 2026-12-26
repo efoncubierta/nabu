@@ -1,0 +1,36 @@
+{
+  "name": "nabu",
+  "version": "0.1.0",
+  "description": "Describe a scene once, and get pictures, a step-by-step player, slides and video.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "nabu": "bin/nabu.js"
+  },
+  "exports": {
+    "./engine/*": "./packages/engine/src/*",
+    "./packs/*": "./packs/*",
+    "./tools/*": "./tools/*"
+  },
+  "scripts": {
+    "dev": "node bin/nabu.js dev",
+    "build": "node bin/nabu.js build",
+    "programs": "go build -trimpath -ldflags='-s -w' -o dist/bin/ ./cmd/nabu ./cmd/nabu-server",
+    "schemas": "node --disable-warning=ExperimentalWarning tools/schemas.ts",
+    "types": "tsc -p .",
+    "test": "node --disable-warning=ExperimentalWarning --test \"packages/*/test/*.test.ts\" \"tools/test/*.test.ts\"",
+    "test:go": "go vet ./... && go test ./...",
+    "player": "go run ./cmd/nabu-server -player dist/player && cp packages/player/package.json packages/player/player.d.ts packages/player/README.md dist/player/",
+    "design": "node --disable-warning=ExperimentalWarning design/build.ts",
+    "library": "node --disable-warning=ExperimentalWarning tools/library.ts",
+    "fonts": "node --disable-warning=ExperimentalWarning tools/fonts.ts",
+    "image": "docker build -t nabu-server:dev ."
+  },
+  "devDependencies": {
+    "ts-json-schema-generator": "^3.0.0",
+    "typescript": "^7.1.2"
+  }
+}

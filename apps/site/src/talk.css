@@ -1,0 +1,12 @@
+html, body, main { height: 100%; margin: 0; }
+body { background: var(--bg); }
+main { height: 100dvh; }
+#sheets { display: none; }
+@page { size: 1280px 720px; margin: 0; }
+@media print {
+  html, body { height: auto; }
+  main.deck, main.speaker { display: none; }
+  #sheets { display: block; }
+  #sheets svg { display: block; width: 1280px; height: 720px; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #sheets svg:last-child { break-after: auto; }
+}

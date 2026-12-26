@@ -1,0 +1,389 @@
+// Package api is the contract between Nabu's server and everything that asks it for something.
+// It has the client too, and it must stay light: the command line is built from it.
+package api
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+)
+
+// Spec describes the API in OpenAPI.
+//
+//go:embed openapi.json
+var Spec []byte
+
+// Style is one of the looks there are: a style, or a kit.
+type Style struct {
+	Name    string `json:"name"`
+	Title   string `json:"title"`
+	About   string `json:"about,omitempty"` // how it looks, and what it is good for
+	BuiltIn bool   `json:"built_in"`
+	Base    string `json:"base,omitempty"` // of a kit: the style that draws it
+}
+
+// Kit is a style with parts and colours of your own, as data. Every version is kept.
+type Kit struct {
+	ID       string          `json:"id"`
+	Title    string          `json:"title"`
+	About    string          `json:"about"`
+	Base     string          `json:"base"`
+	Starter  bool            `json:"starter,omitempty"` // it comes with Nabu or with the workspace, and nobody has changed it here
+	Problems int             `json:"problems"`
+	Revision int             `json:"revision"` // 0 for a starter
+	Updated  string          `json:"updated,omitempty"`
+	Content  json.RawMessage `json:"content,omitempty"`
+}
+
+// Problem is something wrong with a scene.
+type Problem struct {
+	Code    string `json:"code"`
+	Path    string `json:"path"`
+	Message string `json:"message"`
+	Where   *struct {
+		Layout string `json:"layout"`
+		Steps  []int  `json:"steps"`
+		With   string `json:"with,omitempty"`
+	} `json:"where,omitempty"`
+	Fixed bool `json:"fixed,omitempty"` // the fix in the answer clears it
+}
+
+// Change is one operation of a JSON Patch.
+type Change struct {
+	Op    string          `json:"op"`
+	Path  string          `json:"path"`
+	Value json.RawMessage `json:"value"`
+}
+
+// Which says what a request is about: content that is sent, with a style, or a document that is saved in a project.
+// Content with a project uses its style and, in a deck, its scenes.
+type Which struct {
+	Style    string          `json:"style,omitempty"`
+	Lang     string          `json:"lang,omitempty"`  // of the names of parts; a project has its own
+	Scene    json.RawMessage `json:"scene,omitempty"` // a scene, a board, a deck or a kit
+	Project  string          `json:"project,omitempty"`
+	Document string          `json:"document,omitempty"`
+	Revision int             `json:"revision,omitempty"` // 0 is the last one
+}
+
+// CheckRequest asks what is wrong with a scene.
+type CheckRequest struct {
+	Which
+	Fix bool `json:"fix,omitempty"` // send back the scene with the fix in it
+}
+
+// CheckResponse has every problem found. None means the scene is clean.
+type CheckResponse struct {
+	OK       bool            `json:"ok"`
+	Problems []Problem       `json:"problems"`
+	Fix      []Change        `json:"fix,omitempty"`    // a JSON Patch that was tried: it clears what is marked as fixed, and brings nothing new
+	Left     int             `json:"left"`             // how many problems stay after the fix
+	Placed   []string        `json:"placed,omitempty"` // the parts that had no place and got one
+	Scene    json.RawMessage `json:"scene,omitempty"`
+}
+
+// RenderRequest asks for a picture of a scene, or for what is in it, in words.
+type RenderRequest struct {
+	Which
+	Format  string  `json:"format,omitempty"` // png, svg or outline
+	Step    int     `json:"step,omitempty"`   // from 1; 0 is the last. In a deck, every stop of every slide is one
+	All     bool    `json:"all,omitempty"`    // every step on one sheet
+	Tall    bool    `json:"tall,omitempty"`
+	Caption bool    `json:"caption,omitempty"`
+	Theme   string  `json:"theme,omitempty"`
+	Scale   float64 `json:"scale,omitempty"`
+}
+
+// RenderResponse is the picture. Data is base64 in the JSON.
+type RenderResponse struct {
+	Mime    string          `json:"mime,omitempty"`
+	Width   int             `json:"width,omitempty"`
+	Height  int             `json:"height,omitempty"`
+	Alt     string          `json:"alt,omitempty"`
+	Data    []byte          `json:"data,omitempty"`
+	Outline json.RawMessage `json:"outline,omitempty"`
+}
+
+// Project is a set of scenes, boards and decks with one style.
+type Project struct {
+	ID        string          `json:"id"`
+	Title     string          `json:"title"`
+	Style     string          `json:"style"`
+	Lang      string          `json:"lang"`
+	Words     json.RawMessage `json:"words,omitempty"` // the player's own words, in another language
+	Updated   string          `json:"updated"`
+	Documents []Document      `json:"documents,omitempty"`
+	Breaks    []Broken        `json:"breaks,omitempty"` // after a change of style: what has to be put right in it
+}
+
+// ProjectRequest makes a project or changes it. What is left out stays as it is.
+type ProjectRequest struct {
+	Title string          `json:"title,omitempty"`
+	Style string          `json:"style,omitempty"`
+	Lang  string          `json:"lang,omitempty"`
+	Words json.RawMessage `json:"words,omitempty"`
+}
+
+// Document is a scene, a board or a deck in a project.
+type Document struct {
+	ID       string          `json:"id"`
+	Kind     string          `json:"kind"`
+	About    string          `json:"about"`
+	Problems int             `json:"problems"` // how many it had when it was saved
+	Revision int             `json:"revision"`
+	Updated  string          `json:"updated"`
+	Content  json.RawMessage `json:"content,omitempty"`
+}
+
+// Revision is one version of a document.
+type Revision struct {
+	Revision int    `json:"revision"`
+	Updated  string `json:"updated"`
+	Removed  bool   `json:"removed,omitempty"`
+}
+
+// SaveRequest is a whole document, or changes to the one there is. Base is the revision they were made from; a new document has none.
+type SaveRequest struct {
+	Content json.RawMessage `json:"content,omitempty"`
+	Patch   json.RawMessage `json:"patch,omitempty"` // a JSON Patch
+	Base    int             `json:"base,omitempty"`
+}
+
+// SaveResponse says what was saved, and what is still wrong with it.
+type SaveResponse struct {
+	ID       string `json:"id"`
+	Kind     string `json:"kind"`
+	Revision int    `json:"revision"`
+	CheckResponse
+	Breaks []Broken `json:"breaks,omitempty"` // decks that show this scene, and don't fit it any more
+	Behind []string `json:"behind,omitempty"` // for a kit: projects that stay on an earlier revision until they are told to change
+}
+
+// Broken is a document with something to put right because of a change somewhere else.
+type Broken struct {
+	ID       string    `json:"id"`
+	Problems []Problem `json:"problems"`
+}
+
+// ExportRequest asks for files.
+type ExportRequest struct {
+	Kind      string   `json:"kind"`                // material, slides or video
+	Documents []string `json:"documents,omitempty"` // a material can leave them out, for all; the others need one
+	Notes     bool     `json:"notes,omitempty"`     // keep the speaker's notes
+	Anyway    bool     `json:"anyway,omitempty"`    // also with problems
+	Theme     string   `json:"theme,omitempty"`     // the rest is for video
+	Tall      bool     `json:"tall,omitempty"`
+	From      float64  `json:"from,omitempty"` // seconds
+	To        float64  `json:"to,omitempty"`   // 0 is the end
+	FPS       int      `json:"fps,omitempty"`
+	Size      int      `json:"size,omitempty"` // pixels on the short side
+}
+
+// Export is a set of files, and how it is going.
+type Export struct {
+	ID      string `json:"id"`
+	Project string `json:"project"`
+	Kind    string `json:"kind"`
+	Status  string `json:"status"` // waiting, working, done or failed
+	Done    int    `json:"done"`   // of All: pictures or frames
+	All     int    `json:"all"`
+	Files   []File `json:"files,omitempty"`
+	Error   *Error `json:"error,omitempty"`
+}
+
+// File is one file of an export.
+type File struct {
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+}
+
+// Health says who is answering.
+type Health struct {
+	Name      string `json:"name"`
+	Version   string `json:"version"`
+	Workspace string `json:"workspace"`
+}
+
+// Error is what the server answers when it can't do something.
+type Error struct {
+	Status   int       `json:"-"`
+	Code     string    `json:"code"`
+	Message  string    `json:"message"`
+	Problems []Problem `json:"problems,omitempty"`
+	Revision int       `json:"revision,omitempty"` // where the document is, if that was the trouble
+}
+
+func (e *Error) Error() string { return e.Message }
+
+// Client talks to a server.
+type Client struct {
+	Base  string
+	Token string
+	HTTP  *http.Client
+}
+
+func (c *Client) do(ctx context.Context, method, path string, in, out any) error {
+	var body io.Reader
+	if in != nil {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(b)
+	}
+	r, err := http.NewRequestWithContext(ctx, method, strings.TrimSuffix(c.Base, "/")+path, body)
+	if err != nil {
+		return err
+	}
+	r.Header.Set("Content-Type", "application/json")
+	if c.Token != "" {
+		r.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+	h := c.HTTP
+	if h == nil {
+		h = http.DefaultClient
+	}
+	res, err := h.Do(r)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(res.Body)
+	if err != nil {
+		return err
+	}
+	if res.StatusCode >= 400 {
+		var e struct{ Error *Error }
+		if json.Unmarshal(b, &e) == nil && e.Error != nil {
+			e.Error.Status = res.StatusCode
+			return e.Error
+		}
+		return fmt.Errorf("%s answered %s", c.Base, res.Status)
+	}
+	if out == nil {
+		return nil
+	}
+	if raw, ok := out.(*json.RawMessage); ok {
+		*raw = b
+		return nil
+	}
+	return json.Unmarshal(b, out)
+}
+
+func (c *Client) Health(ctx context.Context) (h Health, err error) {
+	return h, c.do(ctx, "GET", "/v1/health", nil, &h)
+}
+
+func (c *Client) Styles(ctx context.Context) (s []Style, err error) {
+	return s, c.do(ctx, "GET", "/v1/styles", nil, &s)
+}
+
+// Style describes one style. If kind is scene, board, deck or kit, how to write one comes with it. The names are in lang.
+func (c *Client) Style(ctx context.Context, name, kind, lang string) (s json.RawMessage, err error) {
+	q := url.Values{}
+	for k, v := range map[string]string{"for": kind, "lang": lang} {
+		if v != "" {
+			q.Set(k, v)
+		}
+	}
+	return s, c.do(ctx, "GET", "/v1/styles/"+url.PathEscape(name)+"?"+q.Encode(), nil, &s)
+}
+
+// Schema is the format of a scene or board, in one style.
+func (c *Client) Schema(ctx context.Context, style, kind string) (s json.RawMessage, err error) {
+	return s, c.do(ctx, "GET", "/v1/styles/"+url.PathEscape(style)+"/schemas/"+url.PathEscape(kind), nil, &s)
+}
+
+func (c *Client) Check(ctx context.Context, r CheckRequest) (a CheckResponse, err error) {
+	return a, c.do(ctx, "POST", "/v1/check", r, &a)
+}
+
+func (c *Client) Render(ctx context.Context, r RenderRequest) (a RenderResponse, err error) {
+	return a, c.do(ctx, "POST", "/v1/render", r, &a)
+}
+
+// Kits lists the kits there are: the ones that were saved, and the starters nobody has changed.
+func (c *Client) Kits(ctx context.Context) (k []Kit, err error) {
+	return k, c.do(ctx, "GET", "/v1/kits", nil, &k)
+}
+
+// Kit gives a kit with its content. Revision 0 is the last one.
+func (c *Client) Kit(ctx context.Context, id string, revision int) (k Kit, err error) {
+	return k, c.do(ctx, "GET", fmt.Sprintf("/v1/kits/%s?revision=%d", url.PathEscape(id), revision), nil, &k)
+}
+
+func (c *Client) KitRevisions(ctx context.Context, id string) (r []Revision, err error) {
+	return r, c.do(ctx, "GET", "/v1/kits/"+url.PathEscape(id)+"?revisions=true", nil, &r)
+}
+
+func (c *Client) SaveKit(ctx context.Context, id string, r SaveRequest) (a SaveResponse, err error) {
+	return a, c.do(ctx, "PUT", "/v1/kits/"+url.PathEscape(id), r, &a)
+}
+
+// RemoveKit takes a kit away. Its revisions stay. A starter comes back as it was.
+func (c *Client) RemoveKit(ctx context.Context, id string, base int) error {
+	return c.do(ctx, "DELETE", fmt.Sprintf("/v1/kits/%s?base=%d", url.PathEscape(id), base), nil, nil)
+}
+
+func (c *Client) Projects(ctx context.Context) (p []Project, err error) {
+	return p, c.do(ctx, "GET", "/v1/projects", nil, &p)
+}
+
+func at(project string, document ...string) string {
+	path := "/v1/projects/" + url.PathEscape(project)
+	if len(document) > 0 { // the slashes in it are part of the path
+		path += "/documents/" + (&url.URL{Path: document[0]}).EscapedPath()
+	}
+	return path
+}
+
+// Project gives a project, and the list of what is in it.
+func (c *Client) Project(ctx context.Context, id string) (p Project, err error) {
+	return p, c.do(ctx, "GET", at(id), nil, &p)
+}
+
+func (c *Client) PutProject(ctx context.Context, id string, r ProjectRequest) (p Project, err error) {
+	return p, c.do(ctx, "PUT", at(id), r, &p)
+}
+
+// RemoveProject removes a project with all its history.
+func (c *Client) RemoveProject(ctx context.Context, id string) error {
+	return c.do(ctx, "DELETE", at(id), nil, nil)
+}
+
+// Document gives a document with its content. Revision 0 is the last one.
+func (c *Client) Document(ctx context.Context, project, id string, revision int) (d Document, err error) {
+	return d, c.do(ctx, "GET", fmt.Sprintf("%s?revision=%d", at(project, id), revision), nil, &d)
+}
+
+func (c *Client) Revisions(ctx context.Context, project, id string) (r []Revision, err error) {
+	return r, c.do(ctx, "GET", at(project, id)+"?revisions=true", nil, &r)
+}
+
+func (c *Client) Save(ctx context.Context, project, id string, r SaveRequest) (a SaveResponse, err error) {
+	return a, c.do(ctx, "PUT", at(project, id), r, &a)
+}
+
+// Remove takes a document away. Its revisions stay, so it can be saved again.
+func (c *Client) Remove(ctx context.Context, project, id string, base int) error {
+	return c.do(ctx, "DELETE", fmt.Sprintf("%s?base=%d", at(project, id), base), nil, nil)
+}
+
+func (c *Client) StartExport(ctx context.Context, project string, r ExportRequest) (e Export, err error) {
+	return e, c.do(ctx, "POST", at(project)+"/exports", r, &e)
+}
+
+func (c *Client) Export(ctx context.Context, id string) (e Export, err error) {
+	return e, c.do(ctx, "GET", "/v1/exports/"+url.PathEscape(id), nil, &e)
+}
+
+// File gives one file of an export.
+func (c *Client) File(ctx context.Context, export, path string) (b []byte, err error) {
+	return b, c.do(ctx, "GET", "/v1/exports/"+url.PathEscape(export)+"/files/"+(&url.URL{Path: path}).EscapedPath(), nil, (*json.RawMessage)(&b))
+}

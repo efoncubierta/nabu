@@ -1,0 +1,385 @@
+{
+ "id": "business",
+ "title": "Business",
+ "about": "Who does what in a company: people, orders, money and plans.",
+ "base": "sketchbook",
+ "by": "Nabu",
+ "colours": {
+  "people": {"light": "#f0a08c", "dark": "#f3aa98", "use": "People, alone or together."},
+  "place": {"light": "#7fa8d9", "dark": "#8fb5e2", "use": "Where the work happens."},
+  "money": {"light": "#6fbe73", "dark": "#7ecb82", "use": "Money, and what brings it."},
+  "goods": {"light": "#d9ae7a", "dark": "#dfb685", "use": "What is made, sold and sent."},
+  "plan": {"light": "#f2cb4f", "dark": "#f4d264", "use": "What was agreed, and what comes next."}
+ },
+ "parts": {
+  "customer": {
+   "name": "Customer",
+   "role": "people",
+   "use": "Whoever buys, or may buy.",
+   "shapes": [
+    {"kind": "shape", "points": [[-42, 50], [-40, 20], [-24, 4], [4, 4], [20, 18], [22, 50]], "fill": "people", "smooth": true},
+    {"kind": "circle", "at": [-10, -22], "r": 23, "fill": "page"},
+    {"kind": "box", "at": [42, 28], "size": [40, 42], "round": 4, "fill": "goods"},
+    {"kind": "line", "points": [[32, 8], [34, -6], [42, -10], [50, -6], [52, 8]], "smooth": true}
+   ]
+  },
+  "employee": {
+   "name": "Employee",
+   "role": "people",
+   "use": "One person of the company, with a job to do.",
+   "shapes": [
+    {"kind": "shape", "points": [[-38, 50], [-36, 18], [-20, 2], [20, 2], [36, 18], [38, 50]], "fill": "people", "smooth": true},
+    {"kind": "circle", "at": [0, -24], "r": 24, "fill": "page"},
+    {"kind": "shape", "points": [[-7, 4], [7, 4], [5, 14], [9, 36], [0, 45], [-9, 36], [-5, 14]], "fill": "plan"}
+   ]
+  },
+  "team": {
+   "name": "Team",
+   "role": "people",
+   "use": "Several people who work together.",
+   "shapes": [
+    {"kind": "shape", "points": [[22, 42], [24, 14], [36, 2], [52, 2], [66, 16], [68, 42]], "fill": "people", "smooth": true, "mirror": true},
+    {"kind": "circle", "at": [46, -18], "r": 17, "fill": "page", "mirror": true},
+    {"kind": "shape", "points": [[-34, 50], [-32, 20], [-18, 6], [18, 6], [32, 20], [34, 50]], "fill": "people", "smooth": true},
+    {"kind": "circle", "at": [0, -20], "r": 22, "fill": "page"}
+   ]
+  },
+  "deal": {
+   "name": "Deal",
+   "role": "people",
+   "use": "Two sides that agree.",
+   "shapes": [
+    {"kind": "box", "at": [-54, 8], "size": [30, 34], "round": 4, "fill": "place", "turn": 20},
+    {"kind": "box", "at": [54, 8], "size": [30, 34], "round": 4, "fill": "plan", "turn": -20},
+    {"kind": "shape", "points": [[-46, -8], [-14, -22], [12, -18], [44, -6], [40, 18], [14, 34], [-6, 32], [-40, 16]], "fill": "people", "smooth": true},
+    {"kind": "line", "points": [[-14, -20], [-22, 0], [-8, 6], [6, -6], [32, 18]], "smooth": true},
+    {"kind": "line", "points": [[4, 14], [16, 26]], "thin": true},
+    {"kind": "line", "points": [[-8, 18], [4, 30]], "thin": true}
+   ]
+  },
+  "office": {
+   "name": "Company",
+   "role": "place",
+   "use": "The company itself, or its office.",
+   "shapes": [
+    {"kind": "box", "at": [0, 0], "size": [84, 100], "round": 3, "fill": "place"},
+    {"kind": "box", "at": [-22, -32], "size": [16, 13], "fill": "page"},
+    {"kind": "box", "at": [0, -32], "size": [16, 13], "fill": "page"},
+    {"kind": "box", "at": [22, -32], "size": [16, 13], "fill": "page"},
+    {"kind": "box", "at": [-22, -10], "size": [16, 13], "fill": "page"},
+    {"kind": "box", "at": [0, -10], "size": [16, 13], "fill": "page"},
+    {"kind": "box", "at": [22, -10], "size": [16, 13], "fill": "page"},
+    {"kind": "box", "at": [-22, 12], "size": [16, 13], "fill": "page"},
+    {"kind": "box", "at": [0, 12], "size": [16, 13], "fill": "page"},
+    {"kind": "box", "at": [22, 12], "size": [16, 13], "fill": "page"},
+    {"kind": "box", "at": [0, 38], "size": [20, 24], "fill": "page"}
+   ]
+  },
+  "shop": {
+   "name": "Shop",
+   "role": "place",
+   "use": "Where people buy, in a street or on a page.",
+   "shapes": [
+    {"kind": "box", "at": [0, 16], "size": [112, 68], "round": 2, "fill": "page"},
+    {"kind": "box", "at": [-24, 22], "size": [44, 34], "round": 2, "fill": "place"},
+    {"kind": "box", "at": [30, 26], "size": [26, 48], "round": 2, "fill": "place"},
+    {"kind": "shape", "points": [[-54, -50], [54, -50], [68, -16], [-68, -16]], "fill": "place"},
+    {"kind": "shape", "points": [[-57, -18], [-31, -18], [-35, -4], [-53, -4]], "fill": "page", "smooth": true},
+    {"kind": "shape", "points": [[-27, -18], [-1, -18], [-5, -4], [-23, -4]], "fill": "page", "smooth": true},
+    {"kind": "shape", "points": [[1, -18], [27, -18], [23, -4], [5, -4]], "fill": "page", "smooth": true},
+    {"kind": "shape", "points": [[31, -18], [57, -18], [53, -4], [35, -4]], "fill": "page", "smooth": true}
+   ]
+  },
+  "factory": {
+   "name": "Factory",
+   "role": "place",
+   "use": "Where things are made.",
+   "shapes": [
+    {"kind": "box", "at": [-46, -14], "size": [18, 72], "round": 2, "fill": "place"},
+    {"kind": "shape", "points": [[-64, 50], [-64, 4], [-22, -16], [-22, 4], [20, -16], [20, 4], [62, -16], [62, 50]], "fill": "place"},
+    {"kind": "box", "at": [-40, 26], "size": [18, 14], "fill": "page"},
+    {"kind": "box", "at": [0, 26], "size": [18, 14], "fill": "page"},
+    {"kind": "box", "at": [40, 26], "size": [18, 14], "fill": "page"}
+   ]
+  },
+  "money": {
+   "name": "Money",
+   "role": "money",
+   "use": "Any payment, price or budget.",
+   "shapes": [
+    {"kind": "box", "at": [0, 6], "size": [140, 78], "round": 6, "fill": "money"},
+    {"kind": "circle", "at": [0, 6], "r": 22, "fill": "page"},
+    {"kind": "line", "points": [[-54, -18], [-54, 30]], "thin": true},
+    {"kind": "line", "points": [[54, -18], [54, 30]], "thin": true},
+    {"kind": "circle", "at": [0, 6], "r": 8, "fill": "money"}
+   ]
+  },
+  "card": {
+   "name": "Card",
+   "role": "money",
+   "use": "Paying with a card, or online.",
+   "shapes": [
+    {"kind": "box", "at": [0, 0], "size": [136, 86], "round": 10, "fill": "money"},
+    {"kind": "shape", "points": [[-68, -24], [68, -24], [68, -8], [-68, -8]], "fill": "ink"},
+    {"kind": "box", "at": [-40, 18], "size": [30, 20], "round": 4, "fill": "page"},
+    {"kind": "line", "points": [[10, 24], [50, 24]], "thin": true}
+   ]
+  },
+  "growth": {
+   "name": "Growth",
+   "role": "money",
+   "use": "Sales, or anything else that goes up.",
+   "shapes": [
+    {"kind": "box", "at": [-44, 32], "size": [26, 36], "round": 2, "fill": "money"},
+    {"kind": "box", "at": [-8, 20], "size": [26, 60], "round": 2, "fill": "money"},
+    {"kind": "box", "at": [28, 8], "size": [26, 84], "round": 2, "fill": "money"},
+    {"kind": "line", "points": [[-60, 0], [-26, -20], [-2, -14], [50, -46]]},
+    {"kind": "line", "points": [[32, -48], [52, -48], [50, -28]]}
+   ]
+  },
+  "package": {
+   "name": "Product",
+   "role": "goods",
+   "use": "What is sold, ready to go.",
+   "shapes": [
+    {"kind": "shape", "points": [[-54, -20], [0, -2], [0, 50], [-54, 30]], "fill": "goods"},
+    {"kind": "shape", "points": [[54, -20], [0, -2], [0, 50], [54, 30]], "fill": "goods"},
+    {"kind": "shape", "points": [[0, -46], [54, -20], [0, -2], [-54, -20]], "fill": "page"},
+    {"kind": "line", "points": [[-27, -33], [27, -11], [27, 8]], "thin": true}
+   ]
+  },
+  "delivery": {
+   "name": "Delivery",
+   "role": "goods",
+   "use": "The product on its way.",
+   "shapes": [
+    {"kind": "box", "at": [-24, -4], "size": [90, 66], "round": 4, "fill": "goods"},
+    {"kind": "shape", "points": [[21, -20], [46, -20], [68, 4], [68, 29], [21, 29]], "fill": "place"},
+    {"kind": "shape", "points": [[32, -12], [43, -12], [56, 4], [32, 4]], "fill": "page"},
+    {"kind": "circle", "at": [-40, 34], "r": 15, "fill": "page"},
+    {"kind": "circle", "at": [40, 34], "r": 15, "fill": "page"},
+    {"kind": "circle", "at": [-40, 34], "r": 4, "fill": "ink"},
+    {"kind": "circle", "at": [40, 34], "r": 4, "fill": "ink"}
+   ]
+  },
+  "cart": {
+   "name": "Order",
+   "role": "goods",
+   "use": "What a customer has chosen to buy.",
+   "shapes": [
+    {"kind": "line", "points": [[-68, -42], [-50, -42], [-30, 22], [46, 22]]},
+    {"kind": "shape", "points": [[-44, -28], [62, -28], [48, 10], [-33, 10]], "fill": "goods"},
+    {"kind": "line", "points": [[-6, -26], [-2, 8]], "thin": true},
+    {"kind": "line", "points": [[26, -26], [24, 8]], "thin": true},
+    {"kind": "circle", "at": [-20, 39], "r": 10, "fill": "page"},
+    {"kind": "circle", "at": [36, 39], "r": 10, "fill": "page"}
+   ]
+  },
+  "contract": {
+   "name": "Contract",
+   "role": "plan",
+   "use": "What both sides signed.",
+   "shapes": [
+    {"kind": "box", "at": [-6, 0], "size": [80, 100], "round": 4, "fill": "page"},
+    {"kind": "line", "points": [[-32, -30], [20, -30]], "thin": true},
+    {"kind": "line", "points": [[-32, -14], [20, -14]], "thin": true},
+    {"kind": "line", "points": [[-32, 2], [2, 2]], "thin": true},
+    {"kind": "line", "points": [[-32, 32], [-22, 20], [-16, 34], [-6, 24], [0, 32]], "smooth": true, "thin": true},
+    {"kind": "shape", "points": [[22, 20], [16, 46], [30, 38], [44, 46], [38, 20]], "fill": "plan"},
+    {"kind": "circle", "at": [30, 14], "r": 17, "fill": "plan"}
+   ]
+  },
+  "invoice": {
+   "name": "Invoice",
+   "role": "plan",
+   "use": "A bill that says what has to be paid.",
+   "shapes": [
+    {"kind": "shape", "points": [[-38, -50], [38, -50], [38, 48], [25, 38], [13, 48], [0, 38], [-13, 48], [-25, 38], [-38, 48]], "fill": "plan"},
+    {"kind": "line", "points": [[-22, -32], [22, -32]], "thin": true},
+    {"kind": "line", "points": [[-22, -16], [22, -16]], "thin": true},
+    {"kind": "line", "points": [[-22, 0], [4, 0]], "thin": true},
+    {"kind": "box", "at": [14, 18], "size": [22, 14], "round": 2, "fill": "page"}
+   ]
+  },
+  "calendar": {
+   "name": "Date",
+   "role": "plan",
+   "use": "A day in the calendar, or a deadline.",
+   "shapes": [
+    {"kind": "box", "at": [0, 4], "size": [104, 90], "round": 6, "fill": "page"},
+    {"kind": "shape", "points": [[-52, -16], [-52, -36], [-46, -41], [46, -41], [52, -36], [52, -16]], "fill": "plan"},
+    {"kind": "line", "points": [[-28, -51], [-28, -32]], "mirror": true},
+    {"kind": "box", "at": [-30, 2], "size": [16, 12], "round": 2, "fill": "plan"},
+    {"kind": "box", "at": [0, 2], "size": [16, 12], "round": 2, "fill": "plan"},
+    {"kind": "box", "at": [30, 2], "size": [16, 12], "round": 2, "fill": "plan"},
+    {"kind": "box", "at": [-30, 26], "size": [16, 12], "round": 2},
+    {"kind": "box", "at": [0, 26], "size": [16, 12], "round": 2, "fill": "plan"},
+    {"kind": "box", "at": [30, 26], "size": [16, 12], "round": 2}
+   ]
+  },
+  "goal": {
+   "name": "Goal",
+   "role": "plan",
+   "use": "What you want to reach.",
+   "shapes": [
+    {"kind": "circle", "at": [-4, 2], "r": 48, "fill": "plan"},
+    {"kind": "circle", "at": [-4, 2], "r": 32, "fill": "page"},
+    {"kind": "circle", "at": [-4, 2], "r": 15, "fill": "plan"},
+    {"kind": "line", "points": [[-4, 2], [48, -38]]},
+    {"kind": "line", "points": [[40, -50], [42, -34], [60, -32]]}
+   ]
+  }
+ },
+ "words": {
+  "es": {
+   "title": "Negocio",
+   "about": "Quién hace qué en una empresa: personas, pedidos, dinero y planes.",
+   "parts": {
+    "customer": {"name": "Cliente", "use": "Quien compra o puede comprar."},
+    "employee": {"name": "Empleado", "use": "Una persona de la empresa, con una tarea."},
+    "team": {"name": "Equipo", "use": "Varias personas que trabajan juntas."},
+    "deal": {"name": "Acuerdo", "use": "Dos partes que se ponen de acuerdo."},
+    "office": {"name": "Empresa", "use": "La propia empresa, o su oficina."},
+    "shop": {"name": "Tienda", "use": "Donde se compra, en una calle o en una página."},
+    "factory": {"name": "Fábrica", "use": "Donde se fabrican las cosas."},
+    "money": {"name": "Dinero", "use": "Cualquier pago, precio o presupuesto."},
+    "card": {"name": "Tarjeta", "use": "Pagar con tarjeta, o por internet."},
+    "growth": {"name": "Crecimiento", "use": "Las ventas, o cualquier cosa que sube."},
+    "package": {"name": "Producto", "use": "Lo que se vende, listo para salir."},
+    "delivery": {"name": "Entrega", "use": "El producto en camino."},
+    "cart": {"name": "Pedido", "use": "Lo que un cliente ha elegido comprar."},
+    "contract": {"name": "Contrato", "use": "Lo que firmaron las dos partes."},
+    "invoice": {"name": "Factura", "use": "El papel que dice lo que hay que pagar."},
+    "calendar": {"name": "Fecha", "use": "Un día del calendario, o un plazo."},
+    "goal": {"name": "Objetivo", "use": "Lo que se quiere conseguir."}
+   },
+   "colours": {
+    "people": "Personas, solas o juntas.",
+    "place": "Donde ocurre el trabajo.",
+    "money": "El dinero y lo que lo trae.",
+    "goods": "Lo que se hace, se vende y se envía.",
+    "plan": "Lo acordado y lo que viene después."
+   }
+  },
+  "fr": {
+   "title": "Entreprise",
+   "about": "Qui fait quoi dans une entreprise : personnes, commandes, argent et projets.",
+   "parts": {
+    "customer": {"name": "Client", "use": "Celui qui achète, ou pourrait acheter."},
+    "employee": {"name": "Employé", "use": "Une personne de l’entreprise, avec une tâche."},
+    "team": {"name": "Équipe", "use": "Plusieurs personnes qui travaillent ensemble."},
+    "deal": {"name": "Accord", "use": "Deux parties qui se mettent d’accord."},
+    "office": {"name": "Entreprise", "use": "L’entreprise elle-même, ou ses bureaux."},
+    "shop": {"name": "Boutique", "use": "Là où l’on achète, dans une rue ou sur une page."},
+    "factory": {"name": "Usine", "use": "Là où l’on fabrique les choses."},
+    "money": {"name": "Argent", "use": "Tout paiement, prix ou budget."},
+    "card": {"name": "Carte", "use": "Payer par carte, ou en ligne."},
+    "growth": {"name": "Croissance", "use": "Les ventes, ou autre chose qui augmente."},
+    "package": {"name": "Produit", "use": "Ce qui est vendu, prêt à partir."},
+    "delivery": {"name": "Livraison", "use": "Le produit en route."},
+    "cart": {"name": "Commande", "use": "Ce qu’un client a choisi d’acheter."},
+    "contract": {"name": "Contrat", "use": "Ce que les deux parties ont signé."},
+    "invoice": {"name": "Facture", "use": "Le papier qui dit ce qu’il faut payer."},
+    "calendar": {"name": "Date", "use": "Un jour du calendrier, ou une échéance."},
+    "goal": {"name": "Objectif", "use": "Ce que l’on veut atteindre."}
+   },
+   "colours": {
+    "people": "Des personnes, seules ou ensemble.",
+    "place": "Là où se fait le travail.",
+    "money": "L’argent et ce qui le rapporte.",
+    "goods": "Ce qui est fabriqué, vendu et envoyé.",
+    "plan": "Ce qui est convenu et ce qui vient ensuite."
+   }
+  },
+  "it": {
+   "title": "Azienda",
+   "about": "Chi fa cosa in un’azienda: persone, ordini, soldi e piani.",
+   "parts": {
+    "customer": {"name": "Cliente", "use": "Chi compra, o potrebbe comprare."},
+    "employee": {"name": "Dipendente", "use": "Una persona dell’azienda, con un compito."},
+    "team": {"name": "Squadra", "use": "Più persone che lavorano insieme."},
+    "deal": {"name": "Accordo", "use": "Due parti che si mettono d’accordo."},
+    "office": {"name": "Azienda", "use": "L’azienda stessa, o il suo ufficio."},
+    "shop": {"name": "Negozio", "use": "Dove si compra, in una via o su una pagina."},
+    "factory": {"name": "Fabbrica", "use": "Dove si fanno le cose."},
+    "money": {"name": "Denaro", "use": "Qualsiasi pagamento, prezzo o budget."},
+    "card": {"name": "Carta", "use": "Pagare con carta, oppure online."},
+    "growth": {"name": "Crescita", "use": "Le vendite, o altro che aumenta."},
+    "package": {"name": "Prodotto", "use": "Ciò che si vende, pronto a partire."},
+    "delivery": {"name": "Consegna", "use": "Il prodotto in viaggio."},
+    "cart": {"name": "Ordine", "use": "Ciò che un cliente ha scelto di comprare."},
+    "contract": {"name": "Contratto", "use": "Ciò che entrambe le parti hanno firmato."},
+    "invoice": {"name": "Fattura", "use": "Il documento che dice quanto si deve pagare."},
+    "calendar": {"name": "Data", "use": "Un giorno del calendario, o una scadenza."},
+    "goal": {"name": "Obiettivo", "use": "Ciò che si vuole raggiungere."}
+   },
+   "colours": {
+    "people": "Persone, da sole o insieme.",
+    "place": "Dove si svolge il lavoro.",
+    "money": "Il denaro e ciò che lo porta.",
+    "goods": "Ciò che si fa, si vende e si spedisce.",
+    "plan": "Ciò che è deciso e ciò che viene dopo."
+   }
+  },
+  "de": {
+   "title": "Geschäft",
+   "about": "Wer in einer Firma was macht: Menschen, Bestellungen, Geld und Pläne.",
+   "parts": {
+    "customer": {"name": "Kunde", "use": "Wer kauft oder kaufen könnte."},
+    "employee": {"name": "Mitarbeiter", "use": "Eine Person der Firma mit einer Aufgabe."},
+    "team": {"name": "Team", "use": "Mehrere Menschen, die zusammenarbeiten."},
+    "deal": {"name": "Einigung", "use": "Zwei Seiten, die sich einig sind."},
+    "office": {"name": "Firma", "use": "Die Firma selbst oder ihr Büro."},
+    "shop": {"name": "Laden", "use": "Wo man kauft, in einer Straße oder auf einer Seite."},
+    "factory": {"name": "Fabrik", "use": "Wo Dinge hergestellt werden."},
+    "money": {"name": "Geld", "use": "Jede Zahlung, jeder Preis, jedes Budget."},
+    "card": {"name": "Karte", "use": "Mit Karte oder online bezahlen."},
+    "growth": {"name": "Wachstum", "use": "Der Umsatz oder etwas anderes, das steigt."},
+    "package": {"name": "Produkt", "use": "Was verkauft wird, fertig zum Versand."},
+    "delivery": {"name": "Lieferung", "use": "Das Produkt unterwegs."},
+    "cart": {"name": "Bestellung", "use": "Was ein Kunde kaufen möchte."},
+    "contract": {"name": "Vertrag", "use": "Was beide Seiten unterschrieben haben."},
+    "invoice": {"name": "Rechnung", "use": "Das Papier, auf dem steht, was zu zahlen ist."},
+    "calendar": {"name": "Termin", "use": "Ein Tag im Kalender oder eine Frist."},
+    "goal": {"name": "Ziel", "use": "Was erreicht werden soll."}
+   },
+   "colours": {
+    "people": "Menschen, allein oder zusammen.",
+    "place": "Wo gearbeitet wird.",
+    "money": "Geld und was es einbringt.",
+    "goods": "Was hergestellt, verkauft und verschickt wird.",
+    "plan": "Was vereinbart ist und was als Nächstes kommt."
+   }
+  },
+  "pt": {
+   "title": "Negócio",
+   "about": "Quem faz o quê numa empresa: pessoas, encomendas, dinheiro e planos.",
+   "parts": {
+    "customer": {"name": "Cliente", "use": "Quem compra ou pode comprar."},
+    "employee": {"name": "Funcionário", "use": "Uma pessoa da empresa, com uma tarefa."},
+    "team": {"name": "Equipa", "use": "Várias pessoas que trabalham juntas."},
+    "deal": {"name": "Acordo", "use": "Duas partes que se entendem."},
+    "office": {"name": "Empresa", "use": "A própria empresa, ou o seu escritório."},
+    "shop": {"name": "Loja", "use": "Onde se compra, numa rua ou numa página."},
+    "factory": {"name": "Fábrica", "use": "Onde se fazem as coisas."},
+    "money": {"name": "Dinheiro", "use": "Qualquer pagamento, preço ou orçamento."},
+    "card": {"name": "Cartão", "use": "Pagar com cartão, ou online."},
+    "growth": {"name": "Crescimento", "use": "As vendas, ou outra coisa que sobe."},
+    "package": {"name": "Produto", "use": "O que se vende, pronto a sair."},
+    "delivery": {"name": "Entrega", "use": "O produto a caminho."},
+    "cart": {"name": "Encomenda", "use": "O que um cliente escolheu comprar."},
+    "contract": {"name": "Contrato", "use": "O que as duas partes assinaram."},
+    "invoice": {"name": "Fatura", "use": "O papel que diz o que há a pagar."},
+    "calendar": {"name": "Data", "use": "Um dia do calendário, ou um prazo."},
+    "goal": {"name": "Objetivo", "use": "O que se quer alcançar."}
+   },
+   "colours": {
+    "people": "Pessoas, sozinhas ou juntas.",
+    "place": "Onde o trabalho acontece.",
+    "money": "O dinheiro e o que o traz.",
+    "goods": "O que se faz, se vende e se envia.",
+    "plan": "O que foi combinado e o que vem a seguir."
+   }
+  }
+ }
+}

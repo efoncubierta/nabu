@@ -1,0 +1,498 @@
+{
+ "$ref": "#/definitions/SceneFile",
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "definitions": {
+  "Cell": {
+   "description": "A place on the floor.",
+   "items": [
+    {
+     "title": "column",
+     "type": "number"
+    },
+    {
+     "title": "row",
+     "type": "number"
+    },
+    {
+     "enum": [
+      1,
+      -1
+     ],
+     "title": "face",
+     "type": "number"
+    }
+   ],
+   "maxItems": 3,
+   "minItems": 2,
+   "type": "array"
+  },
+  "Scene<string,string,string,string>": {
+   "additionalProperties": false,
+   "description": "Part and Arrow are the kinds a style pack offers. A pack narrows them, so an editor can suggest them.",
+   "properties": {
+    "alt": {
+     "description": "What the picture says, for people who can't see it.",
+     "type": "string"
+    },
+    "background": {
+     "type": "string"
+    },
+    "cell": {
+     "description": "Distance between cells on the floor.",
+     "items": [
+      {
+       "title": "column",
+       "type": "number"
+      },
+      {
+       "title": "row",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "edges": {
+     "items": {
+      "$ref": "#/definitions/SceneEdge%3Cstring%3E"
+     },
+     "type": "array"
+    },
+    "groups": {
+     "items": {
+      "$ref": "#/definitions/SceneGroup"
+     },
+     "type": "array"
+    },
+    "id": {
+     "type": "string"
+    },
+    "legend": {
+     "type": "boolean"
+    },
+    "nodes": {
+     "items": {
+      "$ref": "#/definitions/SceneNode%3Cstring%3E"
+     },
+     "type": "array"
+    },
+    "notes": {
+     "items": {
+      "$ref": "#/definitions/SceneNote"
+     },
+     "type": "array"
+    },
+    "steps": {
+     "items": {
+      "$ref": "#/definitions/SceneStep%3Cstring%3E"
+     },
+     "type": "array"
+    },
+    "tall": {
+     "additionalProperties": false,
+     "description": "Changes for the portrait version. Same parts and words, other places.",
+     "properties": {
+      "at": {
+       "additionalProperties": {
+        "$ref": "#/definitions/Cell"
+       },
+       "type": "object"
+      },
+      "cell": {
+       "items": {
+        "type": "number"
+       },
+       "maxItems": 2,
+       "minItems": 2,
+       "type": "array"
+      },
+      "change": {
+       "additionalProperties": {
+        "$ref": "#/definitions/TallChange"
+       },
+       "type": "object"
+      }
+     },
+     "required": [
+      "at"
+     ],
+     "type": "object"
+    },
+    "view": {
+     "description": "One of the views of the style. Its first one by default.",
+     "type": "string"
+    },
+    "$schema": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "alt",
+    "nodes",
+    "tall"
+   ],
+   "type": "object"
+  },
+  "SceneEdge<string>": {
+   "additionalProperties": false,
+   "properties": {
+    "about": {
+     "description": "What a viewer reads after choosing it. Defaults to the two parts it joins.",
+     "type": "string"
+    },
+    "bend": {
+     "description": "For a corner: travel along columns first (x, the default) or rows first (y).",
+     "enum": [
+      "x",
+      "y"
+     ],
+     "type": "string"
+    },
+    "from": {
+     "type": "string"
+    },
+    "id": {
+     "description": "Defaults to \"from->to\".",
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "label": {
+     "description": "What the arrow carries, not its type.",
+     "type": "string"
+    },
+    "nudge": {
+     "description": "Pixels to the right, and down.",
+     "items": [
+      {
+       "title": "dx",
+       "type": "number"
+      },
+      {
+       "title": "dy",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "side": {
+     "description": "Which side of the arrow the label is on. Above by default.",
+     "enum": [
+      "above",
+      "below"
+     ],
+     "type": "string"
+    },
+    "to": {
+     "type": "string"
+    },
+    "via": {
+     "description": "Cells to pass through, instead of a corner.",
+     "items": {
+      "$ref": "#/definitions/Cell"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "from",
+    "to",
+    "kind"
+   ],
+   "type": "object"
+  },
+  "SceneFile": {
+   "$ref": "#/definitions/Scene%3Cstring%2Cstring%2Cstring%2Cstring%3E",
+   "description": "The files a project holds, in any style, and the kit it can be drawn with. tools/schemas.ts turns these into packages/engine/schema."
+  },
+  "SceneGroup": {
+   "additionalProperties": false,
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "around": {
+     "description": "The parts inside it, and other groups for a box in a box. A group with all the parts of another one, and more, also goes around it.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "id": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "name": {
+     "enum": [
+      "above",
+      "below"
+     ],
+     "type": "string"
+    },
+    "nudge": {
+     "description": "Pixels to the right, and down.",
+     "items": [
+      {
+       "title": "dx",
+       "type": "number"
+      },
+      {
+       "title": "dy",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    }
+   },
+   "required": [
+    "id",
+    "label",
+    "around"
+   ],
+   "type": "object"
+  },
+  "SceneNode<string>": {
+   "additionalProperties": false,
+   "properties": {
+    "about": {
+     "description": "What a viewer reads after choosing it. Defaults to the note in the parts list.",
+     "type": "string"
+    },
+    "at": {
+     "$ref": "#/definitions/Cell",
+     "description": "Column and row on the floor. A face of 1 or -1 turns a long part to follow the other axis."
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "label": {
+     "description": "Defaults to the name of the part.",
+     "type": "string"
+    },
+    "name": {
+     "description": "Where the name goes. Below by default.",
+     "enum": [
+      "above",
+      "below",
+      "left",
+      "right"
+     ],
+     "type": "string"
+    },
+    "nudge": {
+     "description": "Moves the name, in pixels.",
+     "items": [
+      {
+       "title": "dx",
+       "type": "number"
+      },
+      {
+       "title": "dy",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    }
+   },
+   "required": [
+    "id",
+    "kind",
+    "at"
+   ],
+   "type": "object"
+  },
+  "SceneNote": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "nudge": {
+     "description": "Pixels to the right, and down.",
+     "items": [
+      {
+       "title": "dx",
+       "type": "number"
+      },
+      {
+       "title": "dy",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "on": {
+     "type": "string"
+    },
+    "text": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "id",
+    "on",
+    "text",
+    "nudge"
+   ],
+   "type": "object"
+  },
+  "SceneStep<string>": {
+   "additionalProperties": false,
+   "properties": {
+    "become": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "A part folds flat and another rises in its place.",
+     "type": "object"
+    },
+    "camera": {
+     "additionalProperties": false,
+     "description": "Fly to a part. Leave out to see the whole scene.",
+     "properties": {
+      "on": {
+       "type": "string"
+      },
+      "zoom": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "on",
+      "zoom"
+     ],
+     "type": "object"
+    },
+    "flow": {
+     "description": "Arrows that carry something across once.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "hide": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "highlight": {
+     "description": "Everything else fades back for this step.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "hold": {
+     "description": "Seconds, if the caption needs longer than the default.",
+     "type": "number"
+    },
+    "move": {
+     "additionalProperties": {
+      "$ref": "#/definitions/Cell"
+     },
+     "type": "object"
+    },
+    "name": {
+     "description": "One or two words for the step buttons. No two steps of a scene share one.",
+     "type": "string"
+    },
+    "say": {
+     "description": "One or two short lines.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "show": {
+     "description": "Ids to bring in. Anything never mentioned in show or hide follows what it is attached to.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "TallChange": {
+   "additionalProperties": false,
+   "description": "What a part, arrow, group or note can do differently in the portrait version.",
+   "properties": {
+    "bend": {
+     "enum": [
+      "x",
+      "y"
+     ],
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "name": {
+     "enum": [
+      "above",
+      "below",
+      "left",
+      "right"
+     ],
+     "type": "string"
+    },
+    "nudge": {
+     "description": "Pixels to the right, and down.",
+     "items": [
+      {
+       "title": "dx",
+       "type": "number"
+      },
+      {
+       "title": "dy",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "side": {
+     "enum": [
+      "above",
+      "below"
+     ],
+     "type": "string"
+    },
+    "text": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "via": {
+     "items": {
+      "$ref": "#/definitions/Cell"
+     },
+     "type": "array"
+    }
+   },
+   "type": "object"
+  }
+ }
+}

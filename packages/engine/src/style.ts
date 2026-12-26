@@ -1,0 +1,115 @@
+import type { P } from './draw.ts';
+import type { Patch } from './space.ts';
+
+/**
+ * What a style pack gives the engine. The engine decides what is on screen, where and when.
+ * The style decides what it looks like, and the engine knows no style by name.
+ */
+export type Camera = { x: number; y: number; s: number };
+export type Letters = { /** Font token, without font-. */ font: string; weight: number; /** Average letter width for each pixel of size. The checker measures text with it. */ width: number; /** Width of each character, if it has been measured. */ widths?: Record<string, number> };
+
+/** The letters of equations. Their widths are measured once, because a drawing can't ask the page. */
+export interface MathLetters extends Letters { /** Width of each character, for each pixel of size. */ widths: Record<string, number>; /** True if the font has slanted letters for x, y and other names. */ italic: boolean; /** Decimals after a comma, as in most of Europe. A language sets it. */ comma?: boolean }
+
+/** How a style draws maths. Every point is on the page. */
+export interface Board {
+  axis(from: P, to: P): string;
+  tick(at: P, upright: boolean): string;
+  /** One line of a grid. main is one of the two through the origin. */
+  rule(points: P[], main: boolean): string;
+  curve(points: P[], role: string): string;
+  vector(from: P, to: P, role: string): string;
+  dot(at: P, role: string): string;
+  /** One bar of a chart: its top left corner and its size. */
+  bar(x: number, y: number, w: number, h: number, role: string): string;
+  /** The ground between two lines, which have the same number of points, one above the other. */
+  area(top: P[], bottom: P[], role: string): string;
+  /** The floor of a space, or anything flat in it. */
+  plane(corners: P[]): string;
+  /** A curved surface in a space, as cells in the order they have to be drawn. */
+  surface(cells: Patch[], role: string): string;
+  /** A point in a space. The nearer it is, the larger r. */
+  ball(at: P, r: number, role: string): string;
+  /** Fraction bars, brackets and roots, at a size of text. */
+  stroke(points: P[], px: number, colour: string): string;
+}
+
+export interface View {
+  /** True if parts stand on a floor and can hide what is behind them. False if the page is the floor. */
+  solid: boolean;
+  /** Default distance between cells. */
+  cell: [column: number, row: number];
+  /** The largest scale a small scene is drawn at. */
+  zoom: number;
+  /** From the floor (x, y, height) to the page. */
+  project(cam: Camera, p: number[]): P;
+  /** Half width, half depth and height of a part, after any turn. The fourth is how far it reaches forward, if that is not half its depth. */
+  foot(kind: string, face: number): [number, number, number, number?];
+  /** A part at a point on the page. here goes from 0 to 1 as it arrives, rise as it changes into another part. face is 1 or -1 if the scene turned it. */
+  part(cam: Camera, at: P, kind: string, pose: { here: number; rise: number; face: number }): string;
+  /** The thing that travels along an arrow. at is on the page, spot on the floor. */
+  cargo(cam: Camera, at: P, spot: P, role: string): string;
+  /** Backgrounds a scene may ask for, besides plain. */
+  backgrounds: string[];
+  ground(background: string, cam: Camera, W: number, H: number): string;
+}
+
+/** A block of words: where its first line starts, and how much fits. */
+export interface Block { at: P; size: number; /** From one line to the next. */ gap: number; /** Widest line. */ room: number; /** Lowest baseline. */ floor: number; letters: Letters; colour?: string }
+/** One slide layout. The engine puts the words in; the style decides where, and draws the rest. */
+export interface Look { /** Everything that isn't words, drawn behind them. */ art: string; title: Block; /** The text, or the first point. */ text: Block; /** The mark beside a point. at is the start of its first line. */ mark?(at: P, n: number): string }
+/** count says how many slides with this layout there have been, for numbered sections. 1280 by 720, or 720 by 960 if tall. */
+export type DrawLook = (o: { part?: string; count: number; tall: boolean; sign?: string; /** Leave out what is drawn under the title: it can have more than one line. */ plain?: boolean }) => Look;
+/** Code, with room beside it or below it for what is said about some lines. text is the code. */
+export interface CodeLook extends Look {
+  /** Drawn behind the lines that are being talked about, from top to bottom, with the line that leads to the words. */
+  band(top: number, bottom: number): string;
+  /** Colour of the letters on the band. */ marked: string;
+  /** Where the words go. If beside is true, they move up or down to their lines. */ note: Block; beside: boolean;
+}
+/** lines is how many there are. aside is true if something will be said about them. */
+export type DrawCode = (o: { lines: number; aside: boolean; tall: boolean; sign?: string }) => CodeLook;
+export interface Side { name: Block; text: Block; /** The box, its parts and its verdict. */ art: string }
+export type DrawCompare = (o: { sides: { parts: string[]; verdict?: 'yes' | 'no' }[]; tall: boolean; sign?: string }) => { art: string; title: Block; sides: Side[] };
+
+/** A part that is data, ready to be drawn: see kits.ts. */
+export interface Art {
+  /** From back to front, inside x -74 to 74 and y -52 to 50. fill is a colour token. */
+  strokes: { points: P[]; closed: boolean; fill?: string; thin: boolean }[];
+  /** For a solid view, in any order: the middle of its floor, how high it starts, and its size. With r it is a cylinder. */
+  blocks?: { at: P; up: number; w: number; d: number; h: number; r?: number; role: string }[];
+  /** How far it reaches to the side, and where it starts and ends. */
+  half: number; top: number; bottom: number;
+}
+
+export interface Style {
+  /** Every part: its name, its colour role and when to use it. A role needs the tokens role, on-role and role-text. */
+  parts: Record<string, [name: string, role: string, use: string]>;
+  /** Takes parts that are data, and from then on draws them as if they were its own, in every view and on slides. The result makes it forget them. Without this, a style can't be the base of a kit. */
+  own?(parts: Record<string, Art>): () => void;
+  /** The language it is in: see words.ts. */
+  lang?: string;
+  /** Colour roles besides the ones that parts have. */
+  roles?: string[];
+  /** For a style where up is up: how far down each part belongs, from the sky to under the ground. Parts without a place are put so. */
+  levels?: Record<string, number>;
+  /** Every arrow type, in legend order: its name there, and the distance from its line to its label. goes is for what only makes sense one way, like rain. */
+  arrows: Record<string, { name: string; room: number; goes?: 'up' | 'down' }>;
+  arrow(kind: string, points: P[]): string;
+  /** The box around a group. Four corners on the page. */
+  /** depth counts the boundaries around this one, so that a box in a box can look different. */
+  boundary(corners: P[], depth?: number): string;
+  /** The line from the words of a note to the part. */
+  leader(from: P, to: P): string;
+  /** The first view is the default. */
+  views: Record<string, View>;
+  /** Seconds. The same values as the motion tokens. */
+  motion: { fall: number; grow: number; change: number; beat: number };
+  letters: { name: Letters; label: Letters; say: Letters; note: Letters; maths: MathLetters };
+  board: Board;
+  /** The same layouts in every style, so a deck can change style. */
+  slides: Record<'title' | 'section' | 'statement' | 'points' | 'close', DrawLook> & { code: DrawCode; compare: DrawCompare };
+}
+
+/** Tokens the engine draws with, so every pack must define them. */
+export const TOKENS = ['bg', 'raised', 'ink', 'muted', 'line', 'outline', 'line-edge', 'line-main', 'font-body', 'motion-fall', 'motion-grow', 'motion-change', 'motion-beat', 'motion-ease'];

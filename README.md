@@ -1,0 +1,166 @@
+# Nabu
+
+Describe a scene once, and get a picture, a step-by-step player, a portrait version for phones, slides and a video. What it looks like is a separate piece, so the same scenes can serve a blog, a talk or a manual.
+
+Nabu was the Mesopotamian god of scribes.
+
+> **Not released yet.** There is no licence for now, so all rights are reserved. The name may still change.
+
+## For agents, and for people in a terminal
+
+```bash
+npm run programs                  # builds nabu and nabu-server into dist/bin; needs Go
+export PATH="$PWD/dist/bin:$PATH"
+
+nabu styles                       # what there is to draw with
+nabu style clean -for scene       # its parts, how to write a scene, and an example
+nabu check scene.json             # what is wrong; -fix clears what small moves can clear
+nabu render scene.json -all       # every step on one picture; -tall for phones, -format outline for words
+nabu mcp                          # the same, as MCP tools
+```
+
+`nabu` is small and draws nothing itself. It asks a server, and starts one for the folder if there is none. The server needs Google Chrome. To share one, run `nabu serve` and set `NABU_URL` and `NABU_TOKEN` elsewhere.
+
+For an MCP client, the command is `nabu` with the argument `mcp`, run in your project's folder.
+
+Save scenes in a project, and make files from it:
+
+```bash
+nabu project water -style sketchbook
+nabu save water scene.json        # every save is a revision; nabu patch changes a little
+nabu export water material        # files that any web page can show, without a server
+nabu view water
+nabu export water video -of water/the-water-cycle
+```
+
+[The player](packages/player/README.md) puts a material in your own site, with two HTML elements. Projects are kept in SQLite, or in PostgreSQL if you have one.
+
+**Kits** are parts and colours that go on a style, as data: nobody's code runs. Three come with Nabu, in six languages: Everyday, Software and Business. Anybody can make one, and install one that somebody else made:
+
+```bash
+nabu kits                                          # the ones there are
+nabu install my-kit.json                           # or an https address
+nabu project shop -style clean,software,business   # a style, and the kits on it
+```
+
+[This runbook](docs/runbooks/make-a-kit.md) makes one.
+
+**With Docker**, nobody needs Chrome or ffmpeg: `npm run image` builds the server with everything, and [this runbook](docs/runbooks/run-a-server.md) runs it with Docker, compose or Helm.
+
+## For projects in a folder
+
+Scenes and decks are JSON files, the same that `nabu save` takes, or TypeScript modules. With JSON, one file works in both places, so prefer it.
+
+Needs Node 24 or later. Pictures and video also need Go, ffmpeg and Google Chrome.
+
+```bash
+node bin/nabu.js dev        # every project's catalogue, at http://localhost:4321
+node bin/nabu.js build      # the catalogues as files, in dist/<project>/site
+node bin/nabu.js json       # scenes and decks as JSON, to save in a server
+node bin/nabu.js test       # contrast, tokens, parts, arrows, scenes, and that the layers stay apart
+node bin/nabu.js image -scene water/the-water-cycle            # PNG, light and dark; -h lists every option
+node bin/nabu.js video -scene water/the-water-cycle -to 30     # MP4
+```
+
+It works on the folder you run it from: that folder's `projects/` and `packs/`, and it writes to its `dist/`. If the folder is itself a project, with a `project.json`, it works on that one.
+
+To use it from another repository beside this one, add `"dependencies": { "nabu": "file:../nabu" }` to its `package.json` and run `npm install`. Its scripts can then say `nabu dev`.
+
+## Where things are
+
+[AGENTS.md](AGENTS.md) has a map of the folders and the rules. [docs](docs) has [how it is put together](docs/architecture.md), [the decisions](docs/decisions/README.md), [the runbooks](docs/runbooks/README.md) and [the plan](docs/agents.md).
+
+## Adding a diagram
+
+1. Copy a file in `projects/<project>/scenes/` and change the parts, arrows, steps and the portrait layout. It appears in the catalogue by itself.
+2. Run `node bin/nabu.js test`. It lists every overlapping label and hidden arrowhead, by step.
+3. Run `node bin/nabu.js image -project <project> -scene <folder>/<name>`. Add `-all` for every step, `-tall` for portrait, `-format svg` for a file with its fonts inside. It prints the alt text to paste into a post.
+
+## Adding a board of maths
+
+A board is a scene too, so it gets the same player, checker and exporter. It is for equations, curves, bars, areas, vectors, grids, and points and surfaces in 3D space. Start from `projects/little-science/scenes/numbers/bath.ts`.
+
+- **Values drive everything.** Name a few numbers in `values`, and write sums that use them: `at: ['n', '1 / n']`. A step says `set: { n: 64 }`, and whatever uses `n` moves there.
+- **Items:** `axes`, `curve`, `bars`, `area`, `vector`, `dot`, `arc`, `grid`, `line`, `path`, `space`, `surface` and `equation`. Curves, bars, areas and arrows sit `on` a set of axes. A vector or dot carried `by` a grid goes where its matrix sends it.
+- **Bars:** give the `names`, and `y` as a sum of `i`, the number of the bar. `pick(i, 3.2, 2.3, 1.4)` reads from a list. Add `digits` to write each number on its bar, and `write` to say it in other units, such as `100 * chance(i)` with `unit: '%'`. The bars stand at 1, 2, 3 along the axes.
+- **Areas:** `y` is the curve on top and `base` is the one below, or zero. `from` and `to` can be values, so an area can grow. To write how big it is, use `area(x, a, b, …)` in an equation or a label. See `numbers/bath`.
+- **Functions are real.** Define them in `functions`: `'loss(x)': '(x - 2) ^ 2'`. Then use `loss(w)` anywhere, even in `set`. There are the usual ones (`sin`, `exp`, `log`, `tanh`…), and four that bring their own letter: `sum(i, 1, n, i ^ 2)`, `slope(x, 2, loss(x))` for the derivative at 2, `area(x, 0, 1, loss(x))` for the integral, and `repeat(x, 5, n, x / 2)`, which starts at 5 and halves it `n` times.
+- **Equations are data:** `[{ id: 'n', is: 'n' }, ' = ', { over: ['1', { value: 'n' }] }]`. There are fractions (`over`), powers and indices (`base`, `sup`, `sub`), roots, matrices, and live numbers (`value`). Rewrite one with a step's `write`: terms with the same `id` move to their new place, and the rest fades.
+- Every item needs a `name` and an `about`, for people who click it.
+- **3D:** a `space` is a box with a camera. `turn` goes round it and `tilt` lifts the eye, both in degrees, and `lens` makes far things smaller. All three can use values, so a step can move the camera: with `turn`, `tilt` and `lens` at 0 it is a flat picture. Dots, lines and vectors sit in it with three numbers: `at: [3, 8, 5]` is across, deep and up. `labels: ['x', 'y', 'z']` names the three directions. Names stay on the side of the viewer, and one you can't see from here has no name. Keep them short, for phones. Add `drag: 'round'` to the slider for `turn`, and people can turn the box by dragging the picture. In a step, nothing may overlap. While somebody turns it, things may pass in front of each other.
+- **Surfaces and paths:** a `surface` is ground over the floor of a space: `z: 'loss(x, y)'`. Paler is lower, and the light comes from the viewer's left. A `path` is the way of a moving point: sums of `t`, `from` and `to`. It works on axes too, so a circle is `['cos(t)', 'sin(t)']`. What goes behind a hill turns faint, so nobody loses it, but no step may end with a dot hidden. `open: true` leaves out the box around a space.
+- **Sliders:** `dials: { T: { name: 'Temperature', with: 'heat', from: 0.2, to: 5, step: 0.1, digits: 1, say: ['Your turn.'] } }` lets viewers move the value `T` while the item `heat` is on screen. `say` takes the place of the caption once they do, so it has to be true everywhere on the slider. The checker tries nine places along it, in every step. Going to a step, playing or pressing Escape puts the scene's own value back. Slides show the slider too. Pictures, video and PDFs don't.
+
+## Making slides
+
+A deck is a file in a project's `decks/` folder. Start from `projects/little-science/decks/where-rain-comes-from.ts`.
+
+- **A slide plays a scene or shows words.** `{ scene: 'numbers/bath', from: 2, to: 3 }` plays those steps, one per click. `{ layout: 'title', title: '…', part: 'sun' }` uses a layout: `title`, `section`, `statement`, `points`, `code`, `compare` or `close`. Every style has the same seven, so a deck can change style if its parts exist there.
+- **`code`** shows all the code first. Then each of its `marks`, such as `{ lines: [3, 4], say: 'Make room first.' }`, lights up some lines and says something about them. Nine lines of 42 letters fit, so that it also works on a phone.
+- **`compare`** has two `sides`, each with a `name`, a `text` and up to three `parts`. The second arrives with a click. Add `verdict: 'yes'` and `'no'` if you have an opinion, or leave them out and let people vote.
+- **Sliders** come with the scene. If a scene has `dials`, its slide gets the same slider, and so does the speaker's window: drag in either one and the other follows. The next click brings the scene's own values back.
+- **`notes`** are what you read: one text for the slide, or one for each stop.
+- The tests check that the words fit, wide and tall, and that every scene and part exists.
+- Open it from the catalogue, or open `dist/<project>/site/slides/<deck>.html` after a build. That one file can be sent to someone. It holds only that deck and its scenes, but **the notes are inside it too**. Fonts come from the web; offline, it uses the system's.
+
+| Key | Does |
+|---|---|
+| → ↓ space, page down, or a click beside the parts | Next |
+| ← ↑ page up, or a swipe | Back |
+| Home, End | First and last slide |
+| F | Full screen |
+| P | Speaker view in a second window: notes, what comes next, a clock |
+| T | Light or dark |
+
+After a drag, the keys turn slides again. If you reach a slider with Tab, the arrows move it, and page up and page down, which is what clickers send, still turn slides.
+
+Click a part to read about it. The address remembers the place: `#4.2` is the fourth slide, second stop. For a PDF, print the page and turn margins off: one page per stop, without notes.
+
+## Around scenes of your own
+
+Nabu draws, and leaves to others what a drawing is for. To put scenes in a program of your own, such as a site for teaching, a blog or a game, there are three ways:
+
+- **The player**, for a scene or slides in any page: [how](packages/player/README.md).
+- **The library**, to make pages, sheets or slides around scenes: `npm run library` writes a package with types. It can also draw one part alone, or a scene with other names on its parts, as a question needs. [What it offers](packages/engine/src/public.ts) is a promise.
+- **The server**, to check scenes, find places, keep versions and make video: [the API](docs/agents.md).
+
+## Letting people click
+
+In the player, every part, arrow and group can be chosen with a mouse, a finger or the keyboard. The rest fades and a line under the film explains the choice. Escape lets go. Pictures and video are not affected.
+
+- Give every step a short `name`. It becomes a button.
+- Add `about` to a part, arrow or group to say something better than the default, which is the pack's note for that part, or the two ends of an arrow.
+- A page can listen, for example to ask a question. The player itself keeps no record:
+
+```js
+el.addEventListener('choose', e => console.log(e.detail)); // { id: 'sun', what: 'part', name: 'Sun', about: '…', step: 1, stepName: 'Sun' }
+el.addEventListener('step', e => console.log(e.detail));   // { step: 2, name: 'Up' }
+el.addEventListener('turn', e => console.log(e.detail));   // { value: 'T', to: 2.5, step: 2, stepName: 'Shares' }
+```
+
+`id` is `null` when the viewer lets go.
+
+## Starting a project
+
+Make a folder with a `project.json` and a `scenes/` folder, anywhere:
+
+```json
+{ "title": "Little Science", "pack": "sketchbook", "lang": "en", "words": { "play": "Play" } }
+```
+
+`pack` is a name from `packs/`, in your folder or in Nabu, or a path from the project that starts with a dot. `words` translates the player's words (`WORDS` in `packages/engine/src/player.ts` lists them) and is optional.
+
+A scene in JSON is checked against the format when it is loaded. `nabu schema <style> scene` prints that. A scene in TypeScript gets its types from its pack: `import { defineScene } from 'nabu/packs/sketchbook/src/types.ts'`. Imports from `nabu/` work in any folder, with nothing installed there.
+
+## Making a kit or a style
+
+[The design system](design/pages/README.md) says how to draw a part, choose a colour and check a kit. `npm run design` makes it whole, with its pictures.
+
+Copy `packs/clean` to `packs/<name>` in your own folder. It takes what it needs from `nabu/engine/`. A pack has:
+
+- `pack.json`: title, the name of its global, and its fonts. `npm run fonts -- <folder of the pack>` brings those into its `fonts` folder.
+- `tokens.json`: colours for both themes, fonts, lines and motion. `TOKENS` in `packages/engine/src/style.ts` lists the ones the engine needs.
+- `src/kit.js`: exports `kit`, whose `style` follows the contract in `packages/engine/src/style.ts`. It says how to draw a part, an arrow, a boundary and maths (`board`), how big a part is, how wide the letters of equations are, and how the floor maps to the page.
+- `src/pieces.json` and `src/kit.css`: anything extra for the catalogue.
+
+Add a project that uses it and run `node bin/nabu.js test`. The same checks apply to every pack, and they also make sure that the engine knows nothing about yours. Tests of your own go in `packs/<name>/test/`.

@@ -1,0 +1,51 @@
+/* The slide runner and the speaker's side. Uses only the tokens every pack has. */
+.deck { display: flex; flex-direction: column; position: relative; height: 100%; min-height: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 var(--font-body); }
+.deck .screen { flex: 1; min-height: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.deck .screen svg { display: block; width: 100%; height: 100%; }
+.deck [data-id] { cursor: pointer; }
+.deck [tabindex]:focus { outline: none; }
+.deck [tabindex]:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+.deck .over { position: relative; }
+.deck .about { position: absolute; inset: auto 0 0; padding: 12px 24px; min-height: 0; background: var(--raised); border-top: 2px solid var(--ink); }
+.deck .about[hidden] { display: none; }
+.deck .bar, .speaker .bar { display: flex; align-items: center; gap: 8px; min-height: 68px; padding: 10px 24px; border-top: 2px solid var(--ink); background: var(--bg); }
+.bar button, .bar select { font: 600 16px var(--font-body); min-height: 44px; padding: 0 16px; background: var(--raised); color: var(--ink); border: 2px solid var(--ink); border-radius: 0; cursor: pointer; white-space: nowrap; }
+.bar select { min-width: 0; flex: 0 1 26em; text-overflow: ellipsis; }
+.bar button:hover:enabled { background: var(--ink); color: var(--bg); }
+.bar button:disabled { border-color: var(--line); color: var(--muted); cursor: default; }
+.bar :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.bar .rest { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.deck:fullscreen .bar { position: absolute; inset: auto 0 0; }
+.deck:fullscreen .dials { margin-bottom: 68px; }
+.deck:fullscreen .over:has(+ [hidden]) .about { bottom: 68px; }
+.deck:fullscreen.idle .bar:not(:focus-within) { opacity: 0; }
+.deck:fullscreen.idle { cursor: none; }
+.speaker { display: grid; grid-template: minmax(0, 1fr) auto auto auto / minmax(0, 3fr) minmax(0, 2fr); gap: 0 24px; height: 100%; background: var(--bg); color: var(--ink); font: 22px/1.5 var(--font-body); }
+.speaker svg { display: block; width: 100%; height: auto; max-height: 100%; outline: 2px solid var(--ink); }
+.speaker .now { padding: 24px 0 24px 24px; min-height: 0; }
+.speaker .then { padding: 24px 24px 24px 0; min-height: 0; display: flex; flex-direction: column; }
+.speaker .then div { flex: 1; min-height: 0; }
+.speaker .notes { grid-column: 1 / -1; padding: 0 24px 24px; min-height: 9em; max-height: 40vh; overflow: auto; }
+.speaker .notes p { white-space: pre-line; max-width: 44em; }
+.speaker .dials { grid-column: 1 / -1; margin-bottom: 16px; border-bottom: 2px solid var(--ink); }
+.speaker h2, .speaker p { margin: 0; }
+.speaker h2 { font: 700 18px/1.5 var(--font-body); color: var(--muted); }
+.speaker .bar { grid-column: 1 / -1; }
+.speaker .clock { width: auto; }
+@media (max-height: 650px) {
+  .speaker { font-size: 18px; }
+  .speaker .now { padding: 12px 0 12px 24px; }
+  .speaker .then { padding: 12px 24px 12px 0; }
+  .speaker .notes { min-height: 5em; padding-bottom: 12px; }
+  .speaker .dials { margin-bottom: 8px; }
+}
+@media (max-width: 700px) {
+  .deck .bar { flex-wrap: wrap; padding: 8px 12px; }
+  .deck .bar select { flex: 1 1 8em; }
+  .deck .bar .rest { width: 100%; margin: 0; }
+  .deck .bar .rest button { flex: 1; padding: 0 8px; }
+  .deck:fullscreen .dials { margin-bottom: 120px; }
+  .deck:fullscreen .over:has(+ [hidden]) .about { bottom: 120px; }
+  .speaker { grid-template: auto auto auto 1fr auto / minmax(0, 1fr); }
+  .speaker .then, .speaker .now { padding: 12px 24px; }
+}

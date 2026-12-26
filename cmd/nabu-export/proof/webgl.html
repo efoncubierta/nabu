@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Proof that the exporter films WebGL. Not part of the kit: the 3D renderer comes in phase 5. -->
+<html lang="en"><meta charset="utf-8"><title>WebGL proof</title>
+<style>body{margin:0;background:#dcebe2;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas></canvas>
+<script>
+const canvas = document.querySelector('canvas'), gl = canvas.getContext('webgl2', { antialias: true });
+const compile = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+let at, size, colour, camera;
+function setup() {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, `#version 300 es
+    in vec3 p; in vec3 n; uniform vec3 at, size; uniform vec4 camera; out vec3 q; out vec3 m;
+    void main() { vec3 w = p * size + at; float a = camera.x, c = cos(a), s = sin(a);
+      vec3 r = vec3(w.x * c - w.y * s, w.x * s + w.y * c, w.z); q = p; m = n;
+      gl_Position = vec4((r.x - r.y) * .707 * camera.y, (r.z * .816 - (r.x + r.y) * .408) * camera.z + camera.w, -(r.x + r.y + r.z) * .05, 1.); }`));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, `#version 300 es
+    precision highp float; in vec3 q; in vec3 m; uniform vec3 colour; out vec4 o;
+    void main() { float k = m.z > .5 ? 1. : abs(m.x) > .5 ? .8 : .6; o = vec4(colour * k, 1.); }`));
+  gl.linkProgram(p); gl.useProgram(p);
+  const v = [];
+  for (const axis of [0, 1, 2]) for (const side of [-1, 1]) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+    const pos = [], n = [0, 0, 0]; pos[axis] = side / 2; pos[(axis + 1) % 3] = a / 2; pos[(axis + 2) % 3] = b / 2; n[axis] = side; v.push(...pos, ...n);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  ['p', 'n'].forEach((k, i) => { const l = gl.getAttribLocation(p, k); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 24, i * 12); });
+  [at, size, colour, camera] = ['at', 'size', 'colour', 'camera'].map(k => gl.getUniformLocation(p, k));
+  gl.enable(gl.DEPTH_TEST);
+}
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const block = (x, y, z, w, d, h, c) => { gl.uniform3f(at, x, y, z + h / 2); gl.uniform3f(size, w, d, h); gl.uniform3fv(colour, hex(c)); gl.drawArrays(gl.TRIANGLES, 0, 36); };
+window.seek = t => {
+  canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio;
+  gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(...hex('#dcebe2'), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniform4f(camera, t * Math.PI / 5, .13, .13 * innerWidth / innerHeight, -.1); // one turn in ten seconds
+  block(0, 0, -.4, 9, 3, .4, '#22508c');
+  for (let i = 0; i < 7; i++) { const x = Math.max(0, Math.min(1, t - .6 - i)), z = 4 * (1 - x) ** 2; if (x > 0) block(-3.6 + i * 1.2, 0, z, .9, 1.6, 1.1, i === 3 ? '#f7bcd4' : i % 3 === 1 ? '#cf4517' : '#e3a81f'); }
+};
+window.ready = (async () => { if (!gl) throw new Error('WebGL2 is not available'); setup(); window.seek(0); })();
+window.ready.catch(() => {});
+</script>
+</html>

@@ -1,0 +1,21 @@
+# Decisions
+
+One file for each decision that would be expensive to change, or that somebody will ask about again. Number, short name, and these parts: status and date, why it came up, what was decided, what was weighed, what follows from it.
+
+A decision is never rewritten when it changes. The new one says which it replaces, and the old one gets a line that points to it.
+
+| | Decision | Status |
+|---|---|---|
+| [0001](0001-three-layers.md) | Engine, style and project are separate layers | Accepted |
+| [0002](0002-one-api.md) | Agents first, and one API behind every door | Accepted |
+| [0003](0003-light-command.md) | A light command and a separate server | Accepted |
+| [0004](0004-engine-in-chrome.md) | The server runs the engine in headless Chrome | Accepted |
+| [0005](0005-making-and-viewing.md) | Making and viewing are separate; files join them | Accepted |
+| [0006](0006-repositories.md) | One repository for Nabu, others for what uses it | Accepted |
+| [0007](0007-tests.md) | Test what would hurt, and keep it quick | Accepted |
+| [0008](0008-container.md) | One image with everything, and no network for the page | Accepted |
+| [0009](0009-keeping.md) | Projects are kept in SQLite, or in PostgreSQL if there is one | Accepted |
+| [0010](0010-places.md) | Nabu finds the places, and writes them down | Accepted |
+| [0011](0011-kits-are-data.md) | A kit is data, and a project keeps the version it has | Accepted |
+| [0012](0012-what-others-use.md) | What other programs may use | Accepted |
+| [0013](0013-kits-to-install.md) | Kits are installed, and go together on any style | Accepted |

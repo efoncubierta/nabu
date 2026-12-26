@@ -1,0 +1,18 @@
+[
+  {
+    "name": "Parts",
+    "group": "Kit",
+    "width": 960,
+    "height": 900,
+    "subtitle": "nine parts",
+    "about": "Everything this style can draw so far. A new part is a few pencil lines in `src/art.js`."
+  },
+  {
+    "name": "Arrows",
+    "group": "Kit",
+    "width": 960,
+    "height": 420,
+    "subtitle": "four types",
+    "about": "Each type has its own line and its own head, so they still differ on a black and white printer."
+  }
+]

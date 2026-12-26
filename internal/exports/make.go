@@ -1,0 +1,310 @@
+package exports
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"path/filepath"
+
+	"github.com/efoncubierta/nabu/api"
+	"github.com/efoncubierta/nabu/internal/chrome"
+	"github.com/efoncubierta/nabu/internal/engine"
+	"github.com/efoncubierta/nabu/internal/video"
+)
+
+// Format is the version of a material. The player in packages/player says which one it reads.
+const Format = 1
+
+//go:embed material.html
+var materialPage string
+
+//go:embed slides.html
+var slidesPage string
+
+type picture struct {
+	Light string `json:"light"`
+	Dark  string `json:"dark"`
+}
+type sceneEntry struct {
+	File    string  `json:"file"`
+	Alt     string  `json:"alt"`
+	Steps   int     `json:"steps"`
+	Picture picture `json:"picture"`
+}
+type deckEntry struct {
+	File   string `json:"file"`
+	Title  string `json:"title"`
+	Slides int    `json:"slides"`
+}
+type styleEntry struct {
+	Name   string `json:"name"`
+	Title  string `json:"title"`
+	Script string `json:"script"`
+	Sheet  string `json:"sheet"`
+	Fonts  string `json:"fonts,omitempty"`
+}
+type material struct {
+	Format int                   `json:"format"`
+	Name   string                `json:"name"`
+	Title  string                `json:"title"`
+	Lang   string                `json:"lang"`
+	Words  json.RawMessage       `json:"words,omitempty"`
+	Style  styleEntry            `json:"style"`
+	Scenes map[string]sceneEntry `json:"scenes"`
+	Decks  map[string]deckEntry  `json:"decks"`
+}
+
+// Uses lists the scenes that a deck shows.
+func Uses(content json.RawMessage) []string {
+	var d struct {
+		Slides []struct{ Scene string }
+	}
+	json.Unmarshal(content, &d)
+	var out []string
+	for _, s := range d.Slides {
+		if s.Scene != "" {
+			out = append(out, s.Scene)
+		}
+	}
+	return out
+}
+
+// Drawn says if a document is a picture that others can use.
+func Drawn(d api.Document) bool { return d.Kind == "scene" || d.Kind == "board" }
+
+func (w Work) scenes() map[string]json.RawMessage {
+	all := map[string]json.RawMessage{}
+	for _, d := range w.Documents {
+		if Drawn(d) {
+			all[d.ID] = d.Content
+		}
+	}
+	return all
+}
+
+// check refuses work with problems, unless that is what was asked for.
+func (x *Exports) check(ctx context.Context, w Work) error {
+	for _, d := range w.Documents {
+		what := "check"
+		if w.Anyway {
+			what = "blocked"
+		}
+		var raw json.RawMessage
+		if err := x.Engine.Ask(ctx, w.look(), what, &raw, nil, d.Content, w.scenes()); err != nil {
+			return err
+		}
+		var problems []api.Problem
+		if w.Anyway {
+			json.Unmarshal(raw, &problems)
+		} else {
+			var a api.CheckResponse
+			json.Unmarshal(raw, &a)
+			problems = a.Problems
+		}
+		if len(problems) > 0 {
+			return &api.Error{Code: "has-problems", Message: fmt.Sprintf("%s has %d to put right first", d.ID, len(problems)), Problems: problems}
+		}
+	}
+	return nil
+}
+
+// quiet takes the speaker's notes out of a deck. They are for one person, and a material is for everybody.
+func quiet(content json.RawMessage) (json.RawMessage, error) {
+	var d map[string]json.RawMessage
+	var slides []map[string]json.RawMessage
+	if err := errors.Join(json.Unmarshal(content, &d)); err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(d["slides"], &slides); err != nil {
+		return nil, err
+	}
+	for _, s := range slides {
+		delete(s, "notes")
+	}
+	var err error
+	if d["slides"], err = json.Marshal(slides); err != nil {
+		return nil, err
+	}
+	return json.Marshal(d)
+}
+
+func (x *Exports) material(ctx context.Context, j *job, w Work) error {
+	if err := x.check(ctx, w); err != nil {
+		return err
+	}
+	style, m := w.Project.Style, material{Format: Format, Name: w.Project.ID, Title: w.Project.Title, Lang: w.Project.Lang, Words: w.Project.Words, Scenes: map[string]sceneEntry{}, Decks: map[string]deckEntry{}}
+	x.change(j, func(e *api.Export) { e.All = 2 * len(w.scenes()) })
+	for _, d := range w.Documents {
+		content := d.Content
+		if d.Kind == "deck" {
+			if !w.Notes {
+				var err error
+				if content, err = quiet(content); err != nil {
+					return err
+				}
+			}
+			var about struct {
+				Title  string
+				Slides []any
+			}
+			json.Unmarshal(content, &about)
+			m.Decks[d.ID] = deckEntry{File: "decks/" + d.ID + ".json", Title: about.Title, Slides: len(about.Slides)}
+			if err := j.write("decks/"+d.ID+".json", content); err != nil {
+				return err
+			}
+			continue
+		}
+		var about struct {
+			Alt   string
+			Steps []any
+		}
+		if err := x.Engine.Ask(ctx, w.look(), "outline", &about, nil, content); err != nil {
+			return err
+		}
+		e := sceneEntry{File: "scenes/" + d.ID + ".json", Alt: about.Alt, Steps: len(about.Steps), Picture: picture{"pictures/" + d.ID + ".light.png", "pictures/" + d.ID + ".dark.png"}}
+		for theme, to := range map[string]string{"light": e.Picture.Light, "dark": e.Picture.Dark} {
+			var shown struct{ Width, Height int }
+			err := x.Engine.Ask(ctx, w.look(), "show", &shown, func(ctx context.Context, tab *chrome.Tab) error {
+				b, err := tab.Picture(ctx, chrome.Size{Width: shown.Width, Height: shown.Height, Scale: 1.5})
+				if err != nil {
+					return err
+				}
+				return j.write(to, b)
+			}, content, map[string]any{"theme": theme})
+			if err != nil {
+				return err
+			}
+			x.change(j, func(e *api.Export) { e.Done++ })
+		}
+		m.Scenes[d.ID] = e
+		if err := j.write(e.File, content); err != nil {
+			return err
+		}
+	}
+	var look struct{ Title string }
+	var css string
+	if err := errors.Join(x.Engine.Ask(ctx, w.look(), "describe", &look, nil), x.Engine.Ask(ctx, w.look(), "css", &css, nil)); err != nil {
+		return err
+	}
+	script, fonts, err := x.Engine.Script(ctx, w.look())
+	if err != nil {
+		return err
+	}
+	player, err := x.Engine.Player()
+	if err != nil {
+		return err
+	}
+	m.Style = styleEntry{Name: style, Title: look.Title, Script: "style/style.js", Sheet: "style/style.css"}
+	for name, b := range fonts {
+		m.Style.Fonts = "style/fonts/fonts.css"
+		if err := j.write("style/fonts/"+name, b); err != nil {
+			return err
+		}
+	}
+	about, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	var page bytes.Buffer
+	if err := template.Must(template.New("").Parse(materialPage)).Execute(&page, m); err != nil {
+		return err
+	}
+	return errors.Join(j.write("style/style.js", []byte(script)), j.write("style/style.css", []byte(css)), j.write("player.js", []byte(player)), j.write("material.json", about), j.write("index.html", page.Bytes()))
+}
+
+// slides is a deck in one file, which can be sent to somebody and opened without a network.
+func (x *Exports) slides(ctx context.Context, j *job, w Work) error {
+	if err := x.check(ctx, w); err != nil {
+		return err
+	}
+	var deck api.Document
+	for _, d := range w.Documents {
+		if d.Kind == "deck" {
+			deck = d
+		}
+	}
+	content, err := deck.Content, error(nil)
+	if !w.Notes {
+		if content, err = quiet(content); err != nil {
+			return err
+		}
+	}
+	words := w.Project.Words
+	if len(words) == 0 {
+		words = json.RawMessage("{}")
+	}
+	script, faces, namespace, err := x.Engine.Talk(ctx, w.look(), w.scenes(), words, map[string]json.RawMessage{deck.ID: content})
+	if err != nil {
+		return err
+	}
+	var css string
+	if err := x.Engine.Ask(ctx, w.look(), "css", &css, nil); err != nil {
+		return err
+	}
+	parts := map[string]string{}
+	for _, name := range []string{"packages/engine/src/player.css", "packages/engine/src/slides.css", "apps/site/src/talk.css", "apps/site/src/talk.js"} {
+		b, err := fs.ReadFile(x.Source, name)
+		if err != nil {
+			return err
+		}
+		parts[name] = string(b)
+	}
+	var page bytes.Buffer
+	err = template.Must(template.New("").Parse(slidesPage)).Execute(&page, map[string]any{
+		"Lang": w.Project.Lang, "Namespace": namespace, "Deck": deck.ID, "Title": deck.About, "Notes": w.Notes,
+		"Style":  template.CSS(faces + css + parts["packages/engine/src/player.css"] + parts["packages/engine/src/slides.css"] + parts["apps/site/src/talk.css"]),
+		"Script": template.JS(script), "Run": template.JS(parts["apps/site/src/talk.js"]),
+	})
+	if err != nil {
+		return err
+	}
+	return j.write(filepath.Base(deck.ID)+".html", page.Bytes())
+}
+
+func (x *Exports) video(ctx context.Context, j *job, w Work) error {
+	if err := x.check(ctx, w); err != nil {
+		return err
+	}
+	d := w.Documents[0]
+	tabs, err := x.Engine.Tabs(ctx, w.look(), x.Tabs)
+	if err != nil {
+		return err
+	}
+	// Scenes are drawn for a page whose short side is 720.
+	scale := float64(w.Size) / 720
+	size, painters, length := chrome.Size{Width: 1280, Height: 720, Scale: scale}, []video.Painter{}, struct{ Seconds float64 }{}
+	if w.Tall {
+		size.Width, size.Height = 720, 1280
+	}
+	for _, t := range tabs {
+		defer t.Stop()
+		js, err := engine.Call("film", d.Content, w.Theme)
+		if err != nil {
+			return err
+		}
+		if err := errors.Join(t.Resize(ctx, size), t.Eval(ctx, js, &length)); err != nil {
+			return err
+		}
+		painters = append(painters, t)
+	}
+	to := length.Seconds
+	if w.To > 0 {
+		to = min(w.To, to)
+	}
+	times, err := video.Times(w.From, to, w.FPS)
+	if err != nil {
+		return &api.Error{Code: "bad-option", Message: err.Error()}
+	}
+	x.change(j, func(e *api.Export) { e.All = len(times) })
+	_, err = video.Write(ctx, times, painters, video.Options{Out: filepath.Join(j.folder, "files", filepath.Base(d.ID)+".mp4"), Width: int(float64(size.Width)*scale + .5), Height: int(float64(size.Height)*scale + .5), FPS: w.FPS, CRF: 18,
+		Done: func(n, _ int) { x.change(j, func(e *api.Export) { e.Done = n }) }})
+	if errors.Is(err, video.ErrNoEncoder) {
+		return &api.Error{Code: "no-ffmpeg", Message: "ffmpeg is not installed on the server, and video needs it"}
+	}
+	return err
+}

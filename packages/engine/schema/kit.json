@@ -1,0 +1,580 @@
+{
+ "$ref": "#/definitions/KitFile",
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "definitions": {
+  "Block": {
+   "anyOf": [
+    {
+     "$ref": "#/definitions/SolidBox"
+    },
+    {
+     "$ref": "#/definitions/Cylinder"
+    }
+   ]
+  },
+  "Box": {
+   "additionalProperties": false,
+   "description": "A box with straight or round corners.",
+   "properties": {
+    "at": {
+     "description": "A point: right and down from the middle. A part stands on y 50.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "fill": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "box",
+     "type": "string"
+    },
+    "mirror": {
+     "type": "boolean"
+    },
+    "round": {
+     "type": "number"
+    },
+    "size": {
+     "items": [
+      {
+       "title": "width",
+       "type": "number"
+      },
+      {
+       "title": "height",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "turn": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "kind",
+    "at",
+    "size"
+   ],
+   "type": "object"
+  },
+  "Cylinder": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "A point: right and down from the middle. A part stands on y 50.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "height": {
+     "type": "number"
+    },
+    "kind": {
+     "const": "cylinder",
+     "type": "string"
+    },
+    "r": {
+     "type": "number"
+    },
+    "role": {
+     "type": "string"
+    },
+    "up": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "kind",
+    "at",
+    "r",
+    "height",
+    "role"
+   ],
+   "type": "object"
+  },
+  "KitFile": {
+   "$ref": "#/definitions/OwnKit"
+  },
+  "Outline": {
+   "additionalProperties": false,
+   "description": "Any closed outline.",
+   "properties": {
+    "fill": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "shape",
+     "type": "string"
+    },
+    "mirror": {
+     "type": "boolean"
+    },
+    "points": {
+     "items": {
+      "description": "A point: right and down from the middle. A part stands on y 50.",
+      "items": [
+       {
+        "title": "x",
+        "type": "number"
+       },
+       {
+        "title": "y",
+        "type": "number"
+       }
+      ],
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+     },
+     "type": "array"
+    },
+    "smooth": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "kind",
+    "points"
+   ],
+   "type": "object"
+  },
+  "OwnColour": {
+   "additionalProperties": false,
+   "description": "A colour with a meaning. Nabu works out a version for words, and what can be read on it.",
+   "properties": {
+    "dark": {
+     "type": "string"
+    },
+    "light": {
+     "type": "string"
+    },
+    "section": {
+     "type": "string"
+    },
+    "use": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "light",
+    "use"
+   ],
+   "type": "object"
+  },
+  "OwnKit": {
+   "additionalProperties": false,
+   "properties": {
+    "about": {
+     "description": "What it is for, in a sentence or two.",
+     "type": "string"
+    },
+    "base": {
+     "description": "The style it was made with, and the one that draws it if nobody names another.",
+     "type": "string"
+    },
+    "by": {
+     "description": "Who made it.",
+     "type": "string"
+    },
+    "colours": {
+     "additionalProperties": {
+      "$ref": "#/definitions/OwnColour"
+     },
+     "description": "Colours by role: new ones, or other values for the ones of the style.",
+     "type": "object"
+    },
+    "home": {
+     "description": "Where to find it, and newer versions of it.",
+     "type": "string"
+    },
+    "id": {
+     "description": "Small letters, numbers and dashes.",
+     "type": "string"
+    },
+    "lang": {
+     "description": "The language of the texts above. Left out, en.",
+     "type": "string"
+    },
+    "licence": {
+     "description": "What others may do with it, such as CC-BY-4.0.",
+     "type": "string"
+    },
+    "parts": {
+     "additionalProperties": {
+      "$ref": "#/definitions/OwnPart"
+     },
+     "description": "Parts by id. One with the id of a part of the style takes its place.",
+     "type": "object"
+    },
+    "sections": {
+     "additionalProperties": {
+      "$ref": "#/definitions/Section"
+     },
+     "description": "For a kit with many parts: groups by id, in order.",
+     "type": "object"
+    },
+    "title": {
+     "type": "string"
+    },
+    "words": {
+     "additionalProperties": {
+      "$ref": "#/definitions/Translation"
+     },
+     "description": "The same texts in other languages, by language code. A project gets the ones of its own language.",
+     "type": "object"
+    },
+    "$schema": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "title",
+    "about",
+    "base"
+   ],
+   "type": "object"
+  },
+  "OwnPart": {
+   "additionalProperties": false,
+   "description": "One part.",
+   "properties": {
+    "blocks": {
+     "description": "The same part as blocks, for styles with a solid view. Inside x and y -60 to 60, and 120 high. Without them, the drawing stands there as a cut-out.",
+     "items": {
+      "$ref": "#/definitions/Block"
+     },
+     "maxItems": 40,
+     "type": "array"
+    },
+    "level": {
+     "description": "Where it belongs, for styles where up is up.",
+     "enum": [
+      "sky",
+      "ground",
+      "underground"
+     ],
+     "type": "string"
+    },
+    "name": {
+     "description": "What a viewer reads below it. One or two words.",
+     "type": "string"
+    },
+    "role": {
+     "description": "Its colour, and the colour of its name. A role of the style, or one of this kit.",
+     "type": "string"
+    },
+    "section": {
+     "description": "One of the sections of the kit.",
+     "type": "string"
+    },
+    "shapes": {
+     "description": "The drawing, from back to front, inside x -74 to 74 and y -52 to 50. Use all the room.",
+     "items": {
+      "$ref": "#/definitions/Shape"
+     },
+     "maxItems": 60,
+     "minItems": 1,
+     "type": "array"
+    },
+    "use": {
+     "description": "What it means and when to use it. Whoever writes scenes chooses by this.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "role",
+    "use",
+    "shapes"
+   ],
+   "type": "object"
+  },
+  "Round": {
+   "additionalProperties": false,
+   "description": "A circle, or an oval if r has two numbers.",
+   "properties": {
+    "at": {
+     "description": "A point: right and down from the middle. A part stands on y 50.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "fill": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "circle",
+     "type": "string"
+    },
+    "mirror": {
+     "type": "boolean"
+    },
+    "r": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "items": [
+        {
+         "title": "across",
+         "type": "number"
+        },
+        {
+         "title": "down",
+         "type": "number"
+        }
+       ],
+       "maxItems": 2,
+       "minItems": 2,
+       "type": "array"
+      }
+     ]
+    },
+    "turn": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "kind",
+    "at",
+    "r"
+   ],
+   "type": "object"
+  },
+  "Section": {
+   "additionalProperties": false,
+   "description": "Parts that belong together, such as the ones of a subject.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "title",
+    "about"
+   ],
+   "type": "object"
+  },
+  "Shape": {
+   "anyOf": [
+    {
+     "$ref": "#/definitions/Stroke"
+    },
+    {
+     "$ref": "#/definitions/Outline"
+    },
+    {
+     "$ref": "#/definitions/Round"
+    },
+    {
+     "$ref": "#/definitions/Box"
+    }
+   ]
+  },
+  "SolidBox": {
+   "additionalProperties": false,
+   "description": "A box that stands on the floor, or on another block.",
+   "properties": {
+    "at": {
+     "description": "A point: right and down from the middle. A part stands on y 50.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "kind": {
+     "const": "box",
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "size": {
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      },
+      {
+       "title": "height",
+       "type": "number"
+      }
+     ],
+     "maxItems": 3,
+     "minItems": 3,
+     "type": "array"
+    },
+    "up": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "kind",
+    "at",
+    "size",
+    "role"
+   ],
+   "type": "object"
+  },
+  "Stroke": {
+   "additionalProperties": false,
+   "description": "A line that isn't closed.",
+   "properties": {
+    "kind": {
+     "const": "line",
+     "type": "string"
+    },
+    "mirror": {
+     "type": "boolean"
+    },
+    "points": {
+     "items": {
+      "description": "A point: right and down from the middle. A part stands on y 50.",
+      "items": [
+       {
+        "title": "x",
+        "type": "number"
+       },
+       {
+        "title": "y",
+        "type": "number"
+       }
+      ],
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+     },
+     "type": "array"
+    },
+    "smooth": {
+     "type": "boolean"
+    },
+    "thin": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "kind",
+    "points"
+   ],
+   "type": "object"
+  },
+  "Translation": {
+   "additionalProperties": false,
+   "description": "The words of a style or a kit in one more language. What is left out stays as it is.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "arrows": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "type": "object"
+    },
+    "colours": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "What each colour means, by role.",
+     "type": "object"
+    },
+    "parts": {
+     "additionalProperties": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "use": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "type": "object"
+     },
+     "description": "By id, also of the parts that come from the style. A viewer reads both: the name below the part, and its use after choosing it.",
+     "type": "object"
+    },
+    "sections": {
+     "additionalProperties": {
+      "additionalProperties": false,
+      "properties": {
+       "about": {
+        "type": "string"
+       },
+       "title": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "title",
+       "about"
+      ],
+      "type": "object"
+     },
+     "description": "The sections of a kit, by id.",
+     "type": "object"
+    },
+    "title": {
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ }
+}

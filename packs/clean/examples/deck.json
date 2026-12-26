@@ -1,0 +1,75 @@
+{
+ "id": "example",
+ "title": "One description",
+ "sign": "Nabu",
+ "slides": [
+  {
+   "layout": "title",
+   "title": "One description, any picture",
+   "text": "Slides, web pages and video from the same file.",
+   "part": "note"
+  },
+  {
+   "layout": "section",
+   "title": "How it works",
+   "text": "From a sentence to a drawing.",
+   "part": "task"
+  },
+  {
+   "layout": "code",
+   "title": "A scene is a small file",
+   "code": "{\n  \"id\": \"hello\",\n  \"alt\": \"A person asks.\",\n  \"nodes\": [\n    { \"id\": \"you\", \"kind\": \"person\" }\n  ],\n  \"steps\": [{ \"say\": [\"Ask.\"] }]\n}",
+   "marks": [
+    {
+     "lines": [
+      4,
+      6
+     ],
+     "say": "What there is."
+    },
+    {
+     "lines": 7,
+     "say": "What happens, step by step."
+    }
+   ]
+  },
+  {
+   "layout": "compare",
+   "title": "Who decides what?",
+   "sides": [
+    {
+     "name": "The scene",
+     "text": "What is there and when.",
+     "parts": [
+      "note"
+     ],
+     "verdict": "yes"
+    },
+    {
+     "name": "The style",
+     "text": "How everything looks.",
+     "parts": [
+      "task",
+      "choice"
+     ],
+     "verdict": "yes"
+    }
+   ]
+  },
+  {
+   "layout": "points",
+   "title": "Begin here",
+   "points": [
+    "Choose a style and the kits you need.",
+    "Write what happens, step by step.",
+    "Look at it, and change one thing."
+   ],
+   "part": "result"
+  },
+  {
+   "layout": "close",
+   "title": "What will you explain?",
+   "part": "person"
+  }
+ ]
+}

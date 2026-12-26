@@ -1,0 +1,239 @@
+// Package mcpserver offers Nabu's API as MCP tools. It holds no rules: each tool is one request.
+package mcpserver
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"github.com/efoncubierta/nabu/api"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// Connect gives a client. It is called for each tool call, because a local server stops when nobody uses it.
+type Connect func(context.Context) (*api.Client, error)
+
+const about = `Nabu makes diagrams, maths and talks that explain something step by step, from JSON.
+Work like this: describe_style (with for: scene, board or deck) shows what you can use and an example. Write the scene. You can leave out where the parts go: Nabu finds places, and saving writes them down. check says what is wrong, often with a fix: a JSON Patch that was tried and works. render lets you see it: ask for all steps, and look at the tall version too, which is for phones and tablets held upright. Go on until check is clean and the picture explains the idea.
+If the style has no part for what you need, look at the kits first, which go on any style: clean,software. If none has it, make one: a kit is parts and colours as data. describe_style with for: kit shows how, render draws all of it, and write with kit saves it. A project has one revision of its kit, and gets a later one only when you set its style again.
+The names of parts come in the language of the project; write everything else in that language too.
+Save with write, in a project, and change small things with a patch. check and render can take a saved document by its project and document, so you don't send it again. export makes files for a web page, slides or a video.`
+
+type styleInput struct {
+	Style string `json:"style,omitempty" jsonschema:"name of the style; leave it out for a list"`
+	For   string `json:"for,omitempty" jsonschema:"scene (parts and arrows), board (maths), deck (a talk) or kit (parts and colours of your own): adds how to write one and an example"`
+	Lang  string `json:"lang,omitempty" jsonschema:"language of the names of its parts, such as es"`
+}
+type whichInput struct {
+	Style    string         `json:"style,omitempty" jsonschema:"name of the style, for a scene that is not in a project"`
+	Scene    map[string]any `json:"scene,omitempty" jsonschema:"the whole scene, board, deck or kit, if it is not saved"`
+	Lang     string         `json:"lang,omitempty" jsonschema:"language of the names of parts, for a scene that is not in a project"`
+	Project  string         `json:"project,omitempty" jsonschema:"project of a saved document"`
+	Document string         `json:"document,omitempty" jsonschema:"id of a saved document, instead of scene"`
+}
+type checkInput struct {
+	whichInput
+	Fix bool `json:"fix,omitempty" jsonschema:"send back the scene with the fix in it"`
+}
+type renderInput struct {
+	whichInput
+	Format  string `json:"format,omitempty" jsonschema:"png (default), svg, or outline for what is on screen at each step in words"`
+	Step    int    `json:"step,omitempty" jsonschema:"step to draw, from 1; left out, the last one"`
+	All     bool   `json:"all,omitempty" jsonschema:"every step on one sheet"`
+	Tall    bool   `json:"tall,omitempty" jsonschema:"the version for upright screens"`
+	Caption bool   `json:"caption,omitempty" jsonschema:"keep the caption"`
+	Dark    bool   `json:"dark,omitempty" jsonschema:"the dark theme"`
+}
+
+type readInput struct {
+	Project   string `json:"project,omitempty" jsonschema:"leave it out for the list of projects"`
+	Document  string `json:"document,omitempty" jsonschema:"leave it out for what is in the project"`
+	Revision  int    `json:"revision,omitempty" jsonschema:"an old version; left out, the last one"`
+	Revisions bool   `json:"revisions,omitempty" jsonschema:"the list of versions, without contents"`
+	Kit       string `json:"kit,omitempty" jsonschema:"id of a kit, instead of a project; * is the list of kits"`
+}
+type writeInput struct {
+	Project  string         `json:"project,omitempty" jsonschema:"small letters, numbers and dashes"`
+	Kit      string         `json:"kit,omitempty" jsonschema:"id of a kit, instead of a project: saves content or patch in it"`
+	Style    string         `json:"style,omitempty" jsonschema:"without a document: makes the project with this style, or changes it. Kits go after it, with commas: clean,software. It takes the last revision of each"`
+	Title    string         `json:"title,omitempty" jsonschema:"title of the project"`
+	Lang     string         `json:"lang,omitempty" jsonschema:"language code of the project: en, es, fr, it, de, pt or another"`
+	Document string         `json:"document,omitempty" jsonschema:"id, the same as in the content, such as water/the-water-cycle"`
+	Content  map[string]any `json:"content,omitempty" jsonschema:"the whole scene, board, deck or kit"`
+	Patch    []any          `json:"patch,omitempty" jsonschema:"or only the changes: a JSON Patch (RFC 6902)"`
+	Base     int            `json:"base,omitempty" jsonschema:"the revision you changed; leave it out only for a new document or kit, or for a starter kit"`
+	Remove   bool           `json:"remove,omitempty" jsonschema:"take the document or the kit away; its versions stay"`
+}
+type exportInput struct {
+	Export    string   `json:"export,omitempty" jsonschema:"id of an export you started: says how it is going"`
+	Project   string   `json:"project,omitempty"`
+	Kind      string   `json:"kind,omitempty" jsonschema:"material (files that any web page can show), slides (a deck in one file) or video (MP4)"`
+	Documents []string `json:"documents,omitempty" jsonschema:"slides and video need one; a material without them has everything"`
+	Notes     bool     `json:"notes,omitempty" jsonschema:"keep the speaker's notes"`
+	Tall      bool     `json:"tall,omitempty" jsonschema:"video for phones"`
+	Dark      bool     `json:"dark,omitempty" jsonschema:"video in the dark theme"`
+}
+
+func (w whichInput) which() (q api.Which, err error) {
+	q = api.Which{Style: w.Style, Project: w.Project, Document: w.Document, Lang: w.Lang}
+	if w.Scene != nil {
+		q.Scene, err = json.Marshal(w.Scene)
+	}
+	return q, err
+}
+
+// New makes the MCP server.
+func New(connect Connect, version string) *mcp.Server {
+	s := mcp.NewServer(&mcp.Implementation{Name: "nabu", Title: "Nabu", Version: version}, &mcp.ServerOptions{Instructions: about})
+	reads := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}
+
+	mcp.AddTool(s, &mcp.Tool{Name: "describe_style", Annotations: reads, Description: "What there is to draw with: the parts, arrows and colours of a style and when to use each. Without a style, the list of styles and kits. A style can have kits on it, such as clean,software,business."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in styleInput) (*mcp.CallToolResult, any, error) {
+			return ask(ctx, connect, func(c *api.Client) (any, error) {
+				if in.Style == "" {
+					return c.Styles(ctx)
+				}
+				return c.Style(ctx, in.Style, in.For, in.Lang)
+			})
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "check", Annotations: reads, Description: "Finds everything wrong with a scene or board, wide and tall, at every step. If small moves can clear some of it, `fix` is a JSON Patch that was tried, and `left` is what stays."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in checkInput) (*mcp.CallToolResult, any, error) {
+			return ask(ctx, connect, func(c *api.Client) (any, error) {
+				w, err := in.which()
+				if err != nil {
+					return nil, err
+				}
+				return c.Check(ctx, api.CheckRequest{Which: w, Fix: in.Fix})
+			})
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "render", Annotations: reads, Description: "Draws a scene or board and gives you the picture, or an outline in words."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in renderInput) (*mcp.CallToolResult, any, error) {
+			return ask(ctx, connect, func(c *api.Client) (any, error) {
+				w, err := in.which()
+				if err != nil {
+					return nil, err
+				}
+				q := api.RenderRequest{Which: w, Format: in.Format, Step: in.Step, All: in.All, Tall: in.Tall, Caption: in.Caption, Theme: "light", Scale: 1}
+				if in.Format == "" {
+					q.Format = "png"
+				}
+				if in.Dark {
+					q.Theme = "dark"
+				}
+				a, err := c.Render(ctx, q)
+				if err != nil {
+					return nil, err
+				}
+				if a.Outline != nil {
+					return a.Outline, nil
+				}
+				return a, nil
+			})
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "read", Annotations: reads, Description: "What is saved: the projects, what is in one, or a document with its revision. Also the kits."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in readInput) (*mcp.CallToolResult, any, error) {
+			return ask(ctx, connect, func(c *api.Client) (any, error) {
+				switch {
+				case in.Kit == "*":
+					return c.Kits(ctx)
+				case in.Kit != "" && in.Revisions:
+					return c.KitRevisions(ctx, in.Kit)
+				case in.Kit != "":
+					return c.Kit(ctx, in.Kit, in.Revision)
+				case in.Project == "":
+					return c.Projects(ctx)
+				case in.Document == "":
+					return c.Project(ctx, in.Project)
+				case in.Revisions:
+					return c.Revisions(ctx, in.Project, in.Document)
+				}
+				return c.Document(ctx, in.Project, in.Document, in.Revision)
+			})
+		})
+	no := false
+	mcp.AddTool(s, &mcp.Tool{Name: "write", Annotations: &mcp.ToolAnnotations{DestructiveHint: &no}, Description: "Saves a scene, board or deck in a project, whole or as a patch, and answers with its revision and what is still wrong. Without a document, it makes the project. With kit, it saves a kit. Every version is kept."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in writeInput) (*mcp.CallToolResult, any, error) {
+			return ask(ctx, connect, func(c *api.Client) (any, error) {
+				if id, ok := in.Content["id"].(string); ok && in.Document == "" && in.Kit == "" {
+					in.Document = id
+				}
+				if in.Document == "" && in.Kit == "" && (in.Content != nil || in.Patch != nil || in.Remove) {
+					return nil, &api.Error{Status: 400, Code: "no-document", Message: "say which document of the project, with document"}
+				}
+				if in.Document == "" && in.Kit == "" {
+					return c.PutProject(ctx, in.Project, api.ProjectRequest{Title: in.Title, Style: in.Style, Lang: in.Lang})
+				}
+				if in.Remove && in.Kit != "" {
+					return map[string]string{"removed": in.Kit}, c.RemoveKit(ctx, in.Kit, in.Base)
+				}
+				if in.Remove {
+					return map[string]string{"removed": in.Document}, c.Remove(ctx, in.Project, in.Document, in.Base)
+				}
+				q, err := api.SaveRequest{Base: in.Base}, error(nil)
+				if in.Content != nil {
+					q.Content, err = json.Marshal(in.Content)
+				}
+				if in.Patch != nil && err == nil {
+					q.Patch, err = json.Marshal(in.Patch)
+				}
+				if err != nil {
+					return nil, err
+				}
+				if in.Kit != "" {
+					return c.SaveKit(ctx, in.Kit, q)
+				}
+				return c.Save(ctx, in.Project, in.Document, q)
+			})
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "export", Annotations: &mcp.ToolAnnotations{DestructiveHint: &no}, Description: "Makes files from saved documents, and says how that is going. When it is done, `nabu fetch <export>` or the API gets the files."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in exportInput) (*mcp.CallToolResult, any, error) {
+			return ask(ctx, connect, func(c *api.Client) (any, error) {
+				if in.Export != "" {
+					return c.Export(ctx, in.Export)
+				}
+				q := api.ExportRequest{Kind: in.Kind, Documents: in.Documents, Notes: in.Notes, Tall: in.Tall, Theme: "light", FPS: 30, Size: 1080}
+				if in.Dark {
+					q.Theme = "dark"
+				}
+				return c.StartExport(ctx, in.Project, q)
+			})
+		})
+	return s
+}
+
+// ask turns an answer of the API into one of MCP. What the agent could put right is an answer, not a failure of the protocol.
+func ask(ctx context.Context, connect Connect, question func(*api.Client) (any, error)) (*mcp.CallToolResult, any, error) {
+	c, err := connect(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	out, err := question(c)
+	var known *api.Error
+	if errors.As(err, &known) {
+		b, _ := json.Marshal(known)
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: string(b)}}}, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if p, ok := out.(api.RenderResponse); ok {
+		if p.Mime == "image/png" {
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.ImageContent{MIMEType: p.Mime, Data: p.Data}, &mcp.TextContent{Text: p.Alt}}}, nil, nil
+		}
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(p.Data)}}}, nil, nil
+	}
+	b, err := json.Marshal(out)
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(b)}}}, nil, err
+}
+
+// Stdio serves one client over standard input and output.
+func Stdio(ctx context.Context, connect Connect, version string) error {
+	return New(connect, version).Run(ctx, &mcp.StdioTransport{})
+}
+
+// HTTP serves any number of clients, and remembers none of them.
+func HTTP(connect Connect, version string) http.Handler {
+	s := New(connect, version)
+	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+}

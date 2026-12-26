@@ -1,0 +1,49 @@
+{
+ "id": "pond",
+ "title": "Pond",
+ "about": "Animals and plants of a pond.",
+ "base": "clean",
+ "colours": {
+  "living": {"light": "#7dbd68", "use": "Plants and animals."},
+  "wood": {"light": "#c9a27c", "use": "Dry stems and seeds."}
+ },
+ "parts": {
+  "fish": {
+   "name": "Fish",
+   "role": "living",
+   "use": "Any fish. Eats what is smaller, and is eaten by what is bigger.",
+   "level": "ground",
+   "shapes": [
+    {"kind": "shape", "smooth": true, "fill": "living", "points": [[34, 0], [62, -30], [56, 0], [62, 30]]},
+    {"kind": "shape", "smooth": true, "fill": "living", "points": [[-68, 4], [-40, -28], [4, -32], [44, -2], [4, 34], [-40, 32]]},
+    {"kind": "line", "smooth": true, "thin": true, "points": [[-30, -24], [-20, 2], [-30, 28]]},
+    {"kind": "circle", "at": [-46, -6], "r": 6, "fill": "page"}
+   ]
+  },
+  "reed": {
+   "name": "Reeds",
+   "role": "living",
+   "use": "Plants at the edge of the water. They make food from sunlight.",
+   "shapes": [
+    {"kind": "line", "smooth": true, "points": [[0, 50], [2, 10], [0, -20]]},
+    {"kind": "line", "smooth": true, "points": [[-30, 50], [-34, 16], [-30, -4]], "mirror": true},
+    {"kind": "box", "at": [0, -34], "size": [14, 34], "round": 7, "fill": "wood"},
+    {"kind": "box", "at": [-30, -16], "size": [13, 30], "round": 6, "fill": "wood", "mirror": true},
+    {"kind": "shape", "smooth": true, "fill": "living", "points": [[-10, 50], [-24, 14], [-54, -14], [-40, 24], [-22, 50]], "mirror": true}
+   ]
+  }
+ },
+ "words": {
+  "es": {
+   "title": "Estanque",
+   "parts": {
+    "fish": {"name": "Pez", "use": "Cualquier pez. Come lo más pequeño, y lo más grande se lo come a él."},
+    "reed": {"name": "Juncos", "use": "Plantas de la orilla. Hacen su alimento con la luz del sol."}
+   },
+   "colours": {
+    "living": "Plantas y animales.",
+    "wood": "Tallos secos y semillas."
+   }
+  }
+ }
+}

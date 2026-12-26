@@ -1,0 +1,10 @@
+{
+  "name": "nabu-player",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shows Nabu's materials in any web page: two elements and a small API.",
+  "type": "module",
+  "main": "player.js",
+  "types": "player.d.ts",
+  "files": ["player.js", "player.d.ts", "README.md"]
+}

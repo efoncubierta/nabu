@@ -1,0 +1,20 @@
+{
+  "title": "Clean",
+  "about": "Even lines, flat colours and plenty of white. Its own parts are for tasks and decisions, and any kit goes on it.",
+  "namespace": "Clean",
+  "fonts": {
+    "sheet": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=block",
+    "check": [
+      "400 24px Inter",
+      "600 26px Inter",
+      "400 24px 'JetBrains Mono'"
+    ],
+    "oneWeight": [
+      "JetBrains Mono"
+    ]
+  },
+  "samples": {
+    "body": "What happens when somebody signs in?",
+    "code": "nabu render scene.json"
+  }
+}

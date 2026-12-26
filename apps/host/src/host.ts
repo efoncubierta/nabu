@@ -1,0 +1,194 @@
+import { type AnyScene, type Kit, connect } from '../../../packages/engine/src/index.ts';
+import { type Deck, decks } from '../../../packages/engine/src/deck.ts';
+import { type Loose, loose } from '../../../packages/engine/src/arrange.ts';
+import type { Film } from '../../../packages/engine/src/player.ts';
+import { size } from '../../../packages/engine/src/boxes.ts';
+import { type Change, type Problem } from '../../../packages/engine/src/problems.ts';
+import { type Schema, shape } from '../../../packages/engine/src/shape.ts';
+import { type OwnKit, dress, dye, join, kitProblems, lookalikes, misfit, told } from '../../../packages/engine/src/kits.ts';
+import { T, esc, rect, svg } from '../../../packages/engine/src/draw.ts';
+import type { View } from '../../../packages/engine/src/style.ts';
+import { tokens } from '../../../packages/engine/src/tokens.ts';
+import { type Translation, langOf } from '../../../packages/engine/src/words.ts';
+
+/**
+ * What the server asks of the engine. It runs in a page of headless Chrome, with one style, one language and any kits.
+ * Everything that comes in and goes out is JSON.
+ */
+export type Kind = 'scene' | 'board' | 'deck' | 'kit';
+/** What a page draws with, besides its style. words are the style's own translations. */
+export interface With { kits?: OwnKit[]; lang?: string; words?: Record<string, Translation> | null }
+export interface Look { lang?: string; step?: number; tall?: boolean; caption?: boolean; theme?: 'light' | 'dark'; }
+type Doc = Record<string, any>;
+/** The scenes that a document needs, by id. */
+type Scenes = Record<string, Doc>;
+
+export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: Record<Kind, Schema>, guide: string, faces: string, stage: () => void, { kits = [], ...rest }: With = {}) {
+  const extra = { ...rest, kit: join(kits) }; dress(raw.style, extra);
+  const kit = connect(raw, {}), { style } = kit, own = tokens(extra.kit ? dye(source, extra.kit) : source), page = window as any;
+  page[pack.namespace] = kit;
+  document.documentElement.dataset.kit = pack.namespace;
+  const sheet = document.createElement('style'); sheet.textContent = `${own.css()}\n${css}\nbody { margin: 0; overflow: hidden; } #stage { background: var(--bg); } #stage svg { display: block; width: 100%; height: auto; } #stage.sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; background: var(--line); }`; document.head.append(sheet);
+  // The colours of a kit that is only being looked at.
+  const trial = document.createElement('style'); document.head.append(trial);
+
+  /** A scene has nodes, a board has items, a deck has slides, and a kit has a base. */
+  const kindOf = (d: Doc): Kind => { const has = (k: string) => d && typeof d === 'object' && k in d; return has('base') ? 'kit' : has('items') ? 'board' : has('slides') ? 'deck' : 'scene'; };
+  const roles = [...new Set([...Object.values(style.parts).map(p => p[1]), ...style.roles ?? []])];
+
+  /** A kit may count on colours that only the style it was made with has. */
+  const lacking: Problem[] = kits.flatMap(k => { const less = misfit(k, source); return less.length ? [{ code: 'meaning', path: '', message: `${k.id} draws with ${less.join(', ')}, colours that this style hasn't got. It was made for ${k.base}` }] : []; });
+
+  /** The format, with the words this style knows in the places where they go. */
+  function schema(kind: Kind): Schema {
+    if (kind === 'kit') return schemas.kit;
+    const s = structuredClone(schemas[kind]) as any, all = s.definitions, one = (values: string[]) => ({ type: 'string', enum: values });
+    const views = Object.keys(style.views), grounds = ['plain', ...new Set(Object.values(style.views).flatMap(v => v.backgrounds))];
+    const seen = new Set<unknown>(), visit = (x: any): void => {
+      if (!x || typeof x !== 'object' || seen.has(x)) return; seen.add(x);
+      if (x.properties?.role) x.properties.role = { ...one(roles), description: x.properties.role.description };
+      if (x.properties?.view) x.properties.view = one(views);
+      if (x.properties?.background && x.properties.alt) x.properties.background = one(grounds);
+      if (x.properties?.at && x.properties.kind?.type === 'string' && kind === 'scene') x.properties.kind = one(Object.keys(style.parts));
+      if (x.properties?.from && x.properties.kind && x.properties.to && !x.properties.at && kind === 'scene') x.properties.kind = one(Object.keys(style.arrows));
+      if (x.properties?.part && x.properties.layout) x.properties.part = { ...one(Object.keys(style.parts)), description: x.properties.part.description };
+      if (x.properties?.parts?.items && kind === 'deck') x.properties.parts = { ...x.properties.parts, items: one(Object.keys(style.parts)) };
+      // Whoever writes a scene may leave out where things go.
+      if (x.properties?.nodes && x.properties.alt) x.required = x.required.filter((r: string) => r !== 'tall');
+      if (x.properties?.at && (x.properties.change || x.properties.kind?.enum) && x.required) x.required = x.required.filter((r: string) => r !== 'at');
+      if (x.properties?.become) x.properties.become = { ...x.properties.become, additionalProperties: one(Object.keys(style.parts)) };
+      Object.values(x).forEach(visit);
+    };
+    visit(all); return s;
+  }
+  const formats = { scene: schema('scene'), board: schema('board'), deck: schema('deck'), kit: schema('kit') };
+
+  /** A deck with its films. A scene that can't be drawn counts as one that is not there. */
+  const filmsOf = (scenes?: Scenes | null) => { const films: Record<string, Film> = {}; for (const [id, s] of Object.entries(scenes ?? {})) try { films[id] = kit.sceneFilm(strip(s)); } catch { /* its own check says why */ } return films; };
+  const talk = (scenes?: Scenes | null) => decks(style, filmsOf(scenes));
+  /** A scene with a place for everything. If all of them are ours, its names and labels get out of the way too. Asked for several times in a row, so the last ones are kept. */
+  const settled = new Map<string, Doc>();
+  function settle(d: Doc): Doc {
+    if (kindOf(d) !== 'scene' || !loose(d as any as Loose)) return d;
+    const key = JSON.stringify(d), known = settled.get(key); if (known) return known;
+    const { $schema, ...s } = d, ours = !s.nodes.some((n: Doc) => n.at) && !s.tall?.at; let out: Doc = kit.placed(s);
+    if (ours) {
+      let { doc, left } = kit.repair(out);
+      // Whoever didn't ask for a view gets the main one of the style, unless another one is clearer.
+      if (left && !s.view) for (const view of Object.keys(style.views).slice(1)) if (s.background === undefined || s.background === 'plain' || style.views[view].backgrounds.includes(s.background)) { const other = kit.repair(kit.placed({ ...s, view })); if (other.left < left) ({ doc, left } = other); }
+      out = doc;
+    }
+    if ($schema) out = { $schema, ...out };
+    if (settled.size > 20) settled.delete(settled.keys().next().value!);
+    settled.set(key, out); return out;
+  }
+  /** What settling changed, as a patch. */
+  function changes(from: Doc, to: Doc): Change[] {
+    const out: Change[] = [], same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    for (const list of ['nodes', 'edges', 'groups']) (to[list] ?? []).forEach((x: Doc, i: number) => { for (const k of Object.keys(x)) if (!same(x[k], from[list][i][k])) out.push({ op: 'add', path: `/${list}/${i}/${k}`, value: x[k] }); });
+    for (const k of ['view', 'cell', 'tall']) if (!same(from[k], to[k])) out.push({ op: 'add', path: `/${k}`, value: to[k] });
+    return out;
+  }
+  const homeless = (d: Doc): string[] => kindOf(d) === 'scene' ? d.nodes.filter((n: Doc) => !n.at || !d.tall?.at?.[n.id]).map((n: Doc) => n.id) : [];
+  const strip = (d: Doc): AnyScene => { const { $schema, ...rest } = settle(d); return rest as AnyScene; };
+  /** Everything wrong with a scene, and a fix that has been tried. The format first: nothing else makes sense until that is right. */
+  function check(d: Doc, scenes?: Scenes): { problems: Problem[]; fix: Change[]; left: number; doc: Doc; placed?: string[] } {
+    const alone = (problems: Problem[]) => ({ problems, fix: [], left: problems.length, doc: d }), wrong = shape(formats[kindOf(d)], d); if (wrong.length) return alone(wrong);
+    if (lacking.length) return alone(lacking);
+    if (kindOf(d) === 'kit') return alone(kitProblems(d as OwnKit, style, source));
+    if (kindOf(d) === 'deck') return alone(talk(scenes).findings(strip(d) as any).map(({ message: m, fits }) => { const [, n] = m.match(/^slide (\d+): /) ?? []; return { code: fits ? 'slide' : 'meaning', path: n ? `/slides/${+n - 1}` : '', message: m }; }));
+    // Some mistakes only show when a sum is worked out.
+    try { const { $schema } = d, out = kit.repair(strip(d)), same = mixed(d); return { ...out, problems: [...out.problems, ...same], left: out.left + same.length, fix: [...changes(d, settle(d)), ...out.fix], doc: $schema ? { $schema, ...out.doc } : out.doc, placed: homeless(d) }; } catch (e) { return alone([{ code: 'meaning', path: '', message: (e as Error).message }]); }
+  }
+  /** Colours from two kits, or two sections of one, that a viewer would mix up. */
+  function mixed(d: Doc): Problem[] {
+    if (!extra.kit) return [];
+    const used = new Map<string, string>(), add = (role: string | undefined, path: string) => { if (role && !used.has(role)) used.set(role, path); };
+    (d.nodes ?? []).forEach((n: Doc, i: number) => add(style.parts[n.kind]?.[1], `/nodes/${i}`)); (d.items ?? []).forEach((x: Doc, i: number) => add(x.role, `/items/${i}`));
+    return lookalikes(extra.kit, dye(source, extra.kit), used);
+  }
+  /** What stops a scene from being drawn. One with overlaps can be drawn. */
+  function blocked(d: Doc, scenes?: Scenes): Problem[] {
+    const wrong = shape(formats[kindOf(d)], d); if (wrong.length) return wrong; if (lacking.length) return lacking; if (['kit', 'deck'].includes(kindOf(d))) return check(d, scenes).problems.filter(p => p.code === 'meaning');
+    try { kit.sceneStill(strip(d), 1); return []; } catch (e) { const all = check(d).problems.filter(p => p.code === 'meaning'); return all.length ? all : [{ code: 'meaning', path: '', message: (e as Error).message }]; }
+  }
+
+  /** What is on screen at each step, in words. */
+  function outline(d: Doc, scenes?: Scenes) {
+    if (kindOf(d) === 'kit' && d.sections) return { id: d.id, title: d.title, steps: Object.entries((d as OwnKit).sections!).map(([id, s], i) => ({ step: i + 1, name: s.title, says: s.about, shows: Object.entries((d as OwnKit).parts ?? {}).filter(([, p]) => p.section === id).map(([part, p]) => `${part} (${p.name})`) })) };
+    if (kindOf(d) === 'kit') return { id: d.id, title: d.title, steps: Object.entries((d as OwnKit).parts ?? {}).map(([id, p], i) => ({ step: i + 1, name: p.name, says: p.use, shows: [id] })) };
+    if (kindOf(d) === 'deck') { let step = 0; const show = talk(scenes).show(strip(d) as any as Deck, true), { id, title } = show; return { id, title, steps: show.slides.flatMap((s, i) => s.stops.map((stop, j) => ({ step: ++step, slide: i + 1, name: s.film.beats[stop].name ?? s.name, says: s.film.beats[stop].say, notes: s.notes[j] || undefined }))) }; }
+    const s = strip(d) as any, film = kit.sceneFilm(s), list = [...(s.nodes ?? []), ...(s.edges ?? []), ...(s.groups ?? []), ...(s.items ?? [])], ids = list.map((x: Doc) => x.id ?? `${x.from}->${x.to}`) as string[];
+    let before: string[] = [];
+    return { id: s.id, alt: s.alt, seconds: Math.round(film.end * 10) / 10, steps: film.beats.map((b: any, i: number) => {
+      const things = ids.map(id => film.thing(id, b.rest)).filter(Boolean) as { id: string; name: string }[], on = things.map(t => t.id), step = s.steps?.[i] ?? {};
+      const out = { step: i + 1, name: b.name, says: b.say, shows: things.map(t => t.name.toLowerCase() === t.id ? t.id : `${t.id} (${t.name})`), arrived: i ? on.filter(id => !before.includes(id)) : undefined, left: i ? before.filter(id => !on.includes(id)) : undefined, moved: step.move && Object.keys(step.move), became: step.become, set: step.set };
+      before = on; return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
+    }) };
+  }
+
+  /** The fonts and the stage, at the first picture. A check needs neither. A pack without its own fonts gets them from the web. */
+  let ready: Promise<void> | undefined;
+  const prepare = async (theme?: string) => { await (ready ??= begin()); document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light'; }; // the stage starts with a theme of its own
+  const begin = async () => {
+    page.fonts = { ...pack.fonts, faces }; const link = document.createElement(faces ? 'style' : 'link') as HTMLLinkElement;
+    try {
+      if (faces) { link.textContent = faces; document.head.append(link); }
+      else { link.rel = 'stylesheet'; link.href = pack.fonts.sheet; await new Promise((yes, no) => { link.onload = yes; link.onerror = () => no(new Error('the fonts could not be fetched, so a picture would look wrong')); document.head.append(link); }); }
+      stage(); await page.ready;
+    } catch (e) { link.remove(); ready = undefined; throw e; }
+  };
+
+  /** Every part of a kit in every view, with its name, and then its colours. A step is one of its sections. It is drawn as if this page had the kit. */
+  function sample(d: OwnKit, lang?: string, step = 0): string {
+    const undo = dress(style, { kit: d, lang });
+    try {
+      const { title: all, colours, sections } = told(d, lang), only = Object.keys(sections)[step - 1], title = only ? `${all}: ${sections[only].title}` : all, order = [...Object.keys(sections), undefined], at = (id: string) => order.indexOf(d.parts![id].section), views = Object.values(style.views), parts = Object.entries(style.parts).filter(([id]) => Object.hasOwn(d.parts ?? {}, id) && (!only || d.parts![id].section === only)).sort(([a], [b]) => at(a) - at(b)), high = 190, each = 150 + 160 * views.length, across = Math.floor(1240 / each), wide = 1240 / across;
+      const name = style.letters.name, draw = (view: View, id: string, x: number, y: number) => { const [w, deep, h, front = deep] = view.foot(id, 0), s = Math.min(1.3, 140 / Math.max(2 * w, view.solid ? h + (w + deep) / 2 : deep + front)); const cam = { x, y: view.solid ? y + h * s / 2 : y, s }; return view.part(cam, view.project(cam, [0, 0, 0]), id, { here: 1, rise: 1, face: 0 }); };
+      const rows = Math.ceil(parts.length / across), chips = Object.entries(colours).filter(([role]) => !only || [undefined, only].includes(d.colours![role].section)), H = 90 + rows * high + (chips.length ? 40 + Math.ceil(chips.length / 3) * 62 : 0);
+      const cells = parts.map(([id, [called, role]], i) => { const x = 20 + (i % across) * wide, y = 80 + Math.floor(i / across) * high; return views.map((view, k) => draw(view, id, x + wide / 2 + (k - (views.length - 1) / 2) * 170, y + 76)).join('') + T(x + wide / 2, y + 170, esc(called), { f: name.font, s: 20, w: name.weight, a: 'middle', c: `${role}-text` }); }).join('');
+      const swatches = chips.map(([role, use], i) => { const x = 30 + (i % 3) * 410, y = 110 + rows * high + Math.floor(i / 3) * 62; return rect(x, y, 86, 44, role, 'outline') + T(x + 43, y + 29, 'Aa', { f: name.font, s: 20, w: name.weight, a: 'middle', c: `on-${role}` }) + T(x + 100, y + 18, esc(role), { f: name.font, s: 18, w: name.weight, c: `${role}-text` }) + T(x + 100, y + 40, esc(use.length > 40 ? `${use.slice(0, 39)}…` : use), { s: 14, c: 'muted' }); }).join('');
+      return svg(1280, H, esc(title), rect(0, 0, 1280, H, 'bg') + T(30, 48, esc(title), { f: name.font, s: 28, w: name.weight }) + cells + swatches);
+    } finally { undo(); }
+  }
+
+  /** Puts a picture on the stage and gives its size. A step of 'all' is every step on one sheet. */
+  async function show(d: Doc, o: Look & { all?: boolean }, scenes?: Scenes) {
+    const stage = document.getElementById('stage')!, s = strip(d); stage.className = ''; trial.textContent = '';
+    await prepare(o.theme);
+    if (kindOf(d) === 'kit') { trial.textContent = tokens(dye(source, d as OwnKit)).css(); stage.innerHTML = sample(d as OwnKit, o.lang, o.step); await document.fonts.ready; const { width, height } = stage.querySelector('svg')!.viewBox.baseVal; return { width, height, alt: d.title }; }
+    let frames: string[], alt: string;
+    if (kindOf(d) === 'deck') {
+      const play = talk(scenes).show(s as any as Deck, true); alt = play.title; frames = play.slides.flatMap(x => x.stops.map(n => x.film.frame(x.film.beats[n].rest, !!o.tall)));
+      if (!o.all) { stage.innerHTML = frames.at((o.step || 0) - 1)!; await document.fonts.ready; const { W, H } = size(!!o.tall); return { width: W, height: H, alt: stage.querySelector('svg')!.getAttribute('aria-label') }; }
+    } else {
+      page.put(s); alt = s.alt;
+      if (!o.all) return page.still({ step: o.step ?? 0, tall: o.tall, caption: o.caption });
+      const film = kit.sceneFilm(s); frames = film.beats.map((b: any) => film.frame(b.rest, !!o.tall));
+    }
+    const width = 1280, one = (width - 24) / 2, { W, H } = size(!!o.tall), rows = Math.ceil(frames.length / 2);
+    stage.className = 'sheet'; stage.innerHTML = frames.join('');
+    await document.fonts.ready;
+    return { width, height: Math.ceil(rows * one * H / W + (rows + 1) * 8), alt };
+  }
+
+  const about = extra.kit && told(extra.kit, extra.lang);
+  /** What there is to draw with. */
+  const describe = () => ({
+    ...about ? { title: about.title, about: about.about, base: extra.kit!.base } : { title: pack.title }, lang: style.lang,
+    sections: about && Object.keys(about.sections).length ? Object.entries(about.sections).map(([section, s]) => ({ section, ...s })) : undefined,
+    parts: Object.entries(style.parts).map(([kind, [name, role, use]]) => ({ kind, name, role, use, section: extra.kit?.parts?.[kind]?.section })), problems: lacking.length ? lacking : undefined,
+    arrows: Object.entries(style.arrows).map(([kind, a]) => ({ kind, name: a.name })),
+    roles: roles.map(role => ({ role, use: about?.colours[role] ?? (extra.words?.[extra.lang ?? 'en'] ?? extra.words?.[langOf(extra.lang)])?.colours?.[role] ?? own.colours.find(c => c.name === role)?.usage })),
+    views: Object.entries(style.views).map(([view, v]) => ({ view, backgrounds: ['plain', ...v.backgrounds] })),
+    layouts: Object.keys(style.slides), guide,
+  });
+
+  /** Gets a scene ready to be filmed, and says how long it is and when its steps are. */
+  async function film(d: Doc, theme: string) { document.getElementById('stage')!.className = ''; await prepare(theme); page.put(strip(d)); const f = kit.sceneFilm(strip(d)); return { seconds: f.end, steps: f.beats.map((b: any) => b.from) }; }
+
+  /** What to keep when a scene is saved. One that breaks the format stays as it is, and its check says why. */
+  const finish = (d: Doc) => { try { return shape(formats[kindOf(d)], d).length ? { doc: d, placed: [] } : { doc: settle(d), placed: homeless(d) }; } catch { return { doc: d, placed: [] }; } };
+
+  return { check, finish, blocked, film, kind: kindOf, css: () => `${own.css()}\n${css}`, outline, show, describe, schema: (k: Kind) => formats[k], svg: () => page.svgFile() };
+}

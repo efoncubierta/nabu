@@ -1,0 +1,478 @@
+import { type Box, type Track, faded, caption as lines, inside, letters, size, spread, track, wide } from './boxes.ts';
+import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg } from './draw.ts';
+import { type Functions, type Maths, type Num, type Scope, type Values, between, compile, lay, num, reserved, roles, scope, signature, spoken, sums, written } from './maths.ts';
+import { type P3, behind, corners, heightAt, look, patches, survey } from './space.ts';
+import type { DialState, Thing, Viewer } from './player.ts';
+import type { FrameOptions } from './scene.ts';
+import { type Code, type Finding, said } from './problems.ts';
+import type { Style } from './style.ts';
+
+/**
+ * Boards: maths described as data. Equations, axes, curves, vectors and grids, tied to a few
+ * named values. A step changes a value, and everything that uses it moves.
+ */
+
+/** Across and down, in pixels. */
+type At = [x: number, y: number];
+type Shown = { id: string; /** What it is called, for a viewer who chooses it. */ name: string; about: string };
+type Drawn = { /** The id of the axes or the space it is drawn on. */ on: string; role: string; label?: Maths; /** Moves the label from its place beside the end, in pixels. */ nudge?: At };
+
+/** Two sums on axes, three in a space. */
+export type Spot = [Num, Num] | [Num, Num, Num];
+
+export interface Axes extends Shown { kind: 'axes'; /** Top left corner and size, in pixels. */ at: At; size: At; x: [from: number, to: number]; y: [from: number, to: number]; /** Distance between numbers. 0 for none. */ ticks?: At; labels?: [x: string, y: string] }
+/** A box of space, seen by a camera. turn, tilt and lens can use the values, so a step or a slider can move the camera. */
+export interface Space extends Shown {
+  kind: 'space'; at: At; size: At;
+  /** Across, deep and up. A unit has the same length in all three. */
+  x: [from: number, to: number]; y: [from: number, to: number]; z: [from: number, to: number];
+  /** Degrees round the space. 0 looks along y, so y can't be seen. */ turn?: Num;
+  /** Degrees above the floor. */ tilt?: Num;
+  /** 0 is flat, 0.1 a calm lens. Not much more, or it bends. */ lens?: Num;
+  /** Distance between the lines on the floor. */ tick?: number;
+  /** Only the floor, without the box around it. */ open?: boolean;
+  /** What across, deep and up are called. They keep to the edges nearest the viewer. One letter looks as it does in an equation. */ labels?: [x: string, y: string, z: string];
+}
+export interface Curve extends Shown, Drawn { kind: 'curve'; /** A sum of x and the values. */ y: Num; from?: Num; to?: Num }
+export interface Vector extends Shown, Drawn { kind: 'vector'; from?: Spot; to: Spot; /** The id of a grid that carries it along. */ by?: string }
+export interface Dot extends Shown, Drawn { kind: 'dot'; at: Spot; by?: string }
+/** A straight line between two places. */
+export interface Line extends Shown, Drawn { kind: 'line'; from: Spot; to: Spot }
+/** The way of a moving point: two or three sums of t and the values. */
+export interface Path extends Shown, Drawn { kind: 'path'; at: Spot; from?: Num; to: Num }
+/** Ground over the floor of a space. What is behind a hill is drawn faintly, so it is never lost. */
+export interface Surface extends Shown { kind: 'surface'; on: string; role: string; /** Its height: a sum of x, y and the values. */ z: Num; /** How many cells along each side. */ cells?: number }
+/** The arc between two directions, in radians from the x axis. */
+export interface Arc extends Shown, Drawn { kind: 'arc'; from: Num; to: Num; radius: number }
+/** One bar for each name, at 1, 2, 3 along the x axis. */
+export interface Bars extends Shown { kind: 'bars'; on: string; role: string; /** Written under the bars. */ names: string[]; /** A sum of i, the number of the bar, and the values. */ y: Num; /** Writes each bar's number on it. */ digits?: number; unit?: string; /** What to write, if it isn't y itself: the same number in other units. */ write?: Num }
+/** The ground between a curve and a base, which is zero unless it says otherwise. The label goes in the middle. */
+export interface Area extends Shown, Drawn { kind: 'area'; y: Num; base?: Num; from?: Num; to?: Num }
+/** A grid that a matrix can bend. Its columns are where the two unit arrows land. */
+export interface Grid extends Shown { kind: 'grid'; on: string; matrix?: [[Num, Num], [Num, Num]] }
+export interface Equation extends Shown { kind: 'equation'; /** Its middle, on the baseline. */ at: At; size?: number; is: Maths }
+export type Item = Axes | Space | Line | Path | Surface | Curve | Vector | Dot | Arc | Bars | Area | Grid | Equation;
+
+export interface BoardStep {
+  name?: string; say?: string[]; show?: string[]; hide?: string[]; highlight?: string[];
+  /** New values, or sums that work them out from the old ones. Everything that uses them moves. */
+  set?: Record<string, Num>;
+  /** New equations, by id. Terms with the same id move to their new place. */
+  write?: Record<string, Maths>;
+  hold?: number;
+}
+/** A value that viewers can move with a slider. Pictures and video never show it. */
+export interface Dial {
+  /** What the slider is called. */ name: string;
+  /** The item it belongs to. The slider works while that is on screen. */ with: string;
+  from: number; to: number; step: number;
+  digits?: number; unit?: string; role?: string;
+  /** Dragging sideways on the picture moves it too. 'round' starts again after the end, for a full turn. */ drag?: true | 'round';
+  /** Takes the place of the step's caption once it moves, so it has to be true everywhere on the slider. */
+  say: string[];
+}
+export interface Board {
+  id: string; alt: string; view?: string; background?: string;
+  values?: Values;
+  /** Functions of its own, such as 'loss(x)': '(x - 2) ^ 2'. */
+  functions?: Functions;
+  /** Values a viewer can move, by name. */
+  dials?: Record<string, Dial>;
+  /** Drawn in this order. */
+  items: Item[];
+  steps: BoardStep[];
+  /** Where axes and equations go in the portrait version. */
+  tall: Record<string, { at?: At; size?: At | number; /** Moves its label there, instead of the nudge of the wide version. */ nudge?: At }>;
+}
+
+type Plan = { end: number; beats: { from: number; rest: number; name?: string; say: string[] }[]; on: Record<string, Track>; dim: Record<string, Track>; values: Record<string, Track>; writes: { id: string; t: number; to: Maths }[] };
+/** How much is left of something behind a hill. */
+const GHOST = .3;
+const ORDER = { axes: 0, space: 0, line: 2.5, path: 2.5, surface: 1.6, grid: 1, area: 1.5, bars: 2, curve: 2, arc: 2, vector: 3, dot: 4, equation: 5 };
+
+export function board(style: Style) {
+  const M = style.motion, B = style.board, { say: SAY, label: LABEL, maths: MATHS } = style.letters, everyRole = new Set([...Object.values(style.parts).map(p => p[1]), ...style.roles ?? []]);
+  const viewOf = (s: Board) => style.views[s.view ?? Object.keys(style.views)[0]];
+
+  function validate(s: Board): string[] {
+    const out: string[] = [], ids = new Map(s.items.map(i => [i.id, i])), values = new Set(Object.keys(s.values ?? {})), made = new Map<string, number>();
+    const sum = (n: Num | undefined, who: string, more: string[] = []) => { if (typeof n !== 'string') return; try { for (const u of compile(n).uses) if (u.endsWith('()') ? !made.has(u) : !values.has(u) && !more.includes(u)) out.push(`${who} uses ${u}, which ${u.endsWith('()') ? 'is not defined' : 'has no value'}`); } catch (e) { out.push(`${who}: ${(e as Error).message}`); } };
+    const maths = (m: Maths | undefined, who: string) => { if (m === undefined) return; sums(m).forEach(n => sum(n, who)); for (const r of roles(m)) if (!everyRole.has(r)) out.push(`${who} has an unknown role ${r}`); };
+    for (const [f, body] of Object.entries(s.functions ?? {})) try {
+      const { name, takes } = signature(f); if (values.has(name) || made.has(`${name}()`) || [name, ...takes].some(reserved)) out.push(`the function ${f} uses a name that is taken`);
+      sum(body, `the function ${f}`, takes); made.set(`${name}()`, takes.length);
+    } catch (e) { out.push((e as Error).message); }
+    if (!s.alt) out.push('no alt text');
+    if (ids.size < s.items.length) out.push('two things have the same id');
+    if (!viewOf(s)) return [...out, `there is no view called ${s.view}`];
+    if (s.background && s.background !== 'plain' && !viewOf(s).backgrounds.includes(s.background)) out.push(`there is no background called ${s.background}`);
+    for (const i of s.items) {
+      if (!i.name || !i.about) out.push(`${i.id} needs a name and an about`);
+      if ('on' in i) {
+        const under = ids.get(i.on)?.kind, deep = under === 'space';
+        if (deep ? !['dot', 'line', 'vector', 'path', 'surface'].includes(i.kind) : under !== 'axes') out.push(deep ? `${i.id} can't be in a space: only dots, lines, vectors, paths and surfaces can` : `${i.id} is on ${i.on}, which is not a set of axes`);
+        if (!deep && i.kind === 'surface') out.push(`${i.id} needs a space`);
+        for (const p of i.kind === 'dot' || i.kind === 'path' ? [i.at] : i.kind === 'line' || i.kind === 'vector' ? [i.from, i.to] : []) if (p && p.length !== (deep ? 3 : 2)) out.push(`${i.id} needs ${deep ? 'three numbers in a space' : 'two numbers on axes'}`);
+        if (deep && 'by' in i && i.by) out.push(`${i.id} can't be carried by a grid in a space`);
+      }
+      if (i.kind === 'space') { sum(i.turn, i.id); sum(i.tilt, i.id); sum(i.lens, i.id); for (const r of [i.x, i.y, i.z]) if (!(r[0] < r[1])) out.push(`${i.id} has a side with no length`); if (i.labels && (i.labels.length !== 3 || i.labels.some(l => !l))) out.push(`${i.id} needs three labels`); }
+      if ('by' in i && i.by && ids.get(i.by)?.kind !== 'grid') out.push(`${i.id} is carried by ${i.by}, which is not a grid`);
+      if ('role' in i && !everyRole.has(i.role)) out.push(`${i.id} has an unknown role ${i.role}`);
+      if ('label' in i) maths(i.label, i.id);
+      if (i.kind === 'curve') { sum(i.y, i.id, ['x']); sum(i.from, i.id); sum(i.to, i.id); }
+      if (i.kind === 'bars') { sum(i.y, i.id, ['i']); sum(i.write, i.id, ['i']); if (!i.names.length) out.push(`${i.id} has no bars`); }
+      if (i.kind === 'area') { sum(i.y, i.id, ['x']); sum(i.base, i.id, ['x']); sum(i.from, i.id); sum(i.to, i.id); }
+      if (i.kind === 'vector' || i.kind === 'line') [...(i.from ?? []), ...i.to].forEach(n => sum(n, i.id));
+      if (i.kind === 'surface') { sum(i.z, i.id, ['x', 'y']); if (i.cells !== undefined && !(i.cells >= 4 && i.cells <= 60)) out.push(`${i.id} needs from 4 to 60 cells`); }
+      if (i.kind === 'path') { i.at.forEach(n => sum(n, i.id, ['t'])); sum(i.from, i.id); sum(i.to, i.id); }
+      if (i.kind === 'dot') i.at.forEach(n => sum(n, i.id));
+      if (i.kind === 'arc') { sum(i.from, i.id); sum(i.to, i.id); }
+      if (i.kind === 'grid') i.matrix?.flat().forEach(n => sum(n, i.id));
+      if (i.kind === 'equation') maths(i.is, i.id);
+      if ((i.kind === 'axes' || i.kind === 'space' || i.kind === 'equation') && !s.tall[i.id]) out.push(`${i.id} has no place in the tall version`);
+    }
+    for (const [v, d] of Object.entries(s.dials ?? {})) {
+      const who = `the slider for ${v}`;
+      if (!values.has(v)) out.push(`${who} moves nothing: ${v} has no value`);
+      if (!ids.has(d.with)) out.push(`${who} goes with ${d.with}, which is not an item; "with" is the id of what has to be on screen for the slider to work`);
+      if (!d.name) out.push(`${who} needs a name`);
+      if (!(d.from < d.to && d.step > 0 && d.step <= d.to - d.from)) out.push(`${who} has nowhere to go`);
+      if (d.role && !everyRole.has(d.role)) out.push(`${who} has an unknown role ${d.role}`);
+      if (!d.say?.length || d.say.length > 2) out.push(`${who} needs a caption of one or two lines`);
+    }
+    s.steps.forEach((q, n) => {
+      const who = `step ${n + 1}`;
+      if (q.name && s.steps.findIndex(x => x.name === q.name) < n) out.push(`two steps are called ${q.name}`);
+      for (const id of [...(q.show ?? []), ...(q.hide ?? []), ...(q.highlight ?? [])]) if (!ids.has(id)) out.push(`${who} mentions ${id}, which does not exist`);
+      for (const [v, n] of Object.entries(q.set ?? {})) { if (!values.has(v)) out.push(`${who} sets ${v}, which has no value`); sum(n, who); }
+      for (const [id, m] of Object.entries(q.write ?? {})) { if (ids.get(id)?.kind !== 'equation') out.push(`${who} writes ${id}, which is not an equation`); maths(m, `${who}, ${id}`); }
+      if ((q.say ?? []).length > 2) out.push(`${who} has more than two caption lines`);
+    });
+    return out;
+  }
+
+  const plans = new WeakMap<Board, Plan>();
+  /** Within a step: things leave, then arrive one by one, then change. */
+  function plan(s: Board): Plan {
+    const old = plans.get(s); if (old) return old;
+    const wrong = validate(s); if (wrong.length) throw new Error(`Scene ${s.id}: ${wrong.join('; ')}`);
+    const p: Plan = { end: 0, beats: [], on: {}, dim: {}, values: {}, writes: [] }, first = new Map<string, 'show' | 'hide'>();
+    for (const q of s.steps) { for (const id of q.show ?? []) if (!first.has(id)) first.set(id, 'show'); for (const id of q.hide ?? []) if (!first.has(id)) first.set(id, 'hide'); }
+    const vis: Record<string, boolean> = {};
+    for (const { id } of s.items) { vis[id] = first.get(id) !== 'show'; p.on[id] = { start: vis[id] ? 1 : 0, keys: [] }; p.dim[id] = { start: 0, keys: [] }; }
+    const now = { ...s.values }; for (const [k, n] of Object.entries(now)) p.values[k] = { start: n, keys: [] };
+    let t = 0, dimmed = new Set<string>();
+    s.steps.forEach((q, i) => {
+      const from = t; let at = from + (i ? .2 : .3);
+      const gone = (q.hide ?? []).filter(id => vis[id]), fresh = (q.show ?? []).filter(id => !vis[id]);
+      for (const id of gone) { vis[id] = false; p.on[id].keys.push({ t: at, dur: M.fall, to: 0 }); } if (gone.length) at += M.fall;
+      const long = (id: string) => ['curve', 'grid', 'bars', 'area', 'surface', 'path'].includes(s.items.find(x => x.id === id)!.kind) ? M.change : M.grow;
+      for (const id of fresh) { vis[id] = true; p.on[id].keys.push({ t: at, dur: long(id), to: 1 }); at += long(id) * .8; }
+      const old = scope(s.functions, now), set = Object.entries(q.set ?? {}).map(([k, n]) => [k, num(n, old)] as const).filter(([k, n]) => now[k] !== n), write = Object.entries(q.write ?? {});
+      for (const [k, n] of set) { now[k] = n; p.values[k].keys.push({ t: at, dur: M.change, to: n }); }
+      for (const [id, to] of write) p.writes.push({ id, t: at, to });
+      if (set.length || write.length) at += M.change;
+      const focus = new Set(q.highlight ?? []), back = new Set(focus.size ? s.items.map(x => x.id).filter(id => !focus.has(id)) : []);
+      for (const { id } of s.items) if (back.has(id) !== dimmed.has(id)) p.dim[id].keys.push({ t: from + .2, dur: M.grow, to: back.has(id) ? 1 : 0 });
+      dimmed = back;
+      t = from + Math.max(q.hold ?? M.beat, at - from + 1.5);
+      p.beats.push({ from, rest: t - .05, name: q.name, say: q.say ?? [] });
+    });
+    p.end = t; plans.set(s, p); return p;
+  }
+
+  type State = { on: Record<string, number>; dim: Record<string, number>; v: Scope; eq: Record<string, { a: Maths; b: Maths; k: number }> };
+  function stateAt(s: Board, t: number, moved: Record<string, number> = {}): State {
+    const p = plan(s), all = (r: Record<string, Track>) => Object.fromEntries(Object.entries(r).map(([k, x]) => [k, track(x, t)])), st: State = { on: all(p.on), dim: all(p.dim), v: scope(s.functions, { ...all(p.values), ...within(s, moved) }), eq: {} };
+    for (const i of s.items) if (i.kind === 'equation') st.eq[i.id] = { a: i.is, b: i.is, k: 1 };
+    for (const w of p.writes) if (t > w.t) st.eq[w.id] = { a: st.eq[w.id].b, b: w.to, k: ease((t - w.t) / M.change) };
+    return st;
+  }
+
+  /** What a viewer moved, if it can be moved, and no further than it goes. */
+  const within = (s: Board, moved: Record<string, number> = {}) => Object.fromEntries(Object.entries(moved).flatMap(([k, n]) => { const d = s.dials?.[k]; return d ? [[k, Math.max(d.from, Math.min(d.to, n))]] : []; }));
+  const dials = (s: Board, t: number, moved?: Record<string, number>): DialState[] => {
+    const st = stateAt(s, t, moved);
+    return Object.entries(s.dials ?? {}).map(([value, d]) => { const at = num(value, st.v); return { value, name: d.name, role: d.role, from: d.from, to: d.to, step: d.step, drag: d.drag, at, text: written(at, d.digits ?? 0, d.unit, MATHS.comma), on: st.on[d.with] > 0 }; });
+  };
+
+  /** The pieces of a line that are inside a frame. */
+  function clip(pts: P[], x0: number, y0: number, x1: number, y1: number): P[][] {
+    const out: P[][] = []; let run: P[] = [];
+    const end = () => { if (run.length > 1) out.push(run); run = []; };
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1], pts[i]], d = [b[0] - a[0], b[1] - a[1]]; let lo = 0, hi = 1;
+      for (const [p, q] of [[-d[0], a[0] - x0], [d[0], x1 - a[0]], [-d[1], a[1] - y0], [d[1], y1 - a[1]]]) { if (p === 0) { if (!(q >= 0)) hi = -1; } else if (p < 0) lo = Math.max(lo, q / p); else if (p > 0) hi = Math.min(hi, q / p); else hi = -1; }
+      if (!(lo < hi)) { end(); continue; }
+      const at = (k: number): P => [a[0] + d[0] * k, a[1] + d[1] * k];
+      if (lo > 0 || !run.length) { end(); run = [at(lo)]; }
+      run.push(at(hi)); if (hi < 1) end();
+    }
+    end(); return out;
+  }
+  /** The first part of some lines, by length. */
+  const share = (all: P[][], on: number): P[][] => {
+    if (on >= 1) return all;
+    let left = on * all.reduce((a, l) => a + even(l, 4).L, 0); const out: P[][] = [];
+    for (const l of all) { const e = even(l, 2), n = Math.floor(left / (e.L / (e.length - 1))); left -= e.L; if (n >= 2) out.push(e.slice(0, Math.min(e.length, n + 1))); if (left <= 0) break; }
+    return out;
+  };
+
+  /** Everything on screen at one moment: the markup, and the boxes the checker looks at. */
+  function place(s: Board, st: State, tall: boolean, viewer?: Viewer) {
+    const Z = size(tall), boxes: Box[] = [], v = st.v, drawn: [number, string][] = [];
+    const spot = (i: Axes | Space | Equation) => ({ at: i.at, size: i.size, ...(tall ? s.tall[i.id] : {}) });
+    const frames = new Map(s.items.flatMap(i => {
+      if (i.kind !== 'axes') return [];
+      const { at, size: [w, h] } = spot(i) as { at: At; size: At }, to = (x: number, y: number): P => [at[0] + (x - i.x[0]) / (i.x[1] - i.x[0]) * w, at[1] + h - (y - i.y[0]) / (i.y[1] - i.y[0]) * h];
+      return [[i.id, { i, to, x0: at[0], y0: at[1], x1: at[0] + w, y1: at[1] + h }] as const];
+    }));
+    const spaces = new Map(s.items.flatMap(i => {
+      if (i.kind !== 'space') return [];
+      const { at, size: z } = spot(i) as { at: At; size: At }, tilt = num(i.tilt ?? 20, v);
+      return [[i.id, { i, tilt, ...look([i.x, i.y, i.z], at, z, { turn: num(i.turn ?? 30, v), tilt, lens: num(i.lens ?? .1, v) }) }] as const];
+    }));
+    const three = (p: Spot) => p.map(n => num(n, v)) as P3;
+    // Ground comes up out of the floor.
+    const grounds = s.items.flatMap(i => { const f = i.kind === 'surface' && st.on[i.id] > 0 && spaces.get(i.on); return f ? [{ id: i.id, on: i.on, ...land(i as Surface, f.i, v, st.on[i.id]) }] : []; });
+    const hidden = (on: string, p: P3) => grounds.some(g => g.on === on && behind(g, spaces.get(on)!, p));
+    /** How much of a ball is behind a hill, from 0 to 1, so that it fades as it goes. */
+    const lost = (on: string, p: P3) => { const { x } = spaces.get(on)!.i, r = (x[1] - x[0]) * .04; return [0, .25, .5, .75, 1].filter(k => hidden(on, [p[0], p[1], p[2] + r * k])).length / 5; };
+    /** The floor, or the ground if there is some below a point. */
+    const under = (on: string, [x, y, z]: P3, floor: number) => Math.max(floor, ...grounds.flatMap(g => { const h = g.on === on ? heightAt(g, x, y) : undefined; return h !== undefined && h <= z + (g.x[1] - g.x[0]) * .02 ? [Math.min(h, z)] : []; }));
+    /** A line in a space, with the pieces behind a hill drawn faintly. */
+    const through = (on: string, pts: P3[], draw: (l: P[]) => string) => {
+      const page = pts.map(p => spaces.get(on)!.see(p).at); if (!grounds.some(g => g.on === on)) return draw(page);
+      const lost = pts.map(p => hidden(on, p)), runs: [boolean, P[]][] = []; let from = 0;
+      for (let k = 1; k <= pts.length; k++) if (k === pts.length || lost[k] !== lost[from]) { runs.push([lost[from], page.slice(from, Math.min(k + 1, pts.length))]); from = k; }
+      return runs.sort((a, b) => Number(b[0]) - Number(a[0])).filter(r => r[1].length > 1).map(([l, r]) => faded(l ? GHOST : 1, 0)(draw(r))).join('');
+    };
+    const bend = (id: string | undefined, [x, y]: P): P => { const g = s.items.find(i => i.id === id) as Grid | undefined; if (!g?.matrix) return [x, y]; const [[a, b], [c, d]] = g.matrix.map(r => r.map(n => num(n, v))); return [a * x + b * y, c * x + d * y]; };
+    /** An equation or a label. middle is where on the page its middle, left or right end goes. */
+    const write = (id: string, eq: { a: Maths; b: Maths; k: number }, px: number, [x, y]: P, anchor: number, colour: string, halo: boolean) => {
+      const a = lay(eq.a, px, v, MATHS), b = eq.a === eq.b ? a : lay(eq.b, px, v, MATHS), w = mixed(a.w, b.w, eq.k), left = x - w * anchor;
+      const art = between(a, b, eq.k).map(({ mark: m, on }) => {
+        const c = m.role ? `${m.role}-text` : colour, g = 'text' in m ? T(left + m.x, y + m.y, esc(m.text), { f: MATHS.font, s: Math.round(m.px * 100) / 100, w: MATHS.weight, c, halo: halo ? 'bg' : undefined }) : B.stroke(m.path.map(q => [left + m.x + q[0], y + m.y + q[1]]), px, c);
+        return on < 1 ? `<g opacity="${Math.round(on * 100) / 100}">${g}</g>` : g;
+      }).join('');
+      const up = mixed(a.up, b.up, eq.k), down = mixed(a.down, b.down, eq.k), points: P[] = [[left, y - up], [left + w, y - up], [left + w, y + down], [left, y + down]];
+      return { art, points };
+    };
+    const words = (what: string, owner: string, x: number, y: number, text: string, px: number, a: 'start' | 'middle' | 'end') => {
+      const w = wide(text, px, LABEL), l = a === 'end' ? x - w : a === 'middle' ? x - w / 2 : x;
+      boxes.push({ what, owner, kind: 'text', points: [[l, y - px * .75], [l + w, y - px * .75], [l + w, y + px * .22], [l, y + px * .22]] });
+      return T(x, y, esc(text), { f: LABEL.font, s: px, w: LABEL.weight, c: 'muted', a, halo: 'bg' });
+    };
+    /** The name of a thing, with its numbers if it writes any. */
+    const heard = (i: Item) => i.kind === 'equation' ? `${i.name}: ${spoken(st.eq[i.id].b, v, MATHS.comma)}` : i.kind === 'bars' && i.digits !== undefined ? `${i.name}: ${i.names.map((n, k) => `${n} ${written(num(i.write ?? i.y, { ...v, i: k + 1 }), i.digits!, i.unit, MATHS.comma)}`).join(', ')}` : i.name;
+    const button = (i: Item, art: string, area: string) => {
+      const show = faded(1, st.dim[i.id])(art);
+      return viewer ? `<g data-id="${esc(i.id)}" role="button" tabindex="0" aria-pressed="${viewer.chosen === i.id}" aria-label="${esc(heard(i))}">${area}${show}</g>` : show;
+    };
+    const band = (ls: P[][]) => `<path d="${ls.map(l => dPath(l)).join('')}" fill="none" stroke="none" stroke-width="${tall ? 44 : 32}" pointer-events="stroke"/>`, block = (p: P[]) => `<path d="${dPath(p, null, true)}" fill="none" pointer-events="all"/>`;
+
+    for (const i of s.items) {
+      const on = st.on[i.id]; if (on <= 0) continue;
+      const late = clamp(on * 2 - 1), soft = faded(on, 0), px = Z.label * 1.35;
+      let art = '', area = '', order = ORDER[i.kind];
+      const line = (what: string, ls: P[][]) => { for (const l of ls) boxes.push({ what, owner: i.id, kind: 'path', points: even(l, 6) }); area += band(ls); };
+      const name = (d: Drawn, at: P, dir: P) => {
+        if (!d.label || late <= 0) return;
+        const n = (tall && s.tall[i.id]?.nudge) || d.nudge || [0, 0], anchor = dir[0] > .35 ? 0 : dir[0] < -.35 ? 1 : .5, w = write(i.id, { a: d.label, b: d.label, k: 1 }, px, [at[0] + dir[0] * 20 + n[0], at[1] + dir[1] * 20 + px * (dir[1] > .35 ? .74 : dir[1] < -.35 ? -.1 : .28) + n[1]], anchor, `${d.role}-text`, true);
+        boxes.push({ what: `the label of ${i.id}`, owner: i.id, kind: 'text', points: w.points });
+        art += faded(late, 0)(w.art); area += block(w.points);
+      };
+      if (i.kind === 'axes') {
+        const { to, x0, y0, x1, y1 } = frames.get(i.id)!, [ox, oy] = to(clamp0(i.x), clamp0(i.y)), run = 22;
+        const ends: [P, P][] = [[[x0, oy], [x1 + run, oy]], [[ox, y1], [ox, y0 - run]]];
+        for (const [a, b] of ends) { const e: P = [mixed(a[0], b[0], on), mixed(a[1], b[1], on)]; if (on > .1) art += B.axis(a, e); line(`the axes ${i.id}`, [[a, b]]); }
+        const [tx, ty] = i.ticks ?? [0, 0], places = (n: number) => Math.max(0, -Math.floor(Math.log10(n) + 1e-9)), low = Z.label, both = ox > x0 + 4; let marks = '';
+        const each = (step: number, [a, b]: [number, number], fn: (n: number) => void) => { if (step) for (let k = Math.ceil(a / step - 1e-9); k * step <= b + 1e-9; k++) fn(k * step); };
+        each(tx, i.x, n => { const p = to(n, clamp0(i.y)); if (Math.abs(n) < 1e-9 && both) return; marks += B.tick(p, true) + words(`the number ${written(n, places(tx), '', MATHS.comma)} under ${i.id}`, i.id, p[0], p[1] + low + 12, written(n, places(tx), '', MATHS.comma), low, 'middle'); });
+        each(ty, i.y, n => { const p = to(clamp0(i.x), n); if (Math.abs(n) < 1e-9) return; marks += B.tick(p, false) + words(`the number ${written(n, places(ty), '', MATHS.comma)} beside ${i.id}`, i.id, p[0] - 14, p[1] + low * .34, written(n, places(ty), '', MATHS.comma), low, 'end'); });
+        if (i.labels?.[0]) marks += words(`the name of the x axis`, i.id, x1 + run, oy + (tx ? 2 * low + 22 : low + 14), i.labels[0], low, 'end');
+        if (i.labels?.[1]) marks += words(`the name of the y axis`, i.id, ox + 18, y0 - run + low * .6, i.labels[1], low, 'start');
+        if (late > 0) art += faded(late, 0)(marks);
+      } else if (i.kind === 'space') {
+        const { see, tilt } = spaces.get(i.id)!, low = corners([i.x, i.y, i.z], i.z[0]).map(p => see(p).at), high = corners([i.x, i.y, i.z], i.z[1]).map(p => see(p).at), edges: P[][] = low.flatMap((p, k) => [[p, low[(k + 1) % 4]], [high[k], high[(k + 1) % 4]], [p, high[k]]]);
+        if (Math.abs(tilt) > .5) {
+          const step = i.tick ?? (i.x[1] - i.x[0]) / 5; art += B.plane(low);
+          for (const [[a, b], other] of [[i.x, i.y], [i.y, i.x]]) for (let k = a + step; k < b - 1e-9; k += step) art += B.rule(other.map(o => see(a === i.x[0] && other === i.y ? [k, o, i.z[0]] : [o, k, i.z[0]]).at), false);
+        }
+        art = soft(art + (i.open ? '' : edges.map(e => B.rule(e, false)).join(''))); boxes.push({ what: `the space ${i.id}`, owner: i.id, kind: 'edge', points: i.open ? low : [...low, ...high] }); area += block(low) + (i.open ? '' : band(edges));
+        if (i.labels) {
+          const { deep } = spaces.get(i.id)!, low3 = Z.label, call = (what: string, text: string, [x, y]: P, a: 'start' | 'middle' | 'end') => {
+            if ([...text].length > 1) return words(`the name of ${what}`, i.id, x, y, text, low3, a);
+            const w = write(i.id, { a: text, b: text, k: 1 }, px, [x, y], a === 'start' ? 0 : a === 'end' ? 1 : .5, 'muted', true); boxes.push({ what: `the name of ${what}`, owner: i.id, kind: 'text', points: w.points }); return w.art;
+          };
+          const middle: P = [(low[0][0] + low[2][0]) / 2, (low[0][1] + low[2][1]) / 2], c = corners([i.x, i.y, i.z], 0); let names = '';
+          // Corners 0 and 1 end the edge across, 1 and 2 the edge on its right. The other two are opposite.
+          for (const [text, what, near, away] of [[i.labels[0], 'across', [0, 1], [2, 3]], [i.labels[1], 'deep', [1, 2], [3, 0]]] as const) {
+            const far = (e: readonly number[]) => (deep(c[e[0]][0], c[e[0]][1]) + deep(c[e[1]][0], c[e[1]][1])) / 2, gap = far(near) - far(away), [p, q] = (gap <= 0 ? near : away).map(k => low[k]);
+            // Seen end on, an edge changes sides, so its name fades out and comes back on the other one.
+            const there = clamp(Math.abs(gap) / .35); if (there < .02) continue;
+            const m: P = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; let n: P = [-(q[1] - p[1]) / l, (q[0] - p[0]) / l]; if (n[0] * (m[0] - middle[0]) + n[1] * (m[1] - middle[1]) < 0 || (Math.abs(tilt) < .5 && n[1] < 0)) n = [-n[0], -n[1]];
+            names += faded(there, 0)(call(what, text, [m[0] + n[0] * low3 * .8, m[1] + n[1] * low3 * .8 + low3 * (.35 + .4 * n[1])], n[0] > .3 ? 'start' : n[0] < -.3 ? 'end' : 'middle'));
+          }
+          // Up is written over the corner on the left, and away from what stands on the floor. Between two corners it slides from one to the other.
+          const left = Math.min(...low.map(p => p[0])), wide1 = Math.max(...low.map(p => p[0])) - left, pull = low.map(p => clamp(1 - (p[0] - left) / wide1 / .08)), all = pull.reduce((a, b) => a + b, 0), top = high.reduce<P>((a, p, k) => [a[0] + p[0] * pull[k] / all, a[1] + p[1] * pull[k] / all], [0, 0]);
+          if (i.open) names += pull.map((k, n) => k > .02 ? faded(k, 0)(B.rule([low[n], high[n]], true)) : '').join('');
+          names += call('up', i.labels[2], [top[0] + low3 * .3, top[1] - low3 * .6], 'end');
+          if (late > 0) art += faded(late, 0)(names);
+        }
+      } else if ('on' in i && spaces.has(i.on)) {
+        const f = spaces.get(i.on)!;
+        if (i.kind === 'dot') {
+          const p = three(i.at), { at, k, far } = f.see(p), r = 15 * k, floor: P3 = [p[0], p[1], under(i.on, p, f.i.z[0])], foot = f.see(floor).at, w = (f.i.x[1] - f.i.x[0]) * .018; order = 4 - far * .4;
+          // From level with the floor, a line down to it would say nothing.
+          const ring = Array.from({ length: 17 }, (_, n) => f.see([floor[0] + w * Math.cos(n * Math.PI / 8), floor[1] + w * Math.sin(n * Math.PI / 8), floor[2]]).at);
+          art += faded(on * clamp(f.tilt / 12), 0)(f.tilt > .5 ? B.rule([at, foot], true) + B.rule(ring, true) : '') + soft(faded(mixed(1, GHOST, lost(i.on, p)), 0)(B.ball(at, r, i.role)));
+          const box: P[] = [[at[0] - r, at[1] - r], [at[0] + r, at[1] - r], [at[0] + r, at[1] + r], [at[0] - r, at[1] + r]];
+          boxes.push({ what: `the dot ${i.id}`, owner: i.id, kind: 'solid', points: box }); area += block(box.map(q => [at[0] + (q[0] - at[0]) * 1.7, at[1] + (q[1] - at[1]) * 1.7])); name(i, at, [.8, -.6]);
+        } else if (i.kind === 'line' || i.kind === 'vector') {
+          const a = f.see(i.from ? three(i.from) : [0, 0, 0]), b = f.see(three(i.to)), e: P = [mixed(a.at[0], b.at[0], on), mixed(a.at[1], b.at[1], on)], d = Math.hypot(b.at[0] - a.at[0], b.at[1] - a.at[1]); order = 4 - Math.max(a.far, b.far) * .4 - .01;
+          if (i.kind === 'line') art += grounds.some(g => g.on === i.on) ? through(i.on, Array.from({ length: 49 }, (_, k) => three(i.from).map((n, c) => mixed(n, three(i.to)[c], on * k / 48)) as P3), l => B.curve(l, i.role)) : B.curve([a.at, e], i.role); else if (d * on > 24) art += B.vector(a.at, e, i.role);
+          line(`the line ${i.id}`, [[a.at, b.at]]); if (i.kind === 'line') name(i, [(a.at[0] + b.at[0]) / 2, (a.at[1] + b.at[1]) / 2], [0, -1]); else name(i, b.at, d ? [(b.at[0] - a.at[0]) / d, (b.at[1] - a.at[1]) / d] : [1, 0]);
+        } else if (i.kind === 'path') {
+          const pts = way(i, v, on) as P3[], page = pts.map(p => f.see(p).at); if (long(page) > 2) { art += through(i.on, pts, l => B.curve(l, i.role)); line(`the path ${i.id}`, [page]); name(i, page.at(-1)!, [1, 0]); }
+        } else if (i.kind === 'surface') {
+          const g = grounds.find(x => x.id === i.id)!, cells = patches(g, f, f.i.z), rim = [...g.z.keys()].flatMap(k => ([[k, 0], [g.n, k], [k, g.n], [0, k]] as P[]).map(([a, b]) => f.see([mixed(g.x[0], g.x[1], a / g.n), mixed(g.y[0], g.y[1], b / g.n), g.z[a][b]]).at));
+          art += faded(clamp(on * 5), 0)(B.surface(cells, i.role)); boxes.push({ what: `the surface ${i.id}`, owner: i.id, kind: 'edge', points: rim });
+          area += `<path d="${cells.map(c => dPath(c.at, null, true)).join('')}" fill="none" pointer-events="all"/>`;
+        }
+      } else if (i.kind === 'equation') {
+        const w = write(i.id, st.eq[i.id], (spot(i).size as number) ?? (tall ? 52 : 56), spot(i).at, .5, 'ink', true);
+        boxes.push({ what: `the equation ${i.id}`, owner: i.id, kind: 'text', points: w.points }); art += soft(w.art); area += block(w.points);
+      } else {
+        const f = frames.get(i.on)!, inFrame = (l: P[]) => clip(l, f.x0, f.y0, f.x1, f.y1), up = (p: P): P => f.to(p[0], p[1]);
+        if (i.kind === 'grid') {
+          // Enough lines to fill the frame after it has been turned or squashed.
+          const r = Math.ceil(Math.max(...f.i.x.map(Math.abs), ...f.i.y.map(Math.abs))) * 3, all: P[][] = [];
+          for (let k = -r; k <= r; k++) for (const flip of [false, true]) { const ls = inFrame([[-r, k], [r, k]].map(p => up(bend(i.id, flip ? [p[1], p[0]] : p as P)))); if (!ls.length) continue; art += ls.map(l => B.rule(l, k === 0)).join(''); if (k === 0) all.push(...ls); }
+          art = soft(art); area += band(all);
+        } else if (i.kind === 'curve') {
+          const a = i.from === undefined ? f.i.x[0] : num(i.from, v), b = i.to === undefined ? f.i.x[1] : num(i.to, v), pts = Array.from({ length: 241 }, (_, k): P => { const x = mixed(a, b, k / 240); return up([x, num(i.y, { ...v, x })]); });
+          const ls = inFrame(pts), some = share(ls, on); art += some.map(l => B.curve(l, i.role)).join(''); line(`the curve ${i.id}`, ls);
+          const last = ls.at(-1)?.at(-1); if (last) name(i, last, [1, 0]);
+        } else if (i.kind === 'bars') {
+          const low = Z.label, [y0, y1] = f.i.y, floor = up([0, clamp0(f.i.y)])[1]; let marks = '';
+          i.names.forEach((n, k) => {
+            const at = { ...v, i: k + 1 }, y = num(i.y, at), a = up([k + 1 - .34, 0])[0], b = up([k + 1 + .34, 0])[0], end = up([0, Math.max(y0, Math.min(y1, y * on))])[1], top = Math.min(end, floor), h = Math.abs(end - floor), mid = (a + b) / 2;
+            if (h > .5) { art += B.bar(a, top, b - a, h, i.role); boxes.push({ what: `the bar ${n}`, owner: i.id, kind: 'solid', points: [[a, top], [b, top], [b, top + h], [a, top + h]] }); }
+            boxes.push({ what: `the end of the bar ${n}`, owner: i.id, kind: 'head', points: [up([k + 1, y])] });
+            area += block([[a, top - 2 * low], [b, top - 2 * low], [b, floor + 2 * low], [a, floor + 2 * low]]);
+            marks += words(`the name ${n}`, i.id, mid, floor + low + 12, n, low, 'middle');
+            if (i.digits === undefined) return;
+            const m = { value: num(i.write ?? i.y, at), digits: i.digits, unit: i.unit }, w = write(i.id, { a: m, b: m, k: 1 }, px, [mid, y < 0 ? end + px * .74 + 10 : end - 12], .5, `${i.role}-text`, true);
+            boxes.push({ what: `the number on the bar ${n}`, owner: i.id, kind: 'text', points: w.points }); marks += w.art;
+          });
+          if (late > 0) art += faded(late, 0)(marks);
+        } else if (i.kind === 'area') {
+          const [x0, x1] = f.i.x, a = Math.max(x0, i.from === undefined ? x0 : num(i.from, v)), b = Math.min(x1, i.to === undefined ? x1 : num(i.to, v)), hold = ([x, y]: P): P => [x, Math.max(f.y0, Math.min(f.y1, y))];
+          const edge = (y: Num, share: number) => Array.from({ length: 121 }, (_, k): P => { const x = mixed(a, a + (b - a) * share, k / 120); return hold(up([x, num(y, { ...v, x })])); });
+          if (b > a) {
+            const top = edge(i.y, 1), bottom = edge(i.base ?? 0, 1); art += B.area(edge(i.y, on), edge(i.base ?? 0, on), i.role);
+            line(`the edge of ${i.id}`, [top, bottom]); area += block([...top, ...bottom.reverse()]); bottom.reverse();
+            if (i.label && late > 0) {
+              // The middle of the ground, by weight.
+              let all = 0, x = 0, y = 0; top.forEach((p, k) => { const h = Math.abs(bottom[k][1] - p[1]); all += h; x += h * p[0]; y += h * (p[1] + bottom[k][1]) / 2; });
+              const n = (tall && s.tall[i.id]?.nudge) || i.nudge || [0, 0], w = write(i.id, { a: i.label, b: i.label, k: 1 }, px, [(all ? x / all : top[60][0]) + n[0], (all ? y / all : top[60][1]) + px * .28 + n[1]], .5, 'ink', true);
+              boxes.push({ what: `the label of ${i.id}`, owner: i.id, kind: 'text', points: w.points }); art += faded(late, 0)(w.art);
+            }
+          }
+        } else if (i.kind === 'arc') {
+          const a = num(i.from, v), b = num(i.to, v), l = Array.from({ length: 41 }, (_, k): P => { const q = mixed(a, b, k / 40); return up([i.radius * Math.cos(q), i.radius * Math.sin(q)]); }), q = (a + b) / 2;
+          art += share([l], on).map(x => B.curve(x, i.role)).join(''); line(`the arc ${i.id}`, [l]); name(i, l[20], [Math.cos(q), -Math.sin(q)]);
+        } else if (i.kind === 'vector') {
+          const a = up(bend(i.by, (i.from ?? [0, 0]).map(n => num(n, v)) as P)), b = up(bend(i.by, i.to.map(n => num(n, v)) as P)), d = Math.hypot(b[0] - a[0], b[1] - a[1]), dir: P = d ? [(b[0] - a[0]) / d, (b[1] - a[1]) / d] : [1, 0];
+          const e: P = [mixed(a[0], b[0], on), mixed(a[1], b[1], on)]; if (d * on > 24) art += B.vector(a, e, i.role);
+          line(`the arrow ${i.id}`, [[a, b]]); boxes.push({ what: `the end of ${i.id}`, owner: i.id, kind: 'head', points: [b] }); name(i, b, dir);
+        } else if (i.kind === 'path') {
+          const page = way(i, v, on).map(p => up(p as P)), ls = inFrame(page); if (long(page) > 2) { art += ls.map(l => B.curve(l, i.role)).join(''); line(`the path ${i.id}`, ls); const last = ls.at(-1)?.at(-1); if (last) name(i, last, [1, 0]); }
+        } else if (i.kind === 'line') {
+          const a = up(i.from.map(n => num(n, v)) as P), b = up(i.to.map(n => num(n, v)) as P); art += share([[a, b]], on).map(l => B.curve(l, i.role)).join(''); line(`the line ${i.id}`, [[a, b]]); name(i, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [0, -1]);
+        } else if (i.kind === 'dot') {
+          const p = up(bend(i.by, i.at.map(n => num(n, v)) as P)), r = 12;
+          art += soft(B.dot(p, i.role)); const box: P[] = [[p[0] - r, p[1] - r], [p[0] + r, p[1] - r], [p[0] + r, p[1] + r], [p[0] - r, p[1] + r]];
+          boxes.push({ what: `the dot ${i.id}`, owner: i.id, kind: 'solid', points: box }); area += block(box.map(q => [p[0] + (q[0] - p[0]) * 2, p[1] + (q[1] - p[1]) * 2])); name(i, p, [.7, -.7]);
+        }
+      }
+      drawn.push([order, button(i, art, area)]);
+    }
+    return { art: drawn.sort((a, b) => a[0] - b[0]).map(d => d[1]).join(''), boxes };
+  }
+  /** The ground of a surface, as far as it has come up. */
+  function land(i: Surface, f: Space, v: Scope, on: number) { const own: Scope = { ...v }; return survey(f.x, f.y, i.cells ?? 24, (x, y) => { own.x = x; own.y = y; return mixed(f.z[0], num(i.z, own), on); }); }
+  /** Points along a path, as far as it has been walked. */
+  function way(i: Path, v: Scope, on: number): number[][] { const a = num(i.from ?? 0, v), b = mixed(a, num(i.to, v), on), own: Scope = { ...v }; return Array.from({ length: 121 }, (_, k) => { own.t = mixed(a, b, k / 120); return i.at.map(n => num(n, own)); }); }
+  function long(l: P[]) { return l.reduce((d, p, k) => k ? d + Math.hypot(p[0] - l[k - 1][0], p[1] - l[k - 1][1]) : 0, 0); }
+  /** Zero, or the nearest end of the range. */
+  function clamp0([a, b]: [number, number]) { return Math.max(a, Math.min(b, 0)); }
+
+  const thing = (s: Board, t: number, id: string): Thing | undefined => { const i = s.items.find(x => x.id === id); return i && stateAt(s, t).on[id] > 0 ? { id, what: 'part', name: i.name, about: i.about } : undefined; };
+  function spotlight(s: Board, id: string) {
+    const me = s.items.find(i => i.id === id)!, near = (i: Item) => ('on' in i && i.on === id) || ('on' in me && me.on === i.id) || ('by' in i && i.by === id) || ('by' in me && me.by === i.id);
+    return Object.fromEntries(s.items.map(i => [i.id, i.id === id ? 0 : near(i) ? .4 : 1]));
+  }
+  const fits = new WeakMap<Board, Record<string, [number, number]>>();
+  /** For a trimmed still: the top of the drawing and its height, the same in every step. */
+  function trimmed(s: Board, tall: boolean): [number, number] {
+    const all = fits.get(s) ?? {}, key = String(tall); if (all[key]) return all[key];
+    const ys = plan(s).beats.flatMap(b => place(s, stateAt(s, b.rest), tall).boxes.flatMap(x => x.points.map(p => p[1]))), top = Math.floor(Math.min(...ys)) - 28;
+    all[key] = [top, Math.ceil((Math.max(...ys) + 28 - top) / 2) * 2]; fits.set(s, all); return all[key];
+  }
+
+  /** The board at a moment, as SVG. Same board, same time, same picture. */
+  function sceneFrame(s: Board, seconds: number, o: FrameOptions = {}): string {
+    const p = plan(s), t = clamp(seconds / p.end) * p.end, tall = !!o.tall, Z = size(tall), moved = Object.keys(within(s, o.viewer?.values)), st = stateAt(s, t, o.viewer?.values), chosen = o.viewer?.chosen, [top, H] = o.trim ? trimmed(s, tall) : [0, Z.H];
+    if (chosen && st.on[chosen] > 0) st.dim = spotlight(s, chosen);
+    let beat = p.beats[0]; for (const b of p.beats) if (t >= b.from) beat = b;
+    const say = o.caption === false ? '' : lines(moved.length ? s.dials![moved.at(-1)!].say : beat.say, Z.say, SAY, Z.W - Z.sayX - (tall ? 20 : 36), 2).map((l, i) => T(Z.sayX, Z.sayY + i * Z.sayGap, esc(l), { f: SAY.font, s: Z.say, w: SAY.weight, halo: 'bg' })).join('');
+    const live = !!o.viewer && !o.viewer.plain, art = place(s, st, tall, live ? o.viewer : undefined).art, back = s.background && s.background !== 'plain' ? viewOf(s).ground(s.background, { x: 0, y: 0, s: 1 }, Z.W, H) : '';
+    const picture = svg(Z.W, H, esc(s.alt), rect(0, 0, Z.W, H, 'bg') + back + (top ? `<g transform="translate(0 ${f1(-top)})">${art}</g>` : art) + say);
+    return live ? picture.replace('role="img"', 'role="group"') : picture;
+  }
+  const sceneStill = (s: Board, step?: number, o: FrameOptions = {}) => { const b = plan(s).beats; return sceneFrame(s, b[(step ?? b.length) - 1].rest, { caption: false, trim: true, ...o }); };
+
+  /** What a reader would trip over, in every step, wide and tall, and wherever a viewer can leave a slider. */
+  function findings(s: Board): Finding[] {
+    const wrong = validate(s); if (wrong.length) return wrong.map(text => ({ code: 'meaning', text }));
+    const found: Finding[] = [];
+    for (const [v, d] of Object.entries(s.dials ?? {})) if (!plan(s).beats.some(b => stateAt(s, b.rest).on[d.with] > 0)) found.push({ code: 'slider', text: `the slider for ${v} never works, because ${d.with} is never on screen` });
+    for (const tall of [false, true]) plan(s).beats.flatMap((beat, n) => [{ say: beat.say, st: stateAt(s, beat.rest), step: n + 1, with: undefined as string | undefined, round: false }, ...dials(s, beat.rest).filter(d => d.on).flatMap(d => {
+      if (d.at < d.from || d.at > d.to) found.push({ code: 'slider', text: `${d.value} is ${d.at}, which its slider can't reach`, step: n + 1 });
+      return Array.from({ length: 9 }, (_, k) => { const to = Math.round((d.from + (d.to - d.from) * k / 8) * 1000) / 1000; return { say: s.dials![d.value].say, st: stateAt(s, beat.rest, { [d.value]: to }), step: n + 1, with: `${d.value} at ${to}`, round: s.items.some(i => i.kind === 'space' && [i.turn, i.tilt, i.lens].some(x => typeof x === 'string' && compile(x).uses.includes(d.value))) }; });
+    })]).forEach(beat => {
+      const { st } = beat, Z = size(tall), say = (code: Code, text: string, owner?: string) => { found.push({ code, text, owner, layout: tall ? 'tall' : 'wide', step: beat.step, with: beat.with }); }, { boxes } = place(s, st, tall), floor = beat.say.length ? Z.sayY + (lines(beat.say, Z.say, SAY, Z.W - Z.sayX - (tall ? 20 : 36), 2).length - 1) * Z.sayGap + 14 : 0;
+      const room = Z.W - Z.sayX - (tall ? 20 : 36), told = lines(beat.say, Z.say, SAY, room, 2), whole = beat.say.join(' ');
+      if (told.some(l => wide(l, Z.say, SAY) > room)) say('caption', `the caption "${whole}" is too long: it has ${whole.length} letters, and 2 lines of about ${letters(whole, Z.say, SAY, room)} fit`);
+      // A letter nobody measured would be placed by guesswork.
+      const all = s.items.flatMap(i => i.kind === 'equation' ? [st.eq[i.id].b] : 'label' in i && i.label ? [i.label] : []);
+      for (const m of all) for (const k of lay(m, 10, st.v, MATHS).marks) if ('text' in k) for (const c of k.text) if (MATHS.widths[c] === undefined) found.push({ code: 'letter', text: `the style has not measured the letter ${c}, so it may be out of place in labels and equations; use another one there` });
+      for (const i of s.items) {
+        const f = 'on' in i && st.on[i.id] > 0 && s.items.find(x => x.id === i.on);
+        if (!f || f.kind !== 'space') continue;
+        const out = (p: Spot | number[]) => p.some((n, k) => { const [a, b] = [f.x, f.y, f.z][k], q = num(n, st.v), room = (b - a) * 1e-6; return !(q >= a - room && q <= b + room); });
+        if (i.kind === 'surface' ? land(i, f, st.v, 1).z.flat().some(z => out([f.x[0], f.y[0], z])) : (i.kind === 'path' ? way(i, st.v, 1) : i.kind === 'dot' ? [i.at] : i.kind === 'line' || i.kind === 'vector' ? [i.from ?? [0, 0, 0], i.to] : []).some(out)) say('outside', `${i.id} leaves its space`, i.id);
+        // Whoever turns a space may lose sight of something. A step may not.
+        if (i.kind !== 'dot' || beat.round) continue;
+        const lens = look([f.x, f.y, f.z], [0, 0], [1, 1], { turn: num(f.turn ?? 30, st.v), tilt: num(f.tilt ?? 20, st.v), lens: num(f.lens ?? .1, st.v) }), p = i.at.map(n => num(n, st.v)) as P3;
+        for (const g of s.items) if (g.kind === 'surface' && g.on === i.on && st.on[g.id] > 0 && behind(land(g, f, st.v, 1), lens, p)) say('hidden', `${i.id} is hidden behind ${g.id}`, i.id);
+      }
+      const texts = boxes.filter(b => b.kind === 'text');
+      for (const b of boxes) { if (b.points.some(p => p[0] < 6 || p[0] > Z.W - 6 || p[1] > Z.H - 6)) say('outside', `${b.what} leaves the frame`, b.owner); if (b.points.some(p => p[1] < floor)) say('caption', `${b.what} runs into the caption`, b.owner); }
+      for (const b of boxes) if (b.kind === 'head') { const i = s.items.find(x => x.id === b.owner) as Vector, f = s.items.find(x => x.id === i.on) as Axes, { at, size: z } = { at: f.at, size: f.size, ...(tall ? s.tall[f.id] : {}) } as { at: At; size: At }, [x, y] = b.points[0]; if (x < at[0] - 1 || x > at[0] + z[0] + 1 || y < at[1] - 1 || y > at[1] + z[1] + 1) say('outside', `${b.what} leaves its axes`, b.owner); }
+      // Whoever turns a space sees things pass in front of each other. That is what depth looks like.
+      const deep = (id: string) => { const i = s.items.find(x => x.id === id)!; return i.kind === 'space' || 'on' in i && s.items.find(x => x.id === i.on)?.kind === 'space'; }, pass = (a: Box, b: Box) => beat.round && deep(a.owner) && deep(b.owner);
+      texts.forEach((a, k) => {
+        const pts = spread(a);
+        for (const b of texts.slice(k + 1)) if (!pass(a, b) && (pts.some(p => inside(p, b.points)) || spread(b).some(p => inside(p, a.points)))) say('overlap', `${a.what} overlaps ${b.what}`, a.owner);
+        for (const b of boxes) { if (pass(a, b)) continue; if (b.kind === 'path' && b.points.some(p => inside(p, a.points))) say('overlap', `${a.what} sits on ${b.what}`, a.owner); if (b.kind === 'solid' && b.points.some(p => inside(p, a.points))) say('overlap', `${a.what} covers ${b.what}`, a.owner); }
+      });
+    });
+    return found;
+  }
+  const checkScene = (s: Board): string[] => [...new Set(findings(s).map(said))];
+  const sceneFilm = (s: Board) => { const p = plan(s); return { end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, t, id), ...(s.dials ? { dials: (t: number, viewer?: Viewer) => dials(s, t, viewer?.values) } : {}) }; };
+  return { sceneFrame, sceneStill, sceneFilm, checkScene, findings };
+}

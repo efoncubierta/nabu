@@ -1,0 +1,178 @@
+{
+  "id": "one-description",
+  "alt": "Somebody asks an agent for a picture. The agent writes a description. Nabu checks it, and sends it back if something is wrong. If it is right, Nabu draws it.",
+  "nodes": [
+    {
+      "id": "you",
+      "kind": "person",
+      "at": [
+        0,
+        0
+      ],
+      "label": "You",
+      "about": "Whoever has something to explain."
+    },
+    {
+      "id": "agent",
+      "kind": "task",
+      "at": [
+        1,
+        0
+      ],
+      "label": "Agent",
+      "name": "above",
+      "about": "It writes the description. A person can do it too."
+    },
+    {
+      "id": "file",
+      "kind": "note",
+      "at": [
+        2,
+        0
+      ],
+      "label": "Description",
+      "about": "A file in JSON: parts, arrows and steps."
+    },
+    {
+      "id": "check",
+      "kind": "choice",
+      "at": [
+        2,
+        1
+      ],
+      "label": "Check",
+      "about": "Nabu looks at every step, wide and tall."
+    },
+    {
+      "id": "picture",
+      "kind": "result",
+      "at": [
+        3,
+        1
+      ],
+      "label": "Picture",
+      "about": "Also slides, a web page or a video."
+    }
+  ],
+  "edges": [
+    {
+      "id": "ask",
+      "from": "you",
+      "to": "agent",
+      "kind": "flows"
+    },
+    {
+      "id": "write",
+      "from": "agent",
+      "to": "file",
+      "kind": "flows"
+    },
+    {
+      "id": "look",
+      "from": "file",
+      "to": "check",
+      "kind": "flows"
+    },
+    {
+      "id": "again",
+      "from": "check",
+      "to": "agent",
+      "kind": "answers",
+      "bend": "x"
+    },
+    {
+      "id": "draw",
+      "from": "check",
+      "to": "picture",
+      "kind": "becomes"
+    }
+  ],
+  "steps": [
+    {
+      "name": "Ask",
+      "say": [
+        "Say what you want to explain."
+      ],
+      "show": [
+        "you",
+        "agent",
+        "ask"
+      ],
+      "flow": [
+        "ask"
+      ]
+    },
+    {
+      "name": "Describe",
+      "say": [
+        "An agent writes it down:",
+        "what there is, and what happens."
+      ],
+      "show": [
+        "file",
+        "write"
+      ],
+      "flow": [
+        "write"
+      ]
+    },
+    {
+      "name": "Check",
+      "say": [
+        "Is anything in the way, or missing?",
+        "Then it goes back, with the reason."
+      ],
+      "show": [
+        "check",
+        "look",
+        "again"
+      ],
+      "flow": [
+        "look",
+        "again"
+      ]
+    },
+    {
+      "name": "Draw",
+      "say": [
+        "All in order.",
+        "The picture is drawn, step by step."
+      ],
+      "show": [
+        "picture",
+        "draw"
+      ],
+      "flow": [
+        "draw"
+      ]
+    }
+  ],
+  "tall": {
+    "at": {
+      "you": [
+        0,
+        0
+      ],
+      "agent": [
+        1,
+        0
+      ],
+      "file": [
+        2,
+        1
+      ],
+      "check": [
+        1,
+        1
+      ],
+      "picture": [
+        1,
+        2
+      ]
+    },
+    "cell": [
+      240,
+      220
+    ]
+  }
+}

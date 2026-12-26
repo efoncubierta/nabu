@@ -1,0 +1,417 @@
+{
+ "id": "everyday",
+ "title": "Everyday",
+ "about": "Things, places and living beings that everybody knows, to explain anything.",
+ "base": "sketchbook",
+ "by": "Nabu",
+ "colours": {
+  "person": {"light": "#f2a58e", "dark": "#f4af9b", "use": "People, and what they do."},
+  "home": {"light": "#c9a27c", "dark": "#d0ab87", "use": "Buildings and things at home."},
+  "travel": {"light": "#6fa9ea", "dark": "#7cb3ee", "use": "What takes you somewhere."},
+  "living": {"light": "#7dbd68", "dark": "#8ac977", "use": "Plants and animals."},
+  "food": {"light": "#ee7f73", "dark": "#f18d82", "use": "What people eat and drink."},
+  "bright": {"light": "#f5c84a", "dark": "#f6cf5e", "use": "Light, and ideas."}
+ },
+ "parts": {
+  "person": {
+   "name": "Person",
+   "role": "person",
+   "use": "Anybody.",
+   "shapes": [
+    {"kind": "shape", "points": [[-38, 50], [-36, 18], [-20, 2], [20, 2], [36, 18], [38, 50]], "fill": "person", "smooth": true},
+    {"kind": "circle", "at": [0, -24], "r": 24, "fill": "page"}
+   ]
+  },
+  "family": {
+   "name": "Family",
+   "role": "person",
+   "use": "People who live together.",
+   "shapes": [
+    {"kind": "shape", "points": [[-66, 45], [-64, 6], [-52, -10], [-28, -10], [-16, 6], [-14, 45]], "fill": "person", "smooth": true},
+    {"kind": "circle", "at": [-40, -31], "r": 19, "fill": "page"},
+    {"kind": "shape", "points": [[66, 45], [64, 10], [52, -4], [30, -4], [20, 10], [18, 45]], "fill": "person", "smooth": true},
+    {"kind": "circle", "at": [41, -24], "r": 18, "fill": "page"},
+    {"kind": "shape", "points": [[-16, 47], [-14, 32], [-6, 24], [10, 24], [18, 32], [20, 47]], "fill": "bright", "smooth": true},
+    {"kind": "circle", "at": [2, 10], "r": 14, "fill": "page"}
+   ]
+  },
+  "talk": {
+   "name": "Talk",
+   "role": "person",
+   "use": "Somebody says something to somebody.",
+   "shapes": [
+    {"kind": "shape", "points": [[-62, -48], [30, -48], [38, -40], [38, 2], [30, 10], [-26, 10], [-46, 28], [-44, 10], [-62, 10], [-70, 2], [-70, -40]], "fill": "person"},
+    {"kind": "shape", "points": [[-8, 0], [62, 0], [70, 8], [70, 32], [62, 40], [44, 40], [48, 50], [28, 40], [-8, 40], [-16, 32], [-16, 8]], "fill": "page"},
+    {"kind": "line", "points": [[-52, -28], [18, -28]], "thin": true},
+    {"kind": "line", "points": [[-52, -12], [-4, -12]], "thin": true},
+    {"kind": "line", "points": [[2, 20], [52, 20]], "thin": true}
+   ]
+  },
+  "house": {
+   "name": "House",
+   "role": "home",
+   "use": "Where somebody lives.",
+   "shapes": [
+    {"kind": "box", "at": [32, -30], "size": [14, 30], "fill": "home"},
+    {"kind": "box", "at": [0, 20], "size": [96, 60], "round": 2, "fill": "home"},
+    {"kind": "shape", "points": [[0, -52], [64, -4], [-64, -4]], "fill": "food"},
+    {"kind": "box", "at": [0, 32], "size": [22, 36], "round": 2, "fill": "page"},
+    {"kind": "box", "at": [32, 16], "size": [18, 18], "round": 2, "fill": "page", "mirror": true}
+   ]
+  },
+  "city": {
+   "name": "City",
+   "role": "home",
+   "use": "Many people in one place.",
+   "shapes": [
+    {"kind": "box", "at": [-44, 14], "size": [44, 72], "round": 2, "fill": "home"},
+    {"kind": "box", "at": [42, 6], "size": [46, 88], "round": 2, "fill": "home"},
+    {"kind": "box", "at": [-2, 0], "size": [46, 100], "round": 2, "fill": "page"},
+    {"kind": "box", "at": [-12, -32], "size": [9, 10], "fill": "bright"},
+    {"kind": "box", "at": [8, -32], "size": [9, 10], "fill": "bright"},
+    {"kind": "box", "at": [-12, -12], "size": [9, 10], "fill": "bright"},
+    {"kind": "box", "at": [8, -12], "size": [9, 10], "fill": "bright"},
+    {"kind": "box", "at": [-12, 8], "size": [9, 10], "fill": "bright"},
+    {"kind": "box", "at": [8, 8], "size": [9, 10], "fill": "bright"},
+    {"kind": "box", "at": [-12, 28], "size": [9, 10], "fill": "bright"},
+    {"kind": "box", "at": [8, 28], "size": [9, 10], "fill": "bright"},
+    {"kind": "box", "at": [-50, -4], "size": [9, 10], "fill": "page"},
+    {"kind": "box", "at": [-34, -4], "size": [9, 10], "fill": "page"},
+    {"kind": "box", "at": [-50, 18], "size": [9, 10], "fill": "page"},
+    {"kind": "box", "at": [-34, 18], "size": [9, 10], "fill": "page"},
+    {"kind": "box", "at": [48, -20], "size": [18, 8], "fill": "page"},
+    {"kind": "box", "at": [48, 2], "size": [18, 8], "fill": "page"},
+    {"kind": "box", "at": [48, 24], "size": [18, 8], "fill": "page"}
+   ]
+  },
+  "door": {
+   "name": "Door",
+   "role": "home",
+   "use": "The way in, or out.",
+   "shapes": [
+    {"kind": "box", "at": [0, 0], "size": [70, 100], "round": 2, "fill": "page"},
+    {"kind": "shape", "points": [[-27, -42], [20, -32], [20, 48], [-27, 49]], "fill": "home"},
+    {"kind": "circle", "at": [10, 8], "r": 4, "fill": "ink"}
+   ]
+  },
+  "book": {
+   "name": "Book",
+   "role": "home",
+   "use": "Something to read, or to learn from.",
+   "shapes": [
+    {"kind": "shape", "points": [[0, -34], [-68, -42], [-68, 40], [0, 48]], "fill": "home"},
+    {"kind": "shape", "points": [[0, -34], [68, -42], [68, 40], [0, 48]], "fill": "home"},
+    {"kind": "shape", "points": [[0, -36], [-30, -48], [-60, -44], [-60, 32], [-30, 30], [0, 42]], "fill": "page"},
+    {"kind": "shape", "points": [[0, -36], [30, -48], [60, -44], [60, 32], [30, 30], [0, 42]], "fill": "page"},
+    {"kind": "line", "points": [[-48, -26], [-14, -20]], "thin": true, "mirror": true},
+    {"kind": "line", "points": [[-48, -8], [-14, -2]], "thin": true, "mirror": true},
+    {"kind": "line", "points": [[-48, 10], [-14, 16]], "thin": true, "mirror": true}
+   ]
+  },
+  "tools": {
+   "name": "Tools",
+   "role": "home",
+   "use": "What you need to do or mend something.",
+   "shapes": [
+    {"kind": "box", "at": [0, 22], "size": [112, 56], "round": 6, "fill": "home"},
+    {"kind": "line", "points": [[-24, -6], [-24, -28], [24, -28], [24, -6]]},
+    {"kind": "line", "points": [[-56, 14], [56, 14]]},
+    {"kind": "box", "at": [0, 14], "size": [24, 18], "round": 3, "fill": "bright"}
+   ]
+  },
+  "car": {
+   "name": "Car",
+   "role": "travel",
+   "use": "Going somewhere by road.",
+   "shapes": [
+    {"kind": "shape", "points": [[-38, -4], [-24, -34], [22, -34], [42, -4]], "fill": "page"},
+    {"kind": "line", "points": [[0, -34], [0, -4]]},
+    {"kind": "shape", "points": [[-70, 32], [-70, 4], [-58, -5], [50, -5], [70, 8], [70, 32]], "fill": "travel"},
+    {"kind": "circle", "at": [-36, 34], "r": 15, "fill": "page"},
+    {"kind": "circle", "at": [38, 34], "r": 15, "fill": "page"},
+    {"kind": "circle", "at": [-36, 34], "r": 4, "fill": "ink"},
+    {"kind": "circle", "at": [38, 34], "r": 4, "fill": "ink"}
+   ]
+  },
+  "bicycle": {
+   "name": "Bicycle",
+   "role": "travel",
+   "use": "Going somewhere on your own legs.",
+   "shapes": [
+    {"kind": "circle", "at": [-40, 22], "r": 28, "fill": "page"},
+    {"kind": "circle", "at": [40, 22], "r": 28, "fill": "page"},
+    {"kind": "line", "points": [[-40, 22], [-16, -18], [26, -18], [2, 22], [-40, 22]]},
+    {"kind": "line", "points": [[2, 22], [-20, -28]]},
+    {"kind": "line", "points": [[-32, -30], [-8, -30]]},
+    {"kind": "line", "points": [[40, 22], [22, -34], [38, -38]]},
+    {"kind": "circle", "at": [2, 22], "r": 7, "fill": "travel"}
+   ]
+  },
+  "plane": {
+   "name": "Plane",
+   "role": "travel",
+   "use": "Going far, fast.",
+   "shapes": [
+    {"kind": "shape", "points": [[-72, -36], [-56, -36], [-40, -10], [-60, -4]], "fill": "travel"},
+    {"kind": "shape", "points": [[-62, -10], [-20, -14], [40, -14], [66, -4], [72, 6], [60, 14], [-40, 14], [-58, 6]], "fill": "page", "smooth": true},
+    {"kind": "shape", "points": [[-6, 2], [24, 2], [-14, 44], [-32, 44]], "fill": "travel"},
+    {"kind": "shape", "points": [[4, -14], [22, -14], [-4, -42], [-18, -42]], "fill": "travel"},
+    {"kind": "circle", "at": [0, -5], "r": 3.5, "fill": "ink"},
+    {"kind": "circle", "at": [16, -5], "r": 3.5, "fill": "ink"},
+    {"kind": "circle", "at": [32, -5], "r": 3.5, "fill": "ink"}
+   ]
+  },
+  "dog": {
+   "name": "Dog",
+   "role": "living",
+   "use": "An animal that lives with people.",
+   "shapes": [
+    {"kind": "line", "points": [[46, -2], [62, -24], [58, -36]], "smooth": true},
+    {"kind": "box", "at": [-20, 34], "size": [11, 32], "round": 4, "fill": "living"},
+    {"kind": "box", "at": [-4, 34], "size": [11, 32], "round": 4, "fill": "living"},
+    {"kind": "box", "at": [28, 34], "size": [11, 32], "round": 4, "fill": "living"},
+    {"kind": "box", "at": [42, 34], "size": [11, 32], "round": 4, "fill": "living"},
+    {"kind": "shape", "points": [[-26, -8], [10, -4], [44, -8], [54, 8], [48, 26], [-18, 26], [-32, 14]], "fill": "living", "smooth": true},
+    {"kind": "shape", "points": [[-66, -10], [-50, -20], [-42, -38], [-20, -40], [-10, -22], [-18, 2], [-40, 8], [-62, 4]], "fill": "living", "smooth": true},
+    {"kind": "shape", "points": [[-24, -40], [-8, -34], [-6, -8], [-18, -6], [-26, -22]], "fill": "home", "smooth": true},
+    {"kind": "circle", "at": [-40, -20], "r": 3.5, "fill": "ink"},
+    {"kind": "circle", "at": [-64, -7], "r": 4.5, "fill": "ink"}
+   ]
+  },
+  "bird": {
+   "name": "Bird",
+   "role": "living",
+   "use": "An animal that flies.",
+   "shapes": [
+    {"kind": "line", "points": [[-6, 28], [-10, 48], [-18, 48]], "thin": true},
+    {"kind": "line", "points": [[10, 28], [8, 48], [0, 48]], "thin": true},
+    {"kind": "shape", "points": [[30, 0], [70, -16], [66, 4], [34, 18]], "fill": "living"},
+    {"kind": "shape", "points": [[-52, -22], [-34, -42], [-12, -34], [6, -14], [36, -4], [40, 14], [18, 32], [-16, 30], [-40, 8]], "fill": "living", "smooth": true},
+    {"kind": "shape", "points": [[-10, -2], [18, 0], [34, 10], [14, 20], [-6, 14]], "fill": "page", "smooth": true},
+    {"kind": "shape", "points": [[-49, -26], [-70, -16], [-48, -12]], "fill": "bright"},
+    {"kind": "circle", "at": [-34, -24], "r": 3.5, "fill": "ink"}
+   ]
+  },
+  "plant": {
+   "name": "Plant",
+   "role": "living",
+   "use": "Something that grows if you look after it.",
+   "shapes": [
+    {"kind": "line", "points": [[0, 14], [0, -18]]},
+    {"kind": "shape", "points": [[0, 4], [14, -18], [44, -26], [36, 0], [14, 8]], "fill": "living", "smooth": true, "mirror": true},
+    {"kind": "shape", "points": [[0, -10], [-13, -30], [0, -51], [13, -30]], "fill": "living", "smooth": true},
+    {"kind": "shape", "points": [[-32, 12], [32, 12], [24, 50], [-24, 50]], "fill": "home"}
+   ]
+  },
+  "apple": {
+   "name": "Apple",
+   "role": "food",
+   "use": "Food, such as fruit.",
+   "shapes": [
+    {"kind": "shape", "points": [[0, -18], [22, -28], [46, -14], [46, 16], [26, 46], [0, 42], [-26, 46], [-46, 16], [-46, -14], [-22, -28]], "fill": "food", "smooth": true},
+    {"kind": "line", "points": [[0, -18], [2, -36], [8, -50]], "smooth": true},
+    {"kind": "shape", "points": [[6, -34], [22, -50], [44, -46], [28, -32]], "fill": "living", "smooth": true}
+   ]
+  },
+  "cup": {
+   "name": "Cup",
+   "role": "food",
+   "use": "Something to drink, or a rest.",
+   "shapes": [
+    {"kind": "shape", "points": [[36, -4], [62, -6], [64, 22], [32, 28], [32, 18], [52, 14], [52, 4], [36, 6]], "fill": "page", "smooth": true},
+    {"kind": "shape", "points": [[-44, -14], [40, -14], [32, 40], [20, 49], [-24, 49], [-36, 40]], "fill": "food"},
+    {"kind": "line", "points": [[-18, -26], [-24, -36], [-16, -50]], "smooth": true, "thin": true},
+    {"kind": "line", "points": [[10, -26], [4, -36], [12, -50]], "smooth": true, "thin": true}
+   ]
+  },
+  "idea": {
+   "name": "Idea",
+   "role": "bright",
+   "use": "A new thought, or a light.",
+   "shapes": [
+    {"kind": "shape", "points": [[-14, 18], [-20, 4], [-34, -12], [-30, -38], [0, -51], [30, -38], [34, -12], [20, 4], [14, 18]], "fill": "bright", "smooth": true},
+    {"kind": "line", "points": [[-8, 14], [-10, -12], [0, -4], [10, -12], [8, 14]], "thin": true},
+    {"kind": "box", "at": [0, 27], "size": [28, 16], "round": 3, "fill": "page"},
+    {"kind": "box", "at": [0, 42], "size": [18, 12], "round": 4, "fill": "home"},
+    {"kind": "line", "points": [[46, -20], [62, -22]], "mirror": true},
+    {"kind": "line", "points": [[38, 4], [52, 12]], "mirror": true}
+   ]
+  },
+  "clock": {
+   "name": "Clock",
+   "role": "bright",
+   "use": "Time that passes, or a moment.",
+   "shapes": [
+    {"kind": "circle", "at": [0, 0], "r": 49, "fill": "bright"},
+    {"kind": "circle", "at": [0, 0], "r": 38, "fill": "page"},
+    {"kind": "line", "points": [[0, -26], [0, 0], [18, 8]]},
+    {"kind": "circle", "at": [0, -33], "r": 2.5, "fill": "ink"},
+    {"kind": "circle", "at": [33, 0], "r": 2.5, "fill": "ink"},
+    {"kind": "circle", "at": [0, 33], "r": 2.5, "fill": "ink"},
+    {"kind": "circle", "at": [-33, 0], "r": 2.5, "fill": "ink"}
+   ]
+  }
+ },
+ "words": {
+  "es": {
+   "title": "Cada día",
+   "about": "Cosas, sitios y seres vivos que todo el mundo conoce, para explicar lo que sea.",
+   "parts": {
+    "person": {"name": "Persona", "use": "Cualquiera."},
+    "family": {"name": "Familia", "use": "Personas que viven juntas."},
+    "talk": {"name": "Conversación", "use": "Alguien le dice algo a alguien."},
+    "house": {"name": "Casa", "use": "Donde vive alguien."},
+    "city": {"name": "Ciudad", "use": "Mucha gente en un mismo lugar."},
+    "door": {"name": "Puerta", "use": "Por donde se entra o se sale."},
+    "book": {"name": "Libro", "use": "Algo para leer, o para aprender."},
+    "tools": {"name": "Herramientas", "use": "Lo que hace falta para hacer o arreglar algo."},
+    "car": {"name": "Coche", "use": "Ir a algún sitio por carretera."},
+    "bicycle": {"name": "Bicicleta", "use": "Ir a algún sitio con las propias piernas."},
+    "plane": {"name": "Avión", "use": "Ir lejos y rápido."},
+    "dog": {"name": "Perro", "use": "Un animal que vive con la gente."},
+    "bird": {"name": "Pájaro", "use": "Un animal que vuela."},
+    "plant": {"name": "Planta", "use": "Algo que crece si se cuida."},
+    "apple": {"name": "Manzana", "use": "Comida, como la fruta."},
+    "cup": {"name": "Taza", "use": "Algo de beber, o un descanso."},
+    "idea": {"name": "Idea", "use": "Un pensamiento nuevo, o una luz."},
+    "clock": {"name": "Reloj", "use": "El tiempo que pasa, o un momento."}
+   },
+   "colours": {
+    "person": "Las personas y lo que hacen.",
+    "home": "Edificios y cosas de casa.",
+    "travel": "Lo que te lleva a algún sitio.",
+    "living": "Plantas y animales.",
+    "food": "Lo que se come y se bebe.",
+    "bright": "La luz y las ideas."
+   }
+  },
+  "fr": {
+   "title": "Quotidien",
+   "about": "Des choses, des lieux et des êtres vivants que tout le monde connaît.",
+   "parts": {
+    "person": {"name": "Personne", "use": "N’importe qui."},
+    "family": {"name": "Famille", "use": "Des gens qui vivent ensemble."},
+    "talk": {"name": "Conversation", "use": "Quelqu’un dit quelque chose à quelqu’un."},
+    "house": {"name": "Maison", "use": "Là où quelqu’un habite."},
+    "city": {"name": "Ville", "use": "Beaucoup de gens au même endroit."},
+    "door": {"name": "Porte", "use": "Par où l’on entre ou l’on sort."},
+    "book": {"name": "Livre", "use": "De quoi lire, ou apprendre."},
+    "tools": {"name": "Outils", "use": "Ce qu’il faut pour faire ou réparer quelque chose."},
+    "car": {"name": "Voiture", "use": "Aller quelque part par la route."},
+    "bicycle": {"name": "Vélo", "use": "Aller quelque part à la force des jambes."},
+    "plane": {"name": "Avion", "use": "Aller loin, et vite."},
+    "dog": {"name": "Chien", "use": "Un animal qui vit avec les gens."},
+    "bird": {"name": "Oiseau", "use": "Un animal qui vole."},
+    "plant": {"name": "Plante", "use": "Quelque chose qui pousse si l’on en prend soin."},
+    "apple": {"name": "Pomme", "use": "De la nourriture, comme un fruit."},
+    "cup": {"name": "Tasse", "use": "Une boisson, ou une pause."},
+    "idea": {"name": "Idée", "use": "Une pensée nouvelle, ou une lumière."},
+    "clock": {"name": "Horloge", "use": "Le temps qui passe, ou un moment."}
+   },
+   "colours": {
+    "person": "Les gens et ce qu’ils font.",
+    "home": "Les bâtiments et les choses de la maison.",
+    "travel": "Ce qui vous emmène quelque part.",
+    "living": "Les plantes et les animaux.",
+    "food": "Ce que l’on mange et boit.",
+    "bright": "La lumière et les idées."
+   }
+  },
+  "it": {
+   "title": "Ogni giorno",
+   "about": "Cose, luoghi ed esseri viventi che tutti conoscono, per spiegare qualsiasi cosa.",
+   "parts": {
+    "person": {"name": "Persona", "use": "Chiunque."},
+    "family": {"name": "Famiglia", "use": "Persone che vivono insieme."},
+    "talk": {"name": "Conversazione", "use": "Qualcuno dice qualcosa a qualcuno."},
+    "house": {"name": "Casa", "use": "Dove vive qualcuno."},
+    "city": {"name": "Città", "use": "Tante persone in un solo posto."},
+    "door": {"name": "Porta", "use": "Da dove si entra o si esce."},
+    "book": {"name": "Libro", "use": "Qualcosa da leggere, o da cui imparare."},
+    "tools": {"name": "Attrezzi", "use": "Ciò che serve per fare o aggiustare qualcosa."},
+    "car": {"name": "Auto", "use": "Andare da qualche parte su strada."},
+    "bicycle": {"name": "Bicicletta", "use": "Andare da qualche parte con le proprie gambe."},
+    "plane": {"name": "Aereo", "use": "Andare lontano, in fretta."},
+    "dog": {"name": "Cane", "use": "Un animale che vive con le persone."},
+    "bird": {"name": "Uccello", "use": "Un animale che vola."},
+    "plant": {"name": "Pianta", "use": "Qualcosa che cresce se la si cura."},
+    "apple": {"name": "Mela", "use": "Cibo, come la frutta."},
+    "cup": {"name": "Tazza", "use": "Qualcosa da bere, o una pausa."},
+    "idea": {"name": "Idea", "use": "Un pensiero nuovo, o una luce."},
+    "clock": {"name": "Orologio", "use": "Il tempo che passa, o un momento."}
+   },
+   "colours": {
+    "person": "Le persone e ciò che fanno.",
+    "home": "Edifici e cose di casa.",
+    "travel": "Ciò che porta da qualche parte.",
+    "living": "Piante e animali.",
+    "food": "Ciò che si mangia e si beve.",
+    "bright": "La luce e le idee."
+   }
+  },
+  "de": {
+   "title": "Alltag",
+   "about": "Dinge, Orte und Lebewesen, die alle kennen, um alles zu erklären.",
+   "parts": {
+    "person": {"name": "Mensch", "use": "Irgendjemand."},
+    "family": {"name": "Familie", "use": "Menschen, die zusammenleben."},
+    "talk": {"name": "Gespräch", "use": "Jemand sagt jemandem etwas."},
+    "house": {"name": "Haus", "use": "Wo jemand wohnt."},
+    "city": {"name": "Stadt", "use": "Viele Menschen an einem Ort."},
+    "door": {"name": "Tür", "use": "Der Weg hinein oder hinaus."},
+    "book": {"name": "Buch", "use": "Etwas zum Lesen oder Lernen."},
+    "tools": {"name": "Werkzeug", "use": "Was man braucht, um etwas zu bauen oder zu reparieren."},
+    "car": {"name": "Auto", "use": "Auf der Straße irgendwohin fahren."},
+    "bicycle": {"name": "Fahrrad", "use": "Aus eigener Kraft irgendwohin fahren."},
+    "plane": {"name": "Flugzeug", "use": "Weit und schnell reisen."},
+    "dog": {"name": "Hund", "use": "Ein Tier, das bei Menschen lebt."},
+    "bird": {"name": "Vogel", "use": "Ein Tier, das fliegt."},
+    "plant": {"name": "Pflanze", "use": "Etwas, das wächst, wenn man es pflegt."},
+    "apple": {"name": "Apfel", "use": "Essen, zum Beispiel Obst."},
+    "cup": {"name": "Tasse", "use": "Etwas zu trinken oder eine Pause."},
+    "idea": {"name": "Idee", "use": "Ein neuer Gedanke oder ein Licht."},
+    "clock": {"name": "Uhr", "use": "Zeit, die vergeht, oder ein Moment."}
+   },
+   "colours": {
+    "person": "Menschen und was sie tun.",
+    "home": "Gebäude und Dinge im Haus.",
+    "travel": "Was einen irgendwohin bringt.",
+    "living": "Pflanzen und Tiere.",
+    "food": "Was man isst und trinkt.",
+    "bright": "Licht und Ideen."
+   }
+  },
+  "pt": {
+   "title": "Dia a dia",
+   "about": "Coisas, lugares e seres vivos que toda a gente conhece, para explicar tudo.",
+   "parts": {
+    "person": {"name": "Pessoa", "use": "Qualquer pessoa."},
+    "family": {"name": "Família", "use": "Pessoas que vivem juntas."},
+    "talk": {"name": "Conversa", "use": "Alguém diz algo a alguém."},
+    "house": {"name": "Casa", "use": "Onde alguém vive."},
+    "city": {"name": "Cidade", "use": "Muita gente no mesmo lugar."},
+    "door": {"name": "Porta", "use": "Por onde se entra ou se sai."},
+    "book": {"name": "Livro", "use": "Algo para ler ou para aprender."},
+    "tools": {"name": "Ferramentas", "use": "O que é preciso para fazer ou arranjar algo."},
+    "car": {"name": "Carro", "use": "Ir a algum lado pela estrada."},
+    "bicycle": {"name": "Bicicleta", "use": "Ir a algum lado com as próprias pernas."},
+    "plane": {"name": "Avião", "use": "Ir longe e depressa."},
+    "dog": {"name": "Cão", "use": "Um animal que vive com as pessoas."},
+    "bird": {"name": "Pássaro", "use": "Um animal que voa."},
+    "plant": {"name": "Planta", "use": "Algo que cresce se for cuidado."},
+    "apple": {"name": "Maçã", "use": "Comida, como a fruta."},
+    "cup": {"name": "Chávena", "use": "Algo para beber, ou uma pausa."},
+    "idea": {"name": "Ideia", "use": "Um pensamento novo, ou uma luz."},
+    "clock": {"name": "Relógio", "use": "O tempo que passa, ou um momento."}
+   },
+   "colours": {
+    "person": "As pessoas e o que fazem.",
+    "home": "Edifícios e coisas de casa.",
+    "travel": "O que nos leva a algum lado.",
+    "living": "Plantas e animais.",
+    "food": "O que se come e se bebe.",
+    "bright": "A luz e as ideias."
+   }
+  }
+ }
+}

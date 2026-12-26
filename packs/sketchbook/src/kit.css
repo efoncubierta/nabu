@@ -1,0 +1,6 @@
+.sketch-pair { display: grid; }
+.sketch { background: var(--bg); color: var(--ink); font: 18px/1.5 var(--font-body); }
+.sketch svg { display: block; width: 100%; height: auto; }
+.sketch .parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 24px; padding: 32px; }
+.sketch figure { margin: 0; }
+.sketch figcaption b { display: block; font-size: 22px; }

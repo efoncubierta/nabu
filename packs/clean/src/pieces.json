@@ -1,0 +1,18 @@
+[
+  {
+    "name": "Parts",
+    "group": "Kit",
+    "width": 960,
+    "height": 560,
+    "subtitle": "six parts",
+    "about": "What this style has of its own. Everything else comes from kits."
+  },
+  {
+    "name": "Arrows",
+    "group": "Kit",
+    "width": 960,
+    "height": 420,
+    "subtitle": "four types",
+    "about": "Each type has its own line and its own head, so they still differ on a black and white printer."
+  }
+]

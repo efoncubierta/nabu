@@ -1,0 +1,253 @@
+import type { P } from './draw.ts';
+import type { Problem } from './problems.ts';
+import type { Art, Style } from './style.ts';
+import { type Theme, contrast, tokens } from './tokens.ts';
+import { type Translation, langOf, speak } from './words.ts';
+
+/**
+ * Kits. A kit is a style with parts and colours of your own, written as data. The style draws them with its own pen,
+ * so nobody's code runs, and a kit made for one style looks like it.
+ */
+
+/** A point: right and down from the middle. A part stands on y 50. */
+type At = [x: number, y: number];
+interface Drawn { /** Draws it a second time, as in a mirror that stands on x 0. */ mirror?: boolean }
+interface Filled { /** A colour role, page for the colour of the page, or ink for something dark and small, such as an eye. Left out, only the outline is drawn. */ fill?: string }
+/** A line that isn't closed. */
+export interface Stroke extends Drawn { kind: 'line'; /** @minItems 2 @maxItems 80 */ points: At[]; /** A curve through the points, instead of corners. */ smooth?: boolean; /** For details. */ thin?: boolean }
+/** Any closed outline. */
+export interface Outline extends Drawn, Filled { kind: 'shape'; /** @minItems 3 @maxItems 80 */ points: At[]; /** A curve through the points, instead of corners. */ smooth?: boolean }
+/** A circle, or an oval if r has two numbers. */
+export interface Round extends Drawn, Filled { kind: 'circle'; /** Its middle. */ at: At; /** Its radius, or one for each direction. */ r: number | [across: number, down: number]; /** Degrees, clockwise. */ turn?: number }
+/** A box with straight or round corners. */
+export interface Box extends Drawn, Filled { kind: 'box'; /** Its middle. */ at: At; size: [width: number, height: number]; /** Radius of the corners. */ round?: number; /** Degrees, clockwise. */ turn?: number }
+export type Shape = Stroke | Outline | Round | Box;
+
+/** A box that stands on the floor, or on another block. */
+export interface SolidBox { kind: 'box'; /** Its middle on the floor: x to the lower right, y to the lower left. */ at: At; /** How high its bottom is. 0 is the floor. */ up?: number; size: [x: number, y: number, height: number]; role: string }
+export interface Cylinder { kind: 'cylinder'; /** Its middle on the floor. */ at: At; /** How high its bottom is. 0 is the floor. */ up?: number; r: number; height: number; role: string }
+export type Block = SolidBox | Cylinder;
+
+/** One part. */
+export interface OwnPart {
+  /** What a viewer reads below it. One or two words. */
+  name: string;
+  /** Its colour, and the colour of its name. A role of the style, or one of this kit. */
+  role: string;
+  /** What it means and when to use it. Whoever writes scenes chooses by this. */
+  use: string;
+  /** The drawing, from back to front, inside x -74 to 74 and y -52 to 50. Use all the room. @minItems 1 @maxItems 60 */
+  shapes: Shape[];
+  /** The same part as blocks, for styles with a solid view. Inside x and y -60 to 60, and 120 high. Without them, the drawing stands there as a cut-out. @maxItems 40 */
+  blocks?: Block[];
+  /** Where it belongs, for styles where up is up. */
+  level?: 'sky' | 'ground' | 'underground';
+  /** One of the sections of the kit. */
+  section?: string;
+}
+/** A colour with a meaning. Nabu works out a version for words, and what can be read on it. */
+export interface OwnColour { /** Such as #5aa6e6. */ light: string; /** For the dark theme. Left out, it is the same. */ dark?: string; /** What it means. */ use: string; /** The section it is for. Colours of different sections may look alike, but not in one scene. */ section?: string }
+/** Parts that belong together, such as the ones of a subject. */
+export interface Section { title: string; /** What is in it, in a sentence. */ about: string }
+export interface OwnKit {
+  /** Small letters, numbers and dashes. */
+  id: string;
+  title: string;
+  /** What it is for, in a sentence or two. */
+  about: string;
+  /** The style it was made with, and the one that draws it if nobody names another. */
+  base: string;
+  /** Who made it. */
+  by?: string;
+  /** What others may do with it, such as CC-BY-4.0. */
+  licence?: string;
+  /** Where to find it, and newer versions of it. */
+  home?: string;
+  /** For a kit with many parts: groups by id, in order. */
+  sections?: Record<string, Section>;
+  /** Colours by role: new ones, or other values for the ones of the style. */
+  colours?: Record<string, OwnColour>;
+  /** Parts by id. One with the id of a part of the style takes its place. */
+  parts?: Record<string, OwnPart>;
+  /** The language of the texts above. Left out, en. */
+  lang?: string;
+  /** The same texts in other languages, by language code. A project gets the ones of its own language. */
+  words?: Record<string, Translation>;
+}
+
+/** The box a drawing fits in, and the one for blocks. */
+const ROOM = { x: 74, top: -52, bottom: 50 }, FLOOR = { side: 60, height: 120 };
+const NAME = /^[a-z][a-z0-9-]{0,39}$/, HEX = /^#[0-9a-f]{6}$/i, LEVELS = { sky: 0, ground: 1, underground: 2 };
+
+/* ---------- from shapes to lines ---------- */
+/** A curve through every point. */
+function curve(p: P[], closed: boolean): P[] {
+  const n = p.length, get = (i: number) => closed ? p[(i + n) % n] : p[Math.max(0, Math.min(n - 1, i))], out: P[] = [];
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const [a, b, c, d] = [get(i - 1), get(i), get(i + 1), get(i + 2)];
+    for (let k = 0; k < 8; k++) { const t = k / 8, at = (j: 0 | 1) => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3); out.push([at(0), at(1)]); }
+  }
+  return closed ? out : [...out, p[n - 1]];
+}
+const arc = (x: number, y: number, rx: number, ry: number, from: number, to: number, n: number): P[] => Array.from({ length: n + 1 }, (_, i) => { const a = (from + (to - from) * i / n) * Math.PI / 180; return [x + rx * Math.cos(a), y + ry * Math.sin(a)]; });
+function outline(s: Shape): P[] {
+  if (s.kind === 'line' || s.kind === 'shape') return s.smooth && s.points.length > 2 ? curve(s.points, s.kind === 'shape') : s.points;
+  let p: P[];
+  if (s.kind === 'circle') { const [rx, ry] = typeof s.r === 'number' ? [s.r, s.r] : s.r; p = arc(0, 0, rx, ry, 0, 360, 40).slice(0, -1); }
+  else { const [w, h] = [s.size[0] / 2, s.size[1] / 2], r = Math.min(s.round ?? 0, w, h); p = r > 0 ? [arc(w - r, h - r, r, r, 0, 90, 6), arc(r - w, h - r, r, r, 90, 180, 6), arc(r - w, r - h, r, r, 180, 270, 6), arc(w - r, r - h, r, r, 270, 360, 6)].flat() : [[-w, -h], [w, -h], [w, h], [-w, h]]; }
+  const a = (s.turn ?? 0) * Math.PI / 180, [cos, sin] = [Math.cos(a), Math.sin(a)];
+  return p.map(([x, y]) => [s.at[0] + x * cos - y * sin, s.at[1] + x * sin + y * cos]);
+}
+
+/** What a style needs to draw a part: lines with all their points, from back to front, and the room they take. */
+export function art(part: OwnPart): Art {
+  const strokes = part.shapes.flatMap(s => {
+    const one = { points: outline(s), closed: s.kind !== 'line', fill: 'fill' in s && s.fill ? s.fill === 'page' ? 'bg' : s.fill : undefined, thin: s.kind === 'line' && !!s.thin };
+    return s.mirror ? [one, { ...one, points: one.points.map(([x, y]): P => [-x, y]) }] : [one];
+  });
+  const all = strokes.flatMap(s => s.points), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  return { strokes, blocks: part.blocks?.length ? part.blocks.map(b => b.kind === 'box' ? { at: b.at, up: b.up ?? 0, w: b.size[0], d: b.size[1], h: b.size[2], role: b.role } : { at: b.at, up: b.up ?? 0, r: b.r, w: 2 * b.r, d: 2 * b.r, h: b.height, role: b.role }) : undefined, half: Math.max(...xs.map(Math.abs)), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+/* ---------- several kits ---------- */
+/**
+ * Several kits as one, each with a section of its own, or the ones it has. The first keeps its names. A part, a colour or a section
+ * of a later one that has a name already taken gets the id of its kit in front, so adding a kit at the end changes nothing before it.
+ */
+export function join(kits: OwnKit[]): OwnKit | undefined {
+  if (kits.length < 2) return kits[0];
+  const out = { id: kits.map(k => k.id).join('-'), title: kits.map(k => k.title).join(', '), about: kits.map(k => k.about).join(' '), base: kits[0].base, lang: kits[0].lang, sections: {} as Record<string, Section>, colours: {} as Record<string, OwnColour>, parts: {} as Record<string, OwnPart>, words: {} as Record<string, Translation> } satisfies OwnKit;
+  const langs = [...new Set(kits.flatMap(k => Object.keys(k.words ?? {})))];
+  for (const k of kits) {
+    const names = (all: object, taken: object) => { const to = new Map<string, string>(); for (const id of Object.keys(all)) { let name = id; while (Object.hasOwn(taken, name) || [...to.values()].includes(name)) name = `${k.id}-${name}`; to.set(id, name); } return (id: string) => to.get(id) ?? id; };
+    const loose = [...Object.values(k.parts ?? {}), ...Object.values(k.colours ?? {})].some(x => !x.section), mine = { ...k.sections, ...loose && !Object.hasOwn(k.sections ?? {}, k.id) ? { [k.id]: { title: k.title, about: k.about } } : {} };
+    const part = names(k.parts ?? {}, out.parts), role = names(k.colours ?? {}, out.colours), section = names(mine, out.sections), to = <A, B>(all: Record<string, A> | undefined, name: (id: string) => string, f: (x: A) => B) => Object.fromEntries(Object.entries(all ?? {}).map(([id, x]) => [name(id), f(x)]));
+    const filled = (s: Shape): Shape => 'fill' in s && s.fill ? { ...s, fill: role(s.fill) } : s;
+    Object.assign(out.sections, to(mine, section, s => s));
+    Object.assign(out.colours, to(k.colours, role, c => ({ ...c, section: section(c.section ?? k.id) })));
+    Object.assign(out.parts, to(k.parts, part, p => ({ ...p, role: role(p.role), section: section(p.section ?? k.id), shapes: p.shapes.map(filled), ...p.blocks && { blocks: p.blocks.map(b => ({ ...b, role: role(b.role) })) } })));
+    for (const l of langs) {
+      const t = k.words?.[l] ?? k.words?.[langOf(l)], all = out.words[l] ??= { parts: {}, arrows: {}, sections: {}, colours: {} }; if (!t) continue;
+      Object.assign(all.parts!, to(t.parts, part, x => x)); all.arrows = { ...t.arrows, ...all.arrows }; Object.assign(all.colours!, to(t.colours, role, x => x));
+      Object.assign(all.sections!, to({ ...Object.hasOwn(mine, k.id) && t.title && { [k.id]: { title: t.title, about: t.about ?? k.about } }, ...t.sections }, section, x => x));
+    }
+  }
+  for (const l of langs) { const said = kits.map(k => k.words?.[l] ?? k.words?.[langOf(l)]); out.words[l].title = kits.map((k, i) => said[i]?.title ?? k.title).join(', '); out.words[l].about = kits.map((k, i) => said[i]?.about ?? k.about).join(' '); }
+  return out;
+}
+/** Every colour that is in a drawing of a kit. */
+const uses = (kit: OwnKit) => new Set(Object.values(kit.parts ?? {}).flatMap(p => [p.role, ...p.shapes.map(s => 'fill' in s ? s.fill : undefined), ...(p.blocks ?? []).map(b => b.role)]).filter((r): r is string => !!r));
+/** The colours that a kit takes from its style and this one hasn't got. source has the tokens of the style. */
+export function misfit(kit: OwnKit, source: string): string[] {
+  const has = new Set([...tokens(source).roles, ...Object.keys(kit.colours ?? {}), 'page', 'ink']); return [...uses(kit)].filter(r => !has.has(r));
+}
+
+/** Gets a style ready: in a language, and with the parts of a kit if there is one. words are the style's own translations. The result puts it back. */
+export function dress(style: Style, { kit, words, lang = kit?.lang ?? 'en' }: { kit?: OwnKit | null; words?: Record<string, Translation> | null; lang?: string }): () => void {
+  const undo = [speak(style, lang, words ?? {})];
+  if (kit) {
+    const parts = kit.parts ?? {}, was = { parts: style.parts, levels: style.levels, roles: style.roles }, each = <A>(of: (p: OwnPart) => A) => Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, of(p)]));
+    if (!style.own) throw new Error('this style can only draw its own parts');
+    const forget = style.own(each(art));
+    style.parts = { ...style.parts, ...each(p => [p.name, p.role, p.use] as [string, string, string]) };
+    if (style.levels) style.levels = { ...style.levels, ...each(p => LEVELS[p.level ?? 'ground']) };
+    style.roles = [...style.roles ?? [], ...Object.keys(kit.colours ?? {})];
+    undo.push(() => { forget(); Object.assign(style, was); }, speak(style, lang, kit.words));
+  }
+  return () => { for (const f of undo.reverse()) f(); };
+}
+/** The title, use and colours of a kit in a language. */
+export function told(kit: OwnKit, lang = kit.lang ?? 'en'): { title: string; about: string; colours: Record<string, string>; sections: Record<string, Section> } {
+  const t = kit.words?.[lang] ?? kit.words?.[langOf(lang)];
+  return { title: t?.title ?? kit.title, about: t?.about ?? kit.about, colours: Object.fromEntries(Object.entries(kit.colours ?? {}).map(([id, c]) => [id, t?.colours?.[id] ?? c.use])), sections: { ...kit.sections, ...t?.sections } };
+}
+
+/* ---------- colours ---------- */
+const parts = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const mix = (a: string, b: string, k: number) => { const [x, y] = [parts(a), parts(b)]; return '#' + x.map((n, i) => Math.round(n + (y[i] - n) * k).toString(16).padStart(2, '0')).join(''); };
+/** How different two colours look. About 0.02 can just be seen side by side, and under ALIKE a viewer mixes them up. */
+const ALIKE = .05;
+function apart(a: string, b: string): number {
+  const lab = (hex: string) => { const [r, g, b] = parts(hex).map(n => n / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4), [l, m, s] = [.4122 * r + .5363 * g + .0515 * b, .2119 * r + .6807 * g + .1074 * b, .0883 * r + .2817 * g + .63 * b].map(Math.cbrt); return [.2105 * l + .7936 * m - .0041 * s, 1.978 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s]; };
+  const [x, y] = [lab(a), lab(b)]; return Math.hypot(...x.map((n, i) => n - y[i]));
+}
+
+/** The tokens of a style with the colours of a kit in them. Words in the colour, and words on it, always pass WCAG AA. */
+export function dye(source: string, kit: OwnKit): string {
+  if (!Object.keys(kit.colours ?? {}).length) return source;
+  const base = tokens(source), data = JSON.parse(source), themes: Theme[] = ['light', 'dark'], each = (f: (t: Theme) => string) => Object.fromEntries(themes.map(t => [t, f(t)]));
+  for (const [role, c] of Object.entries(kit.colours!)) {
+    const fill = { light: c.light.toLowerCase(), dark: (c.dark ?? c.light).toLowerCase() }, inks = [base.colour('ink', 'light'), base.colour('ink', 'dark'), '#000000', '#ffffff'];
+    const made = [
+      { name: role, value: fill, usage: c.use },
+      { name: `${role}-text`, value: each(t => { for (let k = 0; k < 1; k += .05) { const x = mix(fill[t], contrast(base.colour('bg', t), '#000000') > 4.5 ? '#000000' : '#ffffff', k); if (['bg', 'raised'].every(g => contrast(x, base.colour(g, t)) >= 4.5)) return x; } return base.colour('ink', t); }), usage: `The ${role} colour, for words.` },
+      { name: `on-${role}`, value: each(t => inks.find(i => contrast(i, fill[t]) >= 4.5)!), usage: `Lines and words on ${role}.` },
+    ];
+    for (const token of made) { const i = data.color.tokens.findIndex((x: { name: string }) => x.name === token.name); if (i < 0) data.color.tokens.push(token); else data.color.tokens[i] = token; }
+  }
+  return JSON.stringify(data);
+}
+
+/** Colours of the kit that look like another one of the same scene. used has the roles, each with the place of the first thing that has it. */
+export function lookalikes(kit: OwnKit, dyed: string, used: Map<string, string>): Problem[] {
+  const t = tokens(dyed), own = kit.colours ?? {}, all = [...used];
+  return all.flatMap(([a], i) => all.slice(i + 1).filter(([b]) => (Object.hasOwn(own, a) || Object.hasOwn(own, b)) && t.themes.some(x => apart(t.colour(a, x), t.colour(b, x)) < ALIKE)).map(([b, path]): Problem => ({ code: 'colour', path, message: `the colours ${a} and ${b} look the same and mean different things. They are from different sections, so use parts of one of them in this scene` })));
+}
+
+/* ---------- what is wrong with a kit ---------- */
+/** The kit already follows the format. source has the tokens of its style. */
+export function kitProblems(kit: OwnKit, style: Style, source: string): Problem[] {
+  const out: Problem[] = [], base = tokens(source), say = (code: Problem['code'], path: string, message: string) => out.push({ code, path, message });
+  const words = (path: string, text: string, most: number) => { if (!text.trim()) say('meaning', path, `${path} is empty`); else if (text.length > most) say('meaning', path, `${path} has ${text.length} letters, and ${most} fit`); };
+  if (!NAME.test(kit.id)) say('meaning', '/id', 'the id has small letters, numbers and dashes, and starts with a letter');
+  words('/title', kit.title, 60); words('/about', kit.about, 400);
+  if (!style.own) say('meaning', '/base', `${kit.base} can only draw its own parts`);
+
+  const roles = new Set(base.roles), taken = new Set(base.colours.map(c => c.name)), colours = Object.entries(kit.colours ?? {});
+  if (colours.length > 24) say('meaning', '/colours', `there are ${colours.length} colours, and nobody can remember what more than 24 of them mean`);
+  for (const [role, c] of colours) {
+    const path = `/colours/${role}`;
+    if (!NAME.test(role) || /-text$|^on-/.test(role) || taken.has(role) && !roles.has(role)) { say('meaning', path, `a colour can't be called ${role}: ${taken.has(role) ? 'the style uses that name for something else' : 'use small letters, numbers and dashes, without on- or -text'}`); continue; }
+    words(`${path}/use`, c.use, 200);
+    const wrong = (['light', 'dark'] as const).filter(t => c[t] !== undefined && !HEX.test(c[t]!)); for (const t of wrong) say('meaning', `${path}/${t}`, `${path}/${t} should be a colour such as #5aa6e6, not "${c[t]}"`);
+    if (!wrong.length) roles.add(role);
+  }
+  const sections = kit.sections ?? {}, inSection = (path: string, s?: string) => { if (s !== undefined && !Object.hasOwn(sections, s)) say('meaning', `${path}/section`, `there is no section called ${s}. ${Object.keys(sections).length ? `There is: ${Object.keys(sections).join(', ')}` : 'This kit has none'}`); };
+  for (const [id, s] of Object.entries(sections)) { if (!NAME.test(id)) say('meaning', `/sections/${id}`, `a section can't be called ${id}: use small letters, numbers and dashes, and start with a letter`); words(`/sections/${id}/title`, s.title, 40); words(`/sections/${id}/about`, s.about, 200); }
+  for (const [role, c] of colours) inSection(`/colours/${role}`, c.section);
+  // A colour that looks like another one says the wrong thing. The style's own only count if the kit draws with them: lookalikes finds the rest in a scene.
+  if (!out.length) {
+    const dyed = tokens(dye(source, kit)), own = new Set(colours.map(c => c[0])), used = uses(kit), all = dyed.roles.filter(r => own.has(r) || used.has(r)), section = (r: string) => kit.colours?.[r]?.section, together = (a: string, b: string) => !section(a) || !section(b) || section(a) === section(b);
+    for (const t of dyed.themes) all.forEach((a, i) => { for (const b of all.slice(i + 1)) if ((own.has(a) || own.has(b)) && together(a, b) && apart(dyed.colour(a, t), dyed.colour(b, t)) < ALIKE) { const mine = own.has(b) ? b : a; say('colour', `/colours/${mine}/${t}`, `${a} and ${b} look the same in the ${t} theme, so a viewer can't tell what the colour means`); } });
+  }
+
+  // Half a translation shows two languages in one picture.
+  for (const [lang, t] of Object.entries(kit.words ?? {})) {
+    const path = `/words/${lang}`; if (!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang)) { say('meaning', path, `${lang} is not a language code, such as es`); continue; }
+    if (t.title !== undefined) words(`${path}/title`, t.title, 60); if (t.about !== undefined) words(`${path}/about`, t.about, 400);
+    for (const [id, p] of Object.entries(t.parts ?? {})) { if (!Object.hasOwn(kit.parts ?? {}, id) && !Object.hasOwn(style.parts, id)) say('meaning', `${path}/parts/${id}`, `there is no part called ${id}`); words(`${path}/parts/${id}/name`, p.name, 30); if (p.use !== undefined) words(`${path}/parts/${id}/use`, p.use, 300); }
+    for (const [id, s] of Object.entries(t.sections ?? {})) { if (!Object.hasOwn(sections, id)) say('meaning', `${path}/sections/${id}`, `there is no section called ${id}`); words(`${path}/sections/${id}/title`, s.title, 40); words(`${path}/sections/${id}/about`, s.about, 200); }
+    for (const id of Object.keys(t.arrows ?? {})) if (!Object.hasOwn(style.arrows, id)) say('meaning', `${path}/arrows/${id}`, `there is no arrow called ${id}. There is: ${Object.keys(style.arrows).join(', ')}`);
+    const missing = Object.keys(kit.parts ?? {}).filter(id => !Object.hasOwn(t.parts ?? {}, id) || !t.parts![id].use); if (missing.length) say('language', path, `${lang} has no name or no use for ${missing.join(', ')}. A viewer reads both, so a scene would mix two languages`);
+  }
+
+  const list = Object.entries(kit.parts ?? {}), known = [...roles].join(', ');
+  if (list.length > 200) say('meaning', '/parts', `there are ${list.length} parts, and a kit can have 200`);
+  for (const [id, p] of list) {
+    const path = `/parts/${id}`, role = (r: string, where: string, more = '') => { if (!roles.has(r)) say('meaning', where, `there is no colour role called ${r}. There is: ${more}${known}`); }, before = out.length;
+    if (!NAME.test(id)) say('meaning', path, `a part can't be called ${id}: use small letters, numbers and dashes, and start with a letter`);
+    words(`${path}/name`, p.name, 30); words(`${path}/use`, p.use, 300); role(p.role, `${path}/role`); inSection(path, p.section);
+    p.shapes.forEach((s, i) => { const at = `${path}/shapes/${i}`; if ('fill' in s && s.fill && !['page', 'ink'].includes(s.fill)) role(s.fill, `${at}/fill`, 'page, ink, '); if (s.kind === 'circle' && [s.r].flat().some(r => r <= 0) || s.kind === 'box' && s.size.some(n => n <= 0)) say('meaning', at, `${at} has no size`); });
+    (p.blocks ?? []).forEach((b, i) => { const at = `${path}/blocks/${i}`; role(b.role, `${at}/role`); if ((b.kind === 'box' ? b.size : [b.r, b.height]).some(n => n <= 0)) say('meaning', at, `${at} has no size`); });
+    if (out.length > before) continue;
+    // Where a shape goes past the room, one by one, because that is what has to be moved.
+    p.shapes.forEach((s, i) => {
+      const { half, top, bottom } = art({ ...p, shapes: [s] }), over = [half > ROOM.x + 5 && `${Math.round(half)} to the side, and there is room for ${ROOM.x}`, top < ROOM.top - 5 && `up to y ${Math.round(top)}, and the top is ${ROOM.top}`, bottom > ROOM.bottom + 5 && `down to y ${Math.round(bottom)}, and it stands on ${ROOM.bottom}`].filter(Boolean);
+      if (over.length) say('outside', `${path}/shapes/${i}`, `the ${s.kind} goes ${over.join('; ')}`);
+    });
+    for (const [i, b] of (art(p).blocks ?? []).entries()) if (Math.abs(b.at[0]) + b.w / 2 > FLOOR.side + .5 || Math.abs(b.at[1]) + b.d / 2 > FLOOR.side + .5 || b.up < 0 || b.up + b.h > FLOOR.height + .5) say('outside', `${path}/blocks/${i}`, `the block leaves its room: ${FLOOR.side} to every side of the middle, and from the floor to ${FLOOR.height}`);
+    const a = art(p), xs = a.strokes.flatMap(s => s.points.map(q => q[0])), wide = Math.max(...xs) - Math.min(...xs), high = a.bottom - a.top;
+    if (Math.max(wide, high) < 60) say('small', path, `${id} is ${Math.round(wide)} by ${Math.round(high)}, and there is room for ${2 * ROOM.x} by ${ROOM.bottom - ROOM.top}. Beside other parts it would look tiny`);
+  }
+  return out;
+}

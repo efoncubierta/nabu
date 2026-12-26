@@ -1,0 +1,189 @@
+{
+ "id": "when-it-pays",
+ "alt": "Pictures across, hours up. Drawing each one by hand takes the same time every time, a straight line up. Describing them costs more for the first one and little for the rest, so after the second picture it is faster. The numbers are invented.",
+ "values": {
+  "n": 1
+ },
+ "functions": {
+  "hand(x)": "2*x",
+  "file(x)": "3 + 0.5*x"
+ },
+ "items": [
+  {
+   "id": "chart",
+   "kind": "axes",
+   "name": "The chart",
+   "about": "An example with invented numbers.",
+   "at": [
+    130,
+    200
+   ],
+   "size": [
+    620,
+    420
+   ],
+   "x": [
+    0,
+    8.5
+   ],
+   "y": [
+    0,
+    17
+   ],
+   "ticks": [
+    1,
+    4
+   ],
+   "labels": [
+    "pictures",
+    "hours (invented)"
+   ]
+  },
+  {
+   "id": "hand",
+   "kind": "curve",
+   "on": "chart",
+   "role": "choice",
+   "name": "By hand",
+   "about": "Every picture costs the same.",
+   "y": "hand(x)",
+   "to": 8
+  },
+  {
+   "id": "file",
+   "kind": "curve",
+   "on": "chart",
+   "role": "main",
+   "name": "Described",
+   "about": "The first one costs more, the rest very little.",
+   "y": "file(x)",
+   "to": 8
+  },
+  {
+   "id": "a",
+   "kind": "dot",
+   "on": "chart",
+   "role": "choice",
+   "name": "By hand, now",
+   "about": "Hours so far, drawing by hand.",
+   "at": [
+    "n",
+    "hand(n)"
+   ]
+  },
+  {
+   "id": "b",
+   "kind": "dot",
+   "on": "chart",
+   "role": "main",
+   "name": "Described, now",
+   "about": "Hours so far, with descriptions.",
+   "at": [
+    "n",
+    "file(n)"
+   ]
+  },
+  {
+   "id": "one",
+   "kind": "equation",
+   "name": "Hours by hand",
+   "about": "Two hours for each.",
+   "at": [
+    1010,
+    350
+   ],
+   "size": 40,
+   "is": [
+    "by hand: ",
+    {
+     "role": "choice",
+     "is": {
+      "value": "hand(n)"
+     }
+    }
+   ]
+  },
+  {
+   "id": "two",
+   "kind": "equation",
+   "name": "Hours described",
+   "about": "Three to begin, and half an hour for each.",
+   "at": [
+    1010,
+    430
+   ],
+   "size": 40,
+   "is": [
+    "described: ",
+    {
+     "role": "main",
+     "is": {
+      "value": "file(n)"
+     }
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "name": "One",
+   "say": [
+    "One picture. By hand is faster."
+   ],
+   "show": [
+    "chart",
+    "hand",
+    "file",
+    "a",
+    "b",
+    "one",
+    "two"
+   ]
+  },
+  {
+   "name": "Two",
+   "say": [
+    "Two pictures. The same."
+   ],
+   "set": {
+    "n": 2
+   }
+  },
+  {
+   "name": "Eight",
+   "say": [
+    "Eight pictures.",
+    "Most of the work was the first one."
+   ],
+   "set": {
+    "n": 8
+   }
+  }
+ ],
+ "tall": {
+  "chart": {
+   "at": [
+    110,
+    400
+   ],
+   "size": [
+    540,
+    430
+   ]
+  },
+  "one": {
+   "at": [
+    360,
+    220
+   ],
+   "size": 42
+  },
+  "two": {
+   "at": [
+    360,
+    300
+   ],
+   "size": 42
+  }
+ }
+}

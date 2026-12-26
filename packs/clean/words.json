@@ -1,0 +1,202 @@
+{
+ "es": {
+  "parts": {
+   "person": {
+    "name": "Persona",
+    "use": "Cualquiera que tome parte."
+   },
+   "task": {
+    "name": "Tarea",
+    "use": "Algo que ocurre, o que hace el trabajo."
+   },
+   "choice": {
+    "name": "Decisión",
+    "use": "Una pregunta: lo que sigue depende de la respuesta."
+   },
+   "note": {
+    "name": "Nota",
+    "use": "Algo escrito: un papel, una regla, una lista."
+   },
+   "result": {
+    "name": "Resultado",
+    "use": "Lo que sale al final."
+   },
+   "thing": {
+    "name": "Cosa",
+    "use": "Cualquier cosa que no necesite un dibujo propio."
+   }
+  },
+  "arrows": {
+   "flows": "va a",
+   "answers": "responde",
+   "needs": "necesita",
+   "becomes": "se convierte en"
+  },
+  "colours": {
+   "main": "De lo que trata la imagen.",
+   "calm": "Lo que hay alrededor.",
+   "choice": "Una pregunta, o algo que mirar dos veces.",
+   "done": "Lo que sale al final."
+  }
+ },
+ "fr": {
+  "parts": {
+   "person": {
+    "name": "Personne",
+    "use": "Quelqu’un qui prend part."
+   },
+   "task": {
+    "name": "Tâche",
+    "use": "Quelque chose qui se passe, ou qui fait le travail."
+   },
+   "choice": {
+    "name": "Décision",
+    "use": "Une question : la suite dépend de la réponse."
+   },
+   "note": {
+    "name": "Note",
+    "use": "Quelque chose d’écrit : un papier, une règle, une liste."
+   },
+   "result": {
+    "name": "Résultat",
+    "use": "Ce qui sort à la fin."
+   },
+   "thing": {
+    "name": "Chose",
+    "use": "Tout ce qui n’a pas besoin de son propre dessin."
+   }
+  },
+  "arrows": {
+   "flows": "va vers",
+   "answers": "répond",
+   "needs": "a besoin de",
+   "becomes": "devient"
+  },
+  "colours": {
+   "main": "Ce dont parle l’image.",
+   "calm": "Ce qu’il y a autour.",
+   "choice": "Une question, ou quelque chose à regarder deux fois.",
+   "done": "Ce qui sort à la fin."
+  }
+ },
+ "it": {
+  "parts": {
+   "person": {
+    "name": "Persona",
+    "use": "Chiunque prenda parte."
+   },
+   "task": {
+    "name": "Compito",
+    "use": "Qualcosa che succede, o che fa il lavoro."
+   },
+   "choice": {
+    "name": "Decisione",
+    "use": "Una domanda: ciò che segue dipende dalla risposta."
+   },
+   "note": {
+    "name": "Nota",
+    "use": "Qualcosa di scritto: un foglio, una regola, un elenco."
+   },
+   "result": {
+    "name": "Risultato",
+    "use": "Ciò che esce alla fine."
+   },
+   "thing": {
+    "name": "Cosa",
+    "use": "Qualsiasi cosa che non abbia bisogno di un disegno suo."
+   }
+  },
+  "arrows": {
+   "flows": "va a",
+   "answers": "risponde",
+   "needs": "ha bisogno di",
+   "becomes": "diventa"
+  },
+  "colours": {
+   "main": "Ciò di cui parla l’immagine.",
+   "calm": "Ciò che sta intorno.",
+   "choice": "Una domanda, o qualcosa da guardare due volte.",
+   "done": "Ciò che esce alla fine."
+  }
+ },
+ "de": {
+  "parts": {
+   "person": {
+    "name": "Person",
+    "use": "Wer beteiligt ist."
+   },
+   "task": {
+    "name": "Aufgabe",
+    "use": "Etwas, das geschieht oder die Arbeit macht."
+   },
+   "choice": {
+    "name": "Entscheidung",
+    "use": "Eine Frage: Die Antwort bestimmt, wie es weitergeht."
+   },
+   "note": {
+    "name": "Notiz",
+    "use": "Etwas Geschriebenes: ein Blatt, eine Regel, eine Liste."
+   },
+   "result": {
+    "name": "Ergebnis",
+    "use": "Was am Ende herauskommt."
+   },
+   "thing": {
+    "name": "Ding",
+    "use": "Alles, was kein eigenes Bild braucht."
+   }
+  },
+  "arrows": {
+   "flows": "geht zu",
+   "answers": "antwortet",
+   "needs": "braucht",
+   "becomes": "wird zu"
+  },
+  "colours": {
+   "main": "Worum es im Bild geht.",
+   "calm": "Was darum herum ist.",
+   "choice": "Eine Frage oder etwas, das man zweimal ansehen sollte.",
+   "done": "Was am Ende herauskommt."
+  }
+ },
+ "pt": {
+  "parts": {
+   "person": {
+    "name": "Pessoa",
+    "use": "Quem toma parte."
+   },
+   "task": {
+    "name": "Tarefa",
+    "use": "Algo que acontece, ou que faz o trabalho."
+   },
+   "choice": {
+    "name": "Decisão",
+    "use": "Uma pergunta: o que se segue depende da resposta."
+   },
+   "note": {
+    "name": "Nota",
+    "use": "Algo escrito: um papel, uma regra, uma lista."
+   },
+   "result": {
+    "name": "Resultado",
+    "use": "O que sai no fim."
+   },
+   "thing": {
+    "name": "Coisa",
+    "use": "Qualquer coisa que não precise de um desenho próprio."
+   }
+  },
+  "arrows": {
+   "flows": "vai para",
+   "answers": "responde",
+   "needs": "precisa de",
+   "becomes": "torna-se"
+  },
+  "colours": {
+   "main": "Aquilo de que trata a imagem.",
+   "calm": "O que está à volta.",
+   "choice": "Uma pergunta, ou algo para ver duas vezes.",
+   "done": "O que sai no fim."
+  }
+ }
+}

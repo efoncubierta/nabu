@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>{{.Title}}</title>
+<link rel="icon" href="data:,">
+{{with .Style.Fonts}}<link rel="stylesheet" href="{{.}}">{{end}}<link rel="stylesheet" href="{{.Style.Sheet}}">
+<style>
+body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.5 var(--font-body); }
+main { max-width: 1100px; margin: 0 auto; padding: 32px 16px 96px; }
+h1 { font-size: 40px; line-height: 1.15; margin: 0 0 32px; }
+nabu-scene, nabu-slides { margin: 0 0 48px; border: 2px solid var(--ink); }
+nabu-scene img { display: block; width: 100%; height: auto; }
+.alone main { padding: 0; max-width: none; } .alone h1, .alone main > :not(.chosen) { display: none; } .alone .chosen { display: block; margin: 0; border: 0; }
+</style>
+<script type="module" src="player.js"></script>
+</head>
+<body>
+<main>
+<h1>{{.Title}}</h1>
+{{range $id, $s := .Scenes}}<nabu-scene src="." scene="{{$id}}"><picture><source srcset="{{$s.Picture.Dark}}" media="(prefers-color-scheme: dark)"><img src="{{$s.Picture.Light}}" alt="{{$s.Alt}}" loading="lazy"></picture></nabu-scene>
+{{end}}{{range $id, $d := .Decks}}<nabu-slides src="." deck="{{$id}}">{{$d.Title}}</nabu-slides>
+{{end}}</main>
+<script>
+document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+// With ?scene= or ?deck=, the page has only that one, for a frame in another site.
+const only = new URLSearchParams(location.search), one = [...document.querySelectorAll('main > *')].find(e => ['scene', 'deck'].some(k => only.has(k) && e.getAttribute(k) === only.get(k)));
+if (one) { one.classList.add('chosen'); document.documentElement.classList.add('alone'); }
+</script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+package video
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+)
+
+// Options of a film.
+type Options struct {
+	Out           string
+	Width, Height int // in pixels; both even
+	FPS, CRF      int // CRF is the quality: lower is better and bigger
+	Done          func(frames, all int)
+}
+
+// ErrNoEncoder means ffmpeg is missing.
+var ErrNoEncoder = errors.New("ffmpeg is not installed")
+
+// Write films the times with the painters. The sum is of every frame in order, so two films can be compared.
+func Write(ctx context.Context, times []float64, painters []Painter, o Options) (sum []byte, err error) {
+	enc, err := startEncoder(ctx, o.Out, o.FPS, o.CRF)
+	if err != nil {
+		return nil, err
+	}
+	all := sha256.New()
+	err = Render(ctx, times, painters, func(i int, png []byte) error {
+		if i == 0 {
+			if w, h := pngSize(png); w != o.Width || h != o.Height {
+				return fmt.Errorf("Chrome drew %d by %d, wanted %d by %d", w, h, o.Width, o.Height)
+			}
+		}
+		all.Write(png)
+		if o.Done != nil {
+			o.Done(i+1, len(times))
+		}
+		_, err := enc.in.Write(png)
+		return err
+	})
+	return all.Sum(nil), enc.finish(err)
+}
+
+func pngSize(b []byte) (w, h int) {
+	if len(b) < 24 {
+		return 0, 0
+	}
+	n := func(i int) int { return int(b[i])<<24 | int(b[i+1])<<16 | int(b[i+2])<<8 | int(b[i+3]) }
+	return n(16), n(20)
+}
+
+type encoder struct {
+	cmd        *exec.Cmd
+	in         io.WriteCloser
+	log        bytes.Buffer
+	part, dest string
+}
+
+func startEncoder(ctx context.Context, dest string, fps, crf int) (*encoder, error) {
+	e := &encoder{dest: dest, part: strings.TrimSuffix(dest, ".mp4") + ".part.mp4"}
+	e.cmd = exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+		"-f", "image2pipe", "-c:v", "png", "-framerate", strconv.Itoa(fps), "-i", "-",
+		// Screens are sRGB; say so and convert with the HD matrix, or players shift the colours.
+		"-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+		"-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+		"-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", strconv.Itoa(crf),
+		"-movflags", "+faststart", e.part)
+	e.cmd.Stderr = &e.log
+	var err error
+	if e.in, err = e.cmd.StdinPipe(); err != nil {
+		return nil, err
+	}
+	if err := e.cmd.Start(); errors.Is(err, exec.ErrNotFound) {
+		return nil, ErrNoEncoder
+	} else if err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// finish closes the video, and only gives it its real name if everything worked.
+func (e *encoder) finish(failed error) error {
+	e.in.Close()
+	err := e.cmd.Wait()
+	if err != nil && e.log.Len() > 0 {
+		err = fmt.Errorf("ffmpeg: %s", strings.TrimSpace(e.log.String()))
+		failed = nil // the broken pipe is only a symptom
+	}
+	if failed != nil {
+		err = failed
+	}
+	if err != nil {
+		os.Remove(e.part)
+		return err
+	}
+	return os.Rename(e.part, e.dest)
+}

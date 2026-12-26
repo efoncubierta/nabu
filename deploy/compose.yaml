@@ -1,0 +1,18 @@
+# Nabu with PostgreSQL, on this computer. NABU_TOKEN and POSTGRES_PASSWORD come from your shell or a .env file.
+services:
+  nabu:
+    image: ${NABU_IMAGE:-nabu-server:dev}
+    ports: ["127.0.0.1:4322:4322"]
+    environment:
+      NABU_TOKEN: ${NABU_TOKEN:?choose a long random one}
+      NABU_DATABASE: postgres://nabu:${POSTGRES_PASSWORD:?choose one}@database:5432/nabu?sslmode=disable
+    volumes: [nabu:/data]
+    depends_on: { database: { condition: service_healthy } }
+    restart: unless-stopped
+  database:
+    image: postgres:18-alpine
+    environment: { POSTGRES_USER: nabu, POSTGRES_DB: nabu, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: [database:/var/lib/postgresql]
+    healthcheck: { test: [CMD-SHELL, pg_isready -U nabu], interval: 3s, retries: 20 }
+    restart: unless-stopped
+volumes: { nabu: {}, database: {} }

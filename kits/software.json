@@ -1,0 +1,368 @@
+{
+ "id": "software",
+ "title": "Software",
+ "about": "Programs, the machines they run on and the people who use them.",
+ "base": "sketchbook",
+ "by": "Nabu",
+ "colours": {
+  "client": {"light": "#6aa9f4", "dark": "#6aa9f4", "use": "What people see and touch."},
+  "service": {"light": "#9a8cf0", "dark": "#a99cf5", "use": "Programs that do the work."},
+  "store": {"light": "#4fbf9f", "dark": "#5bcbab", "use": "Places where data stays."},
+  "guard": {"light": "#f0a35e", "dark": "#f3ac6b", "use": "What protects, and what lets you in."},
+  "trouble": {"light": "#ee7b88", "dark": "#f28a96", "use": "Something is wrong."}
+ },
+ "parts": {
+  "user": {
+   "name": "User",
+   "role": "client",
+   "use": "Somebody who uses the program.",
+   "shapes": [
+    {"kind": "shape", "points": [[-38, 50], [-36, 18], [-20, 2], [20, 2], [36, 18], [38, 50]], "fill": "client", "smooth": true},
+    {"kind": "circle", "at": [0, -24], "r": 24, "fill": "page"}
+   ]
+  },
+  "browser": {
+   "name": "Browser",
+   "role": "client",
+   "use": "A web page, as somebody sees it.",
+   "shapes": [
+    {"kind": "box", "at": [0, 0], "size": [136, 96], "round": 8, "fill": "page"},
+    {"kind": "shape", "points": [[-68, -22], [-68, -40], [-60, -48], [60, -48], [68, -40], [68, -22]], "fill": "client"},
+    {"kind": "circle", "at": [-54, -35], "r": 5, "fill": "page"},
+    {"kind": "circle", "at": [-38, -35], "r": 5, "fill": "page"},
+    {"kind": "box", "at": [-32, 12], "size": [48, 40], "round": 4, "fill": "client"},
+    {"kind": "line", "points": [[8, -2], [54, -2]], "thin": true},
+    {"kind": "line", "points": [[8, 14], [54, 14]], "thin": true},
+    {"kind": "line", "points": [[8, 30], [36, 30]], "thin": true}
+   ]
+  },
+  "phone": {
+   "name": "Phone",
+   "role": "client",
+   "use": "An app on a phone.",
+   "shapes": [
+    {"kind": "box", "at": [0, -1], "size": [60, 100], "round": 10, "fill": "client"},
+    {"kind": "box", "at": [0, -4], "size": [48, 74], "round": 3, "fill": "page"},
+    {"kind": "circle", "at": [0, 41], "r": 4, "fill": "page"},
+    {"kind": "line", "points": [[-14, -22], [14, -22]], "thin": true},
+    {"kind": "line", "points": [[-14, -8], [14, -8]], "thin": true},
+    {"kind": "line", "points": [[-14, 6], [4, 6]], "thin": true}
+   ]
+  },
+  "server": {
+   "name": "Server",
+   "role": "service",
+   "use": "A machine that answers others, or a program on it.",
+   "shapes": [
+    {"kind": "box", "at": [0, -34], "size": [112, 30], "round": 6, "fill": "service"},
+    {"kind": "box", "at": [0, 0], "size": [112, 30], "round": 6, "fill": "service"},
+    {"kind": "box", "at": [0, 34], "size": [112, 30], "round": 6, "fill": "service"},
+    {"kind": "circle", "at": [-40, -34], "r": 5, "fill": "page"},
+    {"kind": "circle", "at": [-24, -34], "r": 5, "fill": "page"},
+    {"kind": "line", "points": [[10, -34], [42, -34]], "thin": true},
+    {"kind": "circle", "at": [-40, 0], "r": 5, "fill": "page"},
+    {"kind": "circle", "at": [-24, 0], "r": 5, "fill": "page"},
+    {"kind": "line", "points": [[10, 0], [42, 0]], "thin": true},
+    {"kind": "circle", "at": [-40, 34], "r": 5, "fill": "page"},
+    {"kind": "circle", "at": [-24, 34], "r": 5, "fill": "page"},
+    {"kind": "line", "points": [[10, 34], [42, 34]], "thin": true}
+   ]
+  },
+  "service": {
+   "name": "Service",
+   "role": "service",
+   "use": "One program with one job, behind the scenes.",
+   "shapes": [
+    {"kind": "shape", "points": [[36, -9], [49, -7], [49, 7], [36, 9], [32, 19], [40, 30], [30, 40], [19, 32], [9, 36], [7, 49], [-7, 49], [-9, 36], [-19, 32], [-30, 40], [-40, 30], [-32, 19], [-36, 9], [-49, 7], [-49, -7], [-36, -9], [-32, -19], [-40, -30], [-30, -40], [-19, -32], [-9, -36], [-7, -49], [7, -49], [9, -36], [19, -32], [30, -40], [40, -30], [32, -19]], "fill": "service"},
+    {"kind": "circle", "at": [0, 0], "r": 16, "fill": "page"}
+   ]
+  },
+  "api": {
+   "name": "API",
+   "role": "service",
+   "use": "The door that other programs use to ask for things.",
+   "shapes": [
+    {"kind": "box", "at": [-24, 0], "size": [84, 96], "round": 10, "fill": "service"},
+    {"kind": "line", "points": [[18, -24], [48, -24]]},
+    {"kind": "line", "points": [[18, 24], [48, 24]]},
+    {"kind": "box", "at": [57, -24], "size": [18, 24], "round": 4, "fill": "page"},
+    {"kind": "box", "at": [57, 24], "size": [18, 24], "round": 4, "fill": "page"},
+    {"kind": "shape", "points": [[-24, -24], [-43, 0], [-24, 24], [-5, 0]], "fill": "page"}
+   ]
+  },
+  "queue": {
+   "name": "Queue",
+   "role": "service",
+   "use": "Work that waits its turn, in order.",
+   "shapes": [
+    {"kind": "box", "at": [0, 0], "size": [144, 52], "round": 26, "fill": "page"},
+    {"kind": "circle", "at": [-44, 0], "r": 17, "fill": "service"},
+    {"kind": "circle", "at": [0, 0], "r": 17, "fill": "service"},
+    {"kind": "circle", "at": [44, 0], "r": 17, "fill": "service"}
+   ]
+  },
+  "schedule": {
+   "name": "Schedule",
+   "role": "service",
+   "use": "Something that runs by itself at a set time.",
+   "shapes": [
+    {"kind": "circle", "at": [0, 0], "r": 49, "fill": "service"},
+    {"kind": "circle", "at": [0, 0], "r": 36, "fill": "page"},
+    {"kind": "line", "points": [[0, -24], [0, 0], [17, 10]]},
+    {"kind": "line", "points": [[0, -32], [0, -36]], "thin": true}
+   ]
+  },
+  "model": {
+   "name": "Model",
+   "role": "service",
+   "use": "An AI model that writes, reads or decides.",
+   "shapes": [
+    {"kind": "box", "at": [0, 0], "size": [78, 78], "round": 10, "fill": "service"},
+    {"kind": "line", "points": [[39, -22], [52, -22]], "mirror": true},
+    {"kind": "line", "points": [[-22, -39], [-22, -51]]},
+    {"kind": "line", "points": [[-22, 39], [-22, 50]]},
+    {"kind": "line", "points": [[39, 0], [52, 0]], "mirror": true},
+    {"kind": "line", "points": [[0, -39], [0, -51]]},
+    {"kind": "line", "points": [[0, 39], [0, 50]]},
+    {"kind": "line", "points": [[39, 22], [52, 22]], "mirror": true},
+    {"kind": "line", "points": [[22, -39], [22, -51]]},
+    {"kind": "line", "points": [[22, 39], [22, 50]]},
+    {"kind": "shape", "points": [[0, -26], [7, -7], [26, 0], [7, 7], [0, 26], [-7, 7], [-26, 0], [-7, -7]], "fill": "page"}
+   ]
+  },
+  "code": {
+   "name": "Code",
+   "role": "service",
+   "use": "What somebody wrote for the program to do.",
+   "shapes": [
+    {"kind": "box", "at": [0, 0], "size": [124, 92], "round": 8, "fill": "service"},
+    {"kind": "line", "points": [[-26, -20], [-46, 0], [-26, 20]]},
+    {"kind": "line", "points": [[26, -20], [46, 0], [26, 20]]},
+    {"kind": "line", "points": [[9, -26], [-9, 26]]}
+   ]
+  },
+  "database": {
+   "name": "Database",
+   "role": "store",
+   "use": "Where data stays, ready to be asked for.",
+   "shapes": [
+    {"kind": "shape", "points": [[-48, -34], [48, -34], [48, 34], [46, 38], [42, 42], [34, 45], [24, 48], [12, 49], [0, 50], [-12, 49], [-24, 48], [-34, 45], [-42, 42], [-46, 38], [-48, 34]], "fill": "store"},
+    {"kind": "line", "points": [[-48, -11], [-46, -7], [-42, -3], [-34, 0], [-24, 3], [-12, 4], [0, 5], [12, 4], [24, 3], [34, 0], [42, -3], [46, -7], [48, -11]], "thin": true},
+    {"kind": "line", "points": [[-48, 12], [-46, 16], [-42, 20], [-34, 23], [-24, 26], [-12, 27], [0, 28], [12, 27], [24, 26], [34, 23], [42, 20], [46, 16], [48, 12]], "thin": true},
+    {"kind": "circle", "at": [0, -34], "r": [48, 16], "fill": "page"}
+   ]
+  },
+  "file": {
+   "name": "File",
+   "role": "store",
+   "use": "A document, a picture or anything else kept as one thing.",
+   "shapes": [
+    {"kind": "shape", "points": [[-38, -50], [14, -50], [38, -26], [38, 50], [-38, 50]], "fill": "store"},
+    {"kind": "shape", "points": [[14, -50], [14, -26], [38, -26]], "fill": "page"},
+    {"kind": "line", "points": [[-22, -4], [22, -4]], "thin": true},
+    {"kind": "line", "points": [[-22, 12], [22, 12]], "thin": true},
+    {"kind": "line", "points": [[-22, 28], [6, 28]], "thin": true}
+   ]
+  },
+  "cache": {
+   "name": "Cache",
+   "role": "store",
+   "use": "A copy kept near, to answer faster.",
+   "shapes": [
+    {"kind": "box", "at": [0, 4], "size": [100, 88], "round": 10, "fill": "store"},
+    {"kind": "shape", "points": [[10, -32], [-24, 12], [-3, 12], [-10, 42], [24, -6], [3, -6]], "fill": "page"}
+   ]
+  },
+  "cloud": {
+   "name": "Cloud",
+   "role": "store",
+   "use": "Machines of somebody else, reached over the internet.",
+   "shapes": [
+    {"kind": "shape", "points": [[-46, 36], [-68, 16], [-54, -10], [-34, -12], [-22, -38], [12, -44], [32, -20], [58, -16], [70, 10], [50, 36], [0, 38]], "fill": "store", "smooth": true}
+   ]
+  },
+  "key": {
+   "name": "Key",
+   "role": "guard",
+   "use": "A password, a token or a certificate: proof of who asks.",
+   "shapes": [
+    {"kind": "box", "at": [26, 0], "size": [82, 16], "round": 3, "fill": "guard"},
+    {"kind": "box", "at": [46, 14], "size": [12, 18], "round": 2, "fill": "guard"},
+    {"kind": "box", "at": [62, 12], "size": [9, 14], "round": 2, "fill": "guard"},
+    {"kind": "circle", "at": [-34, 0], "r": 33, "fill": "guard"},
+    {"kind": "circle", "at": [-42, 0], "r": 11, "fill": "page"}
+   ]
+  },
+  "shield": {
+   "name": "Protection",
+   "role": "guard",
+   "use": "A firewall or a check that stops what should not pass.",
+   "shapes": [
+    {"kind": "shape", "points": [[0, -51], [12, -44], [28, -38], [46, -36], [46, -6], [42, 10], [34, 25], [20, 39], [0, 50], [-20, 39], [-34, 25], [-42, 10], [-46, -6], [-46, -36], [-28, -38], [-12, -44]], "fill": "guard"},
+    {"kind": "line", "points": [[-20, -2], [-5, 14], [22, -16]]}
+   ]
+  },
+  "alert": {
+   "name": "Alert",
+   "role": "trouble",
+   "use": "Something failed, or somebody has to look.",
+   "shapes": [
+    {"kind": "shape", "points": [[0, -51], [58, 48], [-58, 48]], "fill": "trouble"},
+    {"kind": "line", "points": [[0, -16], [0, 18]]},
+    {"kind": "circle", "at": [0, 34], "r": 4, "fill": "ink"}
+   ]
+  }
+ },
+ "words": {
+  "es": {
+   "title": "Software",
+   "about": "Programas, las máquinas donde funcionan y la gente que los usa.",
+   "parts": {
+    "user": {"name": "Usuario", "use": "Alguien que usa el programa."},
+    "browser": {"name": "Navegador", "use": "Una página web, como la ve alguien."},
+    "phone": {"name": "Móvil", "use": "Una aplicación en un móvil."},
+    "server": {"name": "Servidor", "use": "Una máquina que responde a otras, o un programa en ella."},
+    "service": {"name": "Servicio", "use": "Un programa con una sola tarea, entre bastidores."},
+    "api": {"name": "API", "use": "La puerta por la que otros programas piden cosas."},
+    "queue": {"name": "Cola", "use": "Trabajo que espera su turno, en orden."},
+    "schedule": {"name": "Programación", "use": "Algo que se ejecuta solo a una hora fijada."},
+    "model": {"name": "Modelo", "use": "Un modelo de IA que escribe, lee o decide."},
+    "code": {"name": "Código", "use": "Lo que alguien escribió para que lo haga el programa."},
+    "database": {"name": "Base de datos", "use": "Donde se guardan los datos, listos para consultarlos."},
+    "file": {"name": "Archivo", "use": "Un documento, una imagen o cualquier cosa guardada como una sola."},
+    "cache": {"name": "Caché", "use": "Una copia que se tiene cerca, para responder antes."},
+    "cloud": {"name": "Nube", "use": "Máquinas de otro, a las que se llega por internet."},
+    "key": {"name": "Clave", "use": "Una contraseña, un token o un certificado: prueba de quién pide."},
+    "shield": {"name": "Protección", "use": "Un cortafuegos o un control que para lo que no debe pasar."},
+    "alert": {"name": "Alerta", "use": "Algo ha fallado, o alguien tiene que mirar."}
+   },
+   "colours": {
+    "client": "Lo que la gente ve y toca.",
+    "service": "Programas que hacen el trabajo.",
+    "store": "Sitios donde se guardan los datos.",
+    "guard": "Lo que protege y lo que da paso.",
+    "trouble": "Algo va mal."
+   }
+  },
+  "fr": {
+   "title": "Logiciel",
+   "about": "Des programmes, les machines où ils tournent et les gens qui les utilisent.",
+   "parts": {
+    "user": {"name": "Utilisateur", "use": "Quelqu’un qui utilise le programme."},
+    "browser": {"name": "Navigateur", "use": "Une page web, comme on la voit."},
+    "phone": {"name": "Téléphone", "use": "Une application sur un téléphone."},
+    "server": {"name": "Serveur", "use": "Une machine qui répond aux autres, ou un programme dessus."},
+    "service": {"name": "Service", "use": "Un programme avec une seule tâche, en coulisses."},
+    "api": {"name": "API", "use": "La porte par laquelle d’autres programmes demandent des choses."},
+    "queue": {"name": "File", "use": "Du travail qui attend son tour, dans l’ordre."},
+    "schedule": {"name": "Planification", "use": "Quelque chose qui se lance seul à une heure fixée."},
+    "model": {"name": "Modèle", "use": "Un modèle d’IA qui écrit, lit ou décide."},
+    "code": {"name": "Code", "use": "Ce que quelqu’un a écrit pour le programme."},
+    "database": {"name": "Base de données", "use": "Là où restent les données, prêtes à être demandées."},
+    "file": {"name": "Fichier", "use": "Un document, une image ou autre chose gardée d’un bloc."},
+    "cache": {"name": "Cache", "use": "Une copie gardée tout près, pour répondre plus vite."},
+    "cloud": {"name": "Cloud", "use": "Les machines de quelqu’un d’autre, jointes par internet."},
+    "key": {"name": "Clé", "use": "Un mot de passe, un jeton ou un certificat : la preuve de qui demande."},
+    "shield": {"name": "Protection", "use": "Un pare-feu ou un contrôle qui arrête ce qui ne doit pas passer."},
+    "alert": {"name": "Alerte", "use": "Quelque chose a échoué, ou quelqu’un doit regarder."}
+   },
+   "colours": {
+    "client": "Ce que les gens voient et touchent.",
+    "service": "Les programmes qui font le travail.",
+    "store": "Les endroits où restent les données.",
+    "guard": "Ce qui protège et ce qui laisse entrer.",
+    "trouble": "Quelque chose ne va pas."
+   }
+  },
+  "it": {
+   "title": "Software",
+   "about": "Programmi, le macchine su cui girano e le persone che li usano.",
+   "parts": {
+    "user": {"name": "Utente", "use": "Qualcuno che usa il programma."},
+    "browser": {"name": "Browser", "use": "Una pagina web, come la vede qualcuno."},
+    "phone": {"name": "Telefono", "use": "Un’app su un telefono."},
+    "server": {"name": "Server", "use": "Una macchina che risponde ad altre, o un programma al suo interno."},
+    "service": {"name": "Servizio", "use": "Un programma con un solo compito, dietro le quinte."},
+    "api": {"name": "API", "use": "La porta da cui altri programmi chiedono le cose."},
+    "queue": {"name": "Coda", "use": "Lavoro che aspetta il suo turno, in ordine."},
+    "schedule": {"name": "Pianificazione", "use": "Qualcosa che parte da solo a un’ora stabilita."},
+    "model": {"name": "Modello", "use": "Un modello di IA che scrive, legge o decide."},
+    "code": {"name": "Codice", "use": "Quello che qualcuno ha scritto per il programma."},
+    "database": {"name": "Database", "use": "Dove restano i dati, pronti per essere richiesti."},
+    "file": {"name": "File", "use": "Un documento, un’immagine o altro, tenuto come una cosa sola."},
+    "cache": {"name": "Cache", "use": "Una copia tenuta vicino, per rispondere prima."},
+    "cloud": {"name": "Cloud", "use": "Macchine di altri, raggiunte via internet."},
+    "key": {"name": "Chiave", "use": "Una password, un token o un certificato: prova di chi chiede."},
+    "shield": {"name": "Protezione", "use": "Un firewall o un controllo che ferma ciò che non deve passare."},
+    "alert": {"name": "Allarme", "use": "Qualcosa è fallito, o qualcuno deve guardare."}
+   },
+   "colours": {
+    "client": "Quello che le persone vedono e toccano.",
+    "service": "I programmi che fanno il lavoro.",
+    "store": "I posti dove restano i dati.",
+    "guard": "Ciò che protegge e ciò che fa entrare.",
+    "trouble": "Qualcosa non va."
+   }
+  },
+  "de": {
+   "title": "Software",
+   "about": "Programme, die Maschinen, auf denen sie laufen, und die Menschen, die sie nutzen.",
+   "parts": {
+    "user": {"name": "Nutzer", "use": "Jemand, der das Programm benutzt."},
+    "browser": {"name": "Browser", "use": "Eine Webseite, wie jemand sie sieht."},
+    "phone": {"name": "Handy", "use": "Eine App auf einem Handy."},
+    "server": {"name": "Server", "use": "Ein Rechner, der anderen antwortet, oder ein Programm darauf."},
+    "service": {"name": "Dienst", "use": "Ein Programm mit einer Aufgabe, im Hintergrund."},
+    "api": {"name": "API", "use": "Die Tür, durch die andere Programme um etwas bitten."},
+    "queue": {"name": "Warteschlange", "use": "Arbeit, die der Reihe nach wartet."},
+    "schedule": {"name": "Zeitplan", "use": "Etwas, das zu einer festen Zeit von selbst läuft."},
+    "model": {"name": "Modell", "use": "Ein KI-Modell, das schreibt, liest oder entscheidet."},
+    "code": {"name": "Code", "use": "Was jemand für das Programm geschrieben hat."},
+    "database": {"name": "Datenbank", "use": "Hier bleiben Daten und lassen sich abfragen."},
+    "file": {"name": "Datei", "use": "Ein Dokument, ein Bild oder etwas anderes am Stück."},
+    "cache": {"name": "Cache", "use": "Eine Kopie in der Nähe, für schnellere Antworten."},
+    "cloud": {"name": "Cloud", "use": "Rechner von jemand anderem, erreichbar übers Internet."},
+    "key": {"name": "Schlüssel", "use": "Ein Passwort, Token oder Zertifikat: Beweis, wer fragt."},
+    "shield": {"name": "Schutz", "use": "Eine Firewall oder Prüfung, die Unerwünschtes aufhält."},
+    "alert": {"name": "Alarm", "use": "Etwas ist ausgefallen, oder jemand muss nachsehen."}
+   },
+   "colours": {
+    "client": "Was Menschen sehen und bedienen.",
+    "service": "Programme, die die Arbeit machen.",
+    "store": "Orte, an denen Daten bleiben.",
+    "guard": "Was schützt und was hineinlässt.",
+    "trouble": "Etwas stimmt nicht."
+   }
+  },
+  "pt": {
+   "title": "Software",
+   "about": "Programas, as máquinas onde correm e as pessoas que os usam.",
+   "parts": {
+    "user": {"name": "Utilizador", "use": "Alguém que usa o programa."},
+    "browser": {"name": "Navegador", "use": "Uma página web, como alguém a vê."},
+    "phone": {"name": "Telemóvel", "use": "Uma aplicação num telemóvel."},
+    "server": {"name": "Servidor", "use": "Uma máquina que responde a outras, ou um programa nela."},
+    "service": {"name": "Serviço", "use": "Um programa com uma só tarefa, nos bastidores."},
+    "api": {"name": "API", "use": "A porta por onde outros programas pedem coisas."},
+    "queue": {"name": "Fila", "use": "Trabalho que espera a sua vez, por ordem."},
+    "schedule": {"name": "Agendamento", "use": "Algo que corre sozinho a uma hora marcada."},
+    "model": {"name": "Modelo", "use": "Um modelo de IA que escreve, lê ou decide."},
+    "code": {"name": "Código", "use": "O que alguém escreveu para o programa fazer."},
+    "database": {"name": "Base de dados", "use": "Onde os dados ficam, prontos a consultar."},
+    "file": {"name": "Ficheiro", "use": "Um documento, uma imagem ou outra coisa guardada como uma só."},
+    "cache": {"name": "Cache", "use": "Uma cópia guardada perto, para responder mais depressa."},
+    "cloud": {"name": "Nuvem", "use": "Máquinas de outra pessoa, a que se chega pela internet."},
+    "key": {"name": "Chave", "use": "Uma palavra-passe, um token ou um certificado: prova de quem pede."},
+    "shield": {"name": "Proteção", "use": "Uma firewall ou um controlo que trava o que não deve passar."},
+    "alert": {"name": "Alerta", "use": "Algo falhou, ou alguém tem de ver."}
+   },
+   "colours": {
+    "client": "O que as pessoas veem e tocam.",
+    "service": "Programas que fazem o trabalho.",
+    "store": "Lugares onde os dados ficam.",
+    "guard": "O que protege e o que deixa entrar.",
+    "trouble": "Algo está mal."
+   }
+  }
+ }
+}

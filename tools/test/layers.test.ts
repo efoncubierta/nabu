@@ -1,0 +1,33 @@
+// The engine knows no pack, and a pack knows no project. Run on every workspace, so each new style tests the engine again.
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { root } from '../lib.ts';
+import { open } from '../open.ts';
+import { loadProjects } from '../project.ts';
+
+const projects = await loadProjects([]);
+const files = (folder: string) => readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter(f => /\.(ts|js|css|html)$/.test(f)).map(f => join(folder, f));
+const text = (f: string) => readFileSync(f, 'utf8');
+
+// The engine has its own meaning for these: the code font, and a box in the checker.
+const shared = ['code', 'solid'];
+
+test('the engine and the site name no pack, part, arrow, view, role or font', () => {
+  for (const f of [...files(join(root, 'packages/engine/src')), ...files(join(root, 'apps/site/src'))]) {
+    assert.doesNotMatch(text(f), /packs\/|projects\/|isometric/i, f);
+    for (const { pack } of projects) {
+      const { style } = open(projects.find(p => p.pack === pack)!).kit;
+      for (const name of [pack.title, pack.namespace, ...Object.values(pack.tokens.families).map(v => v.split(',')[0].replaceAll('"', ''))]) assert.ok(!new RegExp(`(^|\\W)${name}(\\W|$)`).test(text(f)), `${f} mentions ${name}`);
+      for (const word of [...Object.keys(style.parts), ...Object.keys(style.arrows), ...Object.keys(style.views)].filter(w => !shared.includes(w))) assert.doesNotMatch(text(f), new RegExp(`['"]${word}['"]`), `${f} mentions '${word}'`);
+      for (const role of pack.tokens.roles) assert.doesNotMatch(text(f), new RegExp(`--${role}\\b`), `${f} uses the colour ${role}`);
+    }
+  }
+});
+
+test('packs know the engine, but no project and no other pack', () => {
+  for (const { pack } of projects) for (const f of files(pack.folder)) {
+    for (const [, from] of text(f).matchAll(/from '([^']+)'/g)) assert.match(from, /^(\.\/|\.\.\/src\/|node:|nabu\/(engine|tools)\/)/, `${f} imports ${from}`);
+  }
+});

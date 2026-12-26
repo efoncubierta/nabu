@@ -1,0 +1,238 @@
+// What the engine does, whatever it looks like. Sketchbook draws the parts, and plain shapes draw the maths, so that they can be measured.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { root } from '../../../tools/lib.ts';
+import { loadProject } from '../../../tools/project.ts';
+import { kit as sketchbook } from '../../../packs/sketchbook/src/kit.js';
+import { connect } from '../src/index.ts';
+import { beside, nearest, offer, still } from '../src/slides.ts';
+import { behind, heightAt, look, patches, survey } from '../src/space.ts';
+
+const board = { ...sketchbook.style.board, dot: ([x, y]: number[], role: string) => `<circle cx="${x}" cy="${y}" r="10" fill="var(--${role})"/>`, bar: (x: number, y: number, w: number, h: number, role: string) => `<rect x="${x}" y="${y}" width="${w}" height="${Math.round(h * 10) / 10}" fill="var(--${role})"/>`, area: (top: number[][], bottom: number[][], role: string) => `<path d="M${[...top, ...[...bottom].reverse()].map(p => p.join(' ')).join('L')}Z" fill="var(--${role})" opacity="0.4"/>` };
+const raw: any = { ...sketchbook, style: { ...sketchbook.style, board }, films: {} }, kit: any = connect({ ...raw, films: {} }, (await loadProject(`${root}/projects/little-science`)).scenes);
+
+const small = (extra: object) => ({
+  id: 'test', alt: 'A test', nodes: [{ id: 'a', kind: 'sun', at: [0, 0] }, { id: 'b', kind: 'sea', at: [1, 0] }], edges: [{ from: 'a', to: 'b', kind: 'warms' }],
+  tall: { at: { a: [0, 0], b: [0, 1] } }, ...extra,
+});
+
+test('the checker catches mistakes in a scene', () => {
+  assert.deepEqual(kit.checkScene(small({})), []);
+  const says = (extra: object, pattern: RegExp) => assert.match(kit.checkScene(small(extra)).join('\n'), pattern);
+  says({ edges: [{ from: 'a', to: 'x', kind: 'warms' }] }, /points at x, which is not a part/);
+  says({ nodes: [{ id: 'a', kind: 'robot', at: [0, 0] }, { id: 'b', kind: 'sea', at: [1, 0] }] }, /unknown kind robot/);
+  says({ steps: [{ show: ['nope'] }] }, /mentions nope/);
+  says({ alt: '' }, /no alt text/);
+  says({ steps: [{ name: 'One' }, { name: 'One' }] }, /two steps are called One/);
+  says({ nodes: [{ id: 'a', kind: 'sun', at: [0, 0] }, { id: 'b', kind: 'sea', at: [0.2, 0] }] }, /a and b overlap/);
+  says({ edges: [{ from: 'a', to: 'b', kind: 'warms', label: 'a label far too long to fit between two parts' }] }, /covers|sits on|leaves/);
+});
+
+test('a box goes around another box, with room for both names', () => {
+  const K = Object.keys(kit.parts)[0], node = (id: string, at: number[]) => ({ id, kind: K, at, label: id }), make = (groups: object[], out = [3.4, 0]) => ({ id: 'test', alt: 'A test', legend: false, nodes: [node('a', [0, 0]), node('b', [1, 0]), node('c', [2.2, 0]), node('d', out)], groups, tall: { at: { a: [0, 0], b: [1, 0], c: [0, 1.6], d: [0, 3.2] } } });
+  const inner = { id: 'in', label: 'Inside', around: ['a', 'b'] }, box = (s: string) => [...s.matchAll(/data-id="(in|out)"[^>]*><path d="([^"]+)"/g)].map(m => [m[1], m[2].match(/-?[\d.]+/g)!.map(Number)] as const);
+  // Naming the group and naming its parts say the same, in any order.
+  for (const groups of [[inner, { id: 'out', label: 'Outside', around: ['in', 'c'] }], [{ id: 'out', label: 'Outside', around: ['a', 'b', 'c'] }, inner]]) for (const tall of [false, true]) {
+    const s = make(groups), all = box(kit.sceneFrame(s, 99, { tall, viewer: {} })); assert.deepEqual(kit.checkScene(s), []);
+    assert.deepEqual(all.map(b => b[0]), ['out', 'in'], 'the outer one goes first, or it covers the other');
+    const [o, i] = all.map(b => b[1]); assert.ok(o[0] < i[0] && o[1] < i[1] && o[4] > i[4] && o[5] > i[5], 'their edges are apart');
+  }
+  const later = { ...make([inner, { id: 'out', label: 'Outside', around: ['in', 'c'] }]), steps: [{ show: ['c'] }, { show: ['a', 'b', 'in'] }] }, film = kit.sceneFilm(later), outer = (t: number) => box(film.frame(t, false, {})).find(b => b[0] === 'out')![1];
+  assert.deepEqual(outer(film.beats[0].rest), outer(film.beats[1].rest), 'the outer box waits for the inner one');
+  const says = (s: object, pattern: RegExp) => assert.match(kit.checkScene(s).join('\n'), pattern);
+  says(make([{ id: 'x', label: 'X', around: ['y'] }, { id: 'y', label: 'Y', around: ['x'] }]), /x is inside itself/);
+  says(make([{ id: 'x', label: 'X', around: ['a', 'c'] }]), /b stands inside x, but is not part of it/);
+  says(make([{ id: 'x', label: 'X', around: ['a', 'c'] }, { id: 'y', label: 'Y', around: ['b', 'd'] }]), /x and y overlap/);
+});
+test('a part can move, and turn into another', () => {
+  const s = small({ steps: [{}, { move: { b: [2, 0] }, become: { a: 'cloud' } }] }), film = kit.sceneFilm(s);
+  const [first, last] = film.beats.map((b: { rest: number }) => film.frame(b.rest, false));
+  assert.notEqual(first, last);
+  assert.match(first, />Sun</);
+  assert.match(last, />Cloud</);
+});
+
+test('choosing a part explains it, dims the rest, and leaves the picture alone otherwise', () => {
+  const film = kit.sceneFilm(small({ steps: [{ name: 'One' }, { name: 'Two', become: { a: 'cloud' } }] })), [one, two] = film.beats.map((b: { rest: number }) => b.rest);
+  assert.deepEqual(film.thing('a', one), { id: 'a', what: 'part', name: 'Sun', about: kit.parts.sun[2] });
+  assert.equal(film.thing('a', two).name, 'Cloud');
+  assert.equal(film.thing('a->b', one).about, 'Sun → Sea');
+  assert.equal(film.thing('nope', one), undefined);
+  assert.equal(film.frame(one, false, { chosen: 'nope' }), film.frame(one, false, {}));
+  assert.match(film.frame(one, false, { chosen: 'a' }), /opacity="0.28"/);
+});
+
+const sums = (extra: object = {}, step: object = {}) => ({
+  id: 'test', alt: 'A test', values: { n: 2 }, steps: [{ name: 'One' }, { name: 'Two', set: { n: 8 }, ...step }],
+  items: [{ id: 'axes', kind: 'axes', name: 'Axes', about: 'Both', at: [100, 200], size: [500, 400], x: [0, 10], y: [0, 10] }, { id: 'dot', kind: 'dot', on: 'axes', role: 'heat', name: 'Dot', about: 'Here', at: ['n', 'n'], ...extra }],
+  tall: { axes: { at: [100, 200] } },
+});
+
+test('a value moves what is tied to it, there and at every moment between', () => {
+  const film = kit.sceneFilm(sums()), x = (t: number) => Number(film.frame(t, false).match(/<circle cx="([\d.]+)"/)![1]), [one, two] = film.beats.map((b: { rest: number }) => b.rest);
+  assert.equal(x(one), 200); assert.equal(x(two), 500);
+  const between = [0, .4, .8, 1.2, 1.6, 2].map(d => x(film.beats[1].from + d));
+  assert.deepEqual([...between].sort((a, b) => a - b), between); assert.ok(between[2] > 200 && between[2] < 500);
+});
+
+test('the checker catches mistakes on a board', () => {
+  assert.deepEqual(kit.checkScene(sums()), []);
+  const says = (scene: object, pattern: RegExp) => assert.match(kit.checkScene(scene).join('\n'), pattern);
+  says(sums({ at: ['m', 1] }), /dot uses m, which has no value/);
+  says(sums({ at: ['n +', 1] }), /can't read the sum/);
+  says(sums({ at: ['f(n)', 1] }), /uses f\(\), which is not defined/);
+  says({ ...sums(), functions: { 'f(x)': 'f(x) + 1' } }, /uses f\(\), which is not defined/);
+  says({ ...sums(), functions: { 'sin(x)': 'x' } }, /name that is taken/);
+  says({ ...sums(), functions: { f: 'x' } }, /not a function/);
+  says(sums({ label: '↯' }), /not measured the letter ↯/);
+  says(sums({ on: 'nowhere' }), /not a set of axes/);
+  says(sums({ role: 'purple' }), /unknown role purple/);
+  says(sums({ about: '' }), /needs a name and an about/);
+  says(sums({}, { set: { m: 1 } }), /sets m, which has no value/);
+  says(sums({}, { write: { dot: 'x' } }), /not an equation/);
+  says(sums({ kind: 'vector', at: undefined, to: ['n * 2', 1] }), /leaves its axes/);
+  says({ ...sums(), tall: {} }, /no place in the tall version/);
+  says(sums({ label: 'x', nudge: [-19, 14] }), /covers the dot|sits on/);
+});
+
+const talk = (slide: object, more: object = {}) => ({ id: 'test', title: 'A test', slides: [slide], ...more });
+
+test('the checker catches mistakes in a deck', () => {
+  const says = (slide: object, pattern: RegExp) => assert.match(kit.checkDeck(talk(slide)).join('\n'), pattern);
+  assert.deepEqual(kit.checkDeck(talk({ layout: 'title', title: 'Short', part: 'sun', notes: 'Hello' })), []);
+  says({ scene: 'nowhere' }, /no scene called nowhere/);
+  says({ scene: 'numbers/bath', from: 3, to: 9 }, /steps 1 to 4, not 3 to 9/);
+  says({ scene: 'numbers/bath', from: 2, notes: ['a', 'b', 'c', 'd'] }, /3 stops and 4 notes/);
+  says({ layout: 'poster', title: 'x' }, /no layout called poster/);
+  says({ layout: 'title', title: 'x', part: 'unicorn' }, /no part called unicorn/);
+  says({ layout: 'points', title: 'x' }, /points go with/);
+  says({ layout: 'section', title: 'Far too many words for one slide '.repeat(5) }, /the title in the wide version is too long/);
+  says({ layout: 'points', title: 'x', points: Array(9).fill('One more thing') }, /point 9 in the tall version is too long/);
+  says({ layout: 'title', title: 'Donaudampfschifffahrtsgesellschaftskapitän' }, /is too long for the title/);
+});
+
+test('a slide can play part of a scene, and points arrive one by one', () => {
+  const small = connect({ ...kit, films: { ...kit.films } }, {}, {}, { test: talk({ scene: 'numbers/bath', from: 2, to: 3 }, { slides: [{ scene: 'numbers/bath', from: 2, to: 3 }, { layout: 'points', title: 'Two', points: ['First', 'Second'] }] }) });
+  const { slides } = small.show('test'); assert.deepEqual(slides.map((s: any) => s.stops), [[1, 2], [0, 1]]);
+  const film = slides[1].film; assert.doesNotMatch(film.frame(film.beats[0].rest, false), />Second</); assert.match(film.frame(film.beats[1].rest, false), />Second</);
+  let place: any = { slide: 0, stop: 0 }; const seen = []; while (place) { seen.push(`${place.slide}.${place.stop}`); place = beside(small.show('test'), place, 1); }
+  assert.deepEqual(seen, ['0.0', '0.1', '1.0', '1.1']); assert.deepEqual(beside(small.show('test'), { slide: 1, stop: 0 }, -1), { slide: 0, stop: 1 });
+  assert.deepEqual(nearest(small.show('test'), { slide: 99, stop: NaN }), { slide: 1, stop: 0 });
+});
+
+test('code keeps its shape, and its lines are talked about one mark at a time', () => {
+  const slide = { layout: 'code', title: 'Code', code: `
+      if (a < b) {
+          go();
+      }
+    `, marks: [{ lines: 2, say: 'Here' }, { lines: [1, 3], say: 'All' }] };
+  assert.deepEqual(kit.checkDeck(talk(slide)), []);
+  const { film, stops } = connect({ ...kit, films: {} }, {}, {}, { test: talk(slide) }).show('test').slides[0], at = (n: number) => film.frame(film.beats[n].rest, false);
+  assert.deepEqual(stops, [0, 1, 2]); assert.match(at(0), />if \(a &lt; b\) \{</); assert.match(at(0), />    go\(\);</);
+  assert.doesNotMatch(at(0), />Here</); assert.match(at(1), />Here</); assert.doesNotMatch(at(2), />Here</); assert.match(at(2), />All</);
+  for (let t = 0; t <= film.end; t += .02) { const f = film.frame(t, false); assert.ok(!(/>Here</.test(f) && />All</.test(f)), `both notes at ${t}`); }
+  const says = (more: object, pattern: RegExp) => assert.match(kit.checkDeck(talk({ ...slide, ...more })).join('\n'), pattern);
+  says({ marks: [{ lines: 4, say: 'x' }] }, /lines 1 to 3, not 4 to 4/);
+  says({ code: 'x'.repeat(60) , marks: [] }, /too long for the code in the tall/);
+  says({ code: 'x\n'.repeat(20), marks: [] }, /the code in the wide version is too long/);
+  says({ layout: 'compare', sides: [{ name: 'a', text: 'b' }] }, /1 options, not 2/);
+  says({ layout: 'compare', sides: [{ name: 'a', text: 'b', parts: ['unicorn'] }, { name: 'a', text: 'b' }] }, /no part called unicorn/);
+});
+
+test('bars are as tall as their numbers, and an area covers what is under its curve', () => {
+  const { items, tall } = sums(), axes = items[0], make = (item: object, more: object = {}) => ({ id: 'test', alt: 'A test', values: { n: 2 }, steps: [{ name: 'One' }], items: [axes, { on: 'axes', role: 'heat', name: 'It', about: 'It', id: 'it', ...item }], tall, ...more });
+  const last = (scene: object) => { const film = kit.sceneFilm(scene); return film.frame(film.end, false); };
+  const bars = make({ kind: 'bars', names: ['a', 'b', 'c'], y: 'pick(i, 1, n, 8)', digits: 0 });
+  assert.deepEqual(kit.checkScene(bars), []);
+  assert.deepEqual([...last(bars).matchAll(/height="([\d.]+)" fill="var\(--heat\)"/g)].map(m => +m[1]), [40, 80, 320]);
+  assert.match(kit.checkScene(make({ kind: 'bars', names: ['a'], y: '12' })).join(), /the end of the bar a leaves its axes/);
+  assert.match(kit.checkScene(make({ kind: 'bars', names: ['a'], y: 'x' })).join(), /it uses x, which has no value/);
+  const area = make({ kind: 'area', y: 'x', to: 6, label: { value: 'area(x, 0, 6, x)' } });
+  assert.deepEqual(kit.checkScene(area), []); assert.match(last(area), />18</);
+  const d = last(area).match(/<path d="M([^"Z]+)Z" fill="var\(--heat\)" opacity/)![1].split('L').map(p => p.split(' ').map(Number)); let twice = 0; d.forEach((p, i) => { const q = d[(i + 1) % d.length]; twice += p[0] * q[1] - q[0] * p[1]; });
+  assert.ok(Math.abs(Math.abs(twice) / 2 / (50 * 40) - 18) < .01, 'the drawn area is the real one');
+  assert.doesNotMatch(last(make({ kind: 'area', y: 'x', from: 'n', to: 'n' })), /NaN/);
+});
+
+test('a viewer can move a value, as far as its slider goes, and the scene stays as it was', () => {
+  const dial = { name: 'N', with: 'dot', from: 1, to: 9, step: .5, digits: 1, say: ['Your turn.'] }, scene = (more: object = {}, rest: object = {}) => ({ ...sums(), steps: [{ name: 'One', say: ['It is two.'] }, { name: 'Two', set: { n: 8 } }], dials: { n: { ...dial, ...more } }, ...rest });
+  const film = kit.sceneFilm(scene()), [one, two] = film.beats.map((b: { rest: number }) => b.rest), x = (t: number, n?: number) => Number(film.frame(t, false, n === undefined ? undefined : { values: { n } }).match(/<circle cx="([\d.]+)"/)![1]);
+  assert.deepEqual([x(one, 5), x(two, 5), x(one, 99), x(one, -99)], [350, 350, 550, 150]);
+  assert.equal(x(one), 200);
+  assert.match(film.frame(one, false), />It is two\.</); assert.match(film.frame(one, false, { values: { n: 5 } }), />Your turn\.</); assert.doesNotMatch(film.frame(one, false, { values: { n: 5 } }), />It is two\.</);
+  assert.equal(film.frame(one, false, { values: { other: 5 } }), film.frame(one, false, {}), 'only what is offered can move');
+  assert.deepEqual(film.dials(two).map((d: any) => [d.value, d.at, d.text, d.on]), [['n', 8, '8.0', true]]);
+  assert.equal(film.dials(one, { values: { n: 5 } })[0].text, '5.0');
+  assert.equal(kit.sceneFilm(sums()).dials, undefined);
+  const says = (s: object, pattern: RegExp) => assert.match(kit.checkScene(s).join('\n'), pattern);
+  assert.deepEqual(kit.checkScene(scene()), []);
+  says({ ...scene({ to: 12 }), items: sums({ kind: 'vector', at: undefined, to: ['n', 1] }).items }, /wide, step 1 with n at 12: the end of dot leaves its axes/);
+  says(scene({ to: 5 }), /n is 8, which its slider can't reach/);
+  says(scene({ from: 9 }), /nowhere to go/); says(scene({ say: [] }), /needs a caption/); says(scene({ with: 'x' }), /not an item/);
+  says(scene({}, { dials: { m: dial } }), /m has no value/);
+});
+
+test('a slide offers the sliders of its scene, and the speaker sees where they are', () => {
+  const scene: any = { ...sums(), id: 'test/slider', steps: [{ name: 'One', show: ['axes'] }, { name: 'Two', show: ['dot'], set: { n: 8 } }], dials: { n: { name: 'N', with: 'dot', from: 1, to: 9, step: 1, say: ['Your turn.'] } } }; scene.items[1].label = { value: 'n' };
+  const make = () => connect({ ...raw, films: {} }, { 'test/slider': scene }), show = (slide: object) => connect({ ...make(), films: { ...make().films } }, {}, {}, { test: talk(slide) } as any).show('test'), all = show({ scene: 'test/slider' });
+  assert.deepEqual(offer(all, 0).map(d => d.value), ['n']);
+  assert.deepEqual(offer(show({ scene: 'test/slider', to: 1 }), 0), [], 'nothing to move in the only step it shows');
+  assert.deepEqual(offer(show({ layout: 'points', title: 'Two', points: ['a', 'b'] }), 0), []);
+  const at = (values?: Record<string, number>) => still(all, { slide: 0, stop: 1, values });
+  assert.match(at(), />8</); assert.match(at({ n: 4 }), />4</); assert.match(at({ n: 4 }), /role="img"/); assert.doesNotMatch(at({ n: 4 }), /tabindex|data-id/);
+});
+
+test('the camera of a space tells the truth', () => {
+  const cube: any = [[0, 10], [0, 10], [0, 10]], at = (turn: number, tilt: number, lens: number) => look(cube, [100, 100], [310, 310], { turn, tilt, lens }), gap = (c: any, a: any, b: any) => { const [p, q] = [c.see(a).at, c.see(b).at]; return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+  const front = at(0, 0, 0); assert.deepEqual(front.see([5, 5, 5]).at, [255, 255]);
+  assert.ok(gap(front, [3, 1, 4], [3, 9, 4]) < 1e-9, 'from the front, depth can’t be seen');
+  assert.ok(Math.abs(gap(front, [0, 5, 5], [10, 5, 5]) - 200) < 1e-9); assert.ok(Math.abs(gap(at(90, 0, 0), [3, 0, 4], [3, 10, 4]) - 200) < 1e-9, 'from the side, all of it can');
+  // Flat pictures only ever make things look closer than they are.
+  for (let t = 0; t < 360; t += 7) assert.ok(gap(at(t, 20, 0), [1, 2, 3], [8, 4, 6]) <= Math.hypot(7, 2, 3) * 20 + 1e-9);
+  const near = at(0, 20, .1); assert.ok(near.see([5, 0, 5]).k > near.see([5, 10, 5]).k); assert.ok(near.see([5, 0, 5]).far < 0);
+  const all = [0, 10].flatMap(x => [0, 10].flatMap(y => [0, 10].map(z => [x, y, z]))); for (let t = 0; t < 360; t += 5) for (const p of all) { const [x, y] = at(t, 20, .1).see(p as any).at; assert.ok(x > 80 && x < 430 && y > 80 && y < 430, `${t}: ${x} ${y}`); }
+});
+
+test('the checker catches mistakes in a space', () => {
+  const room = { id: 'room', kind: 'space', name: 'Room', about: 'It', at: [80, 180], size: [600, 480], x: [0, 10], y: [0, 10], z: [0, 10], turn: 'n' }, make = (item: object, more: object = {}) => ({ id: 'test', alt: 'A test', values: { n: 2 }, steps: [{ name: 'One' }], items: [{ ...room, ...more }, { id: 'it', kind: 'dot', on: 'room', role: 'heat', name: 'It', about: 'It', at: [5, 5, 5], ...item }], tall: { room: {} } });
+  assert.deepEqual(kit.checkScene(make({})), []);
+  const says = (scene: object, pattern: RegExp) => assert.match(kit.checkScene(scene).join('\n'), pattern);
+  says(make({ at: [5, 5] }), /three numbers in a space/); says(make({ at: [5, 'n * 6', 5] }), /it leaves its space/); says(make({ kind: 'curve', y: 'x' }), /can't be in a space/);
+  says(make({}, { x: [3, 3] }), /side with no length/); says({ ...make({}), tall: {} }, /no place in the tall version/);
+  // Dots may pass in front of each other while somebody turns the space, but not in a step.
+  const two = make({ label: 'word' }); two.items.push({ ...two.items[1], id: 'other', at: [6, 5, 5.2] } as any); says(two, /step 1: the label of it covers the dot other/);
+  const turning = { ...make({ label: 'word' }), values: { n: 90 }, dials: { n: { name: 'Turn', with: 'room', from: 0, to: 360, step: 1, say: ['Go.'] } } }; turning.items.push({ ...turning.items[1], id: 'other', label: undefined, at: [6, 1, 5.2] } as any); assert.deepEqual(kit.checkScene(turning), []);
+});
+
+test('a surface hides what is behind it, and nothing else', () => {
+  // One round hill in the middle of flat ground.
+  const cube: any = [[-2, 2], [-2, 2], [0, 4]], hill = (x: number, y: number) => 2 * Math.exp(-2 * (x * x + y * y)), g = survey([-2, 2], [-2, 2], 24, hill), at = (turn: number, tilt: number, lens = .1) => look(cube, [0, 0], [310, 310], { turn, tilt, lens }), on = (x: number, y: number): any => [x, y, hill(x, y)];
+  for (const lens of [0, .1]) {
+    assert.ok(behind(g, at(0, 20, lens), on(0, 1.2))); assert.ok(!behind(g, at(0, 20, lens), on(0, -1.2))); assert.ok(!behind(g, at(0, 20, lens), on(0, 0)), 'the top is in sight');
+    assert.ok(!behind(g, at(180, 20, lens), on(0, 1.2)), 'from the other side'); assert.ok(!behind(g, at(0, 85, lens), on(0, 1.2)), 'from above'); assert.ok(!behind(g, at(0, 20, lens), [0, 1.2, 3.5]), 'high in the air');
+  }
+  assert.ok(Math.abs(heightAt(g, .4, -.3)! - hill(.4, -.3)) < .03); assert.equal(heightAt(g, 2.1, 0), undefined);
+  const cells = patches(g, at(30, 20), [0, 4]), lens = at(30, 20); assert.equal(cells.length, 576); assert.ok(cells.every(c => c.light >= 0 && c.light <= 1 && c.high >= 0 && c.high <= 1));
+  assert.deepEqual(cells[0].at.length, 4); assert.ok(lens.deep(-2, 2) !== lens.deep(2, -2));
+  // The eye and the lens agree: a step towards the eye stays on the same spot of the page.
+  for (const p of [[1, -1, .5], [-1.5, 1.2, 3]] as any[]) { const go = lens.toward(p), q = p.map((n: number, i: number) => n + go[i] * .7), [a, b] = [lens.see(p).at, lens.see(q).at]; assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6); assert.ok(lens.see(q).far < lens.see(p).far); }
+});
+
+test('the checker catches mistakes with surfaces and paths', () => {
+  const make = (land: object, more: object[] = [], space: object = {}) => ({ id: 'test', alt: 'A test', values: { n: 2 }, steps: [{ name: 'One' }], items: [{ id: 'room', kind: 'space', name: 'Room', about: 'It', at: [80, 180], size: [600, 480], x: [-2, 2], y: [-2, 2], z: [0, 4], turn: 0, tilt: 20, ...space }, { id: 'land', kind: 'surface', on: 'room', role: 'water', name: 'Land', about: 'It', z: '2 * exp(0 - 2 * (x ^ 2 + y ^ 2))', ...land }, ...more], tall: { room: {} } }), says = (scene: object, pattern: RegExp) => assert.match(kit.checkScene(scene).join('\n'), pattern);
+  const ball = (y: number) => ({ id: 'ball', kind: 'dot', on: 'room', role: 'heat', name: 'Ball', about: 'It', at: [0, y, `2 * exp(0 - 2 * ${y * y})`] }), path = (more: object) => ({ id: 'way', kind: 'path', on: 'room', role: 'heat', name: 'Way', about: 'It', at: ['t', 't', 3], from: -1, to: 1, ...more });
+  assert.deepEqual(kit.checkScene(make({}, [ball(-1.2), path({})])), []);
+  says(make({}, [ball(1.2)]), /ball is hidden behind land/); says(make({ z: '5 * x' }), /land leaves its space/); says(make({ z: 'x + q' }), /land uses q/); says(make({ cells: 200 }), /from 4 to 60 cells/); says(make({ role: 'nobody' }), /unknown role/);
+  says(make({}, [path({ to: 3 })]), /way leaves its space/); says(make({}, [path({ at: ['t', 't'] })]), /three numbers/); says(make({}, [path({ at: ['t', 'x', 1] })]), /way uses x/);
+  const flat: any = { id: 'test', alt: 'A test', steps: [{ name: 'One' }], items: [{ id: 'plane', kind: 'axes', name: 'Axes', about: 'It', at: [100, 200], size: [400, 400], x: [-2, 2], y: [-2, 2] }, { ...path({ at: ['cos(t)', 'sin(t)'], from: 0, to: '2 * pi' }), on: 'plane' }], tall: { plane: {} } };
+  assert.deepEqual(kit.checkScene(flat), [], 'a path on axes can be a circle'); flat.items.push({ id: 'land', kind: 'surface', on: 'plane', role: 'water', name: 'Land', about: 'It', z: 'x' }); says(flat, /land needs a space/);
+});
+
+test('the directions of a space keep their names in sight', () => {
+  const make = (space: object) => ({ id: 'test', alt: 'A test', values: { turn: 0 }, steps: [{ name: 'One' }], items: [{ id: 'room', kind: 'space', name: 'Room', about: 'It', at: [80, 180], size: [600, 480], x: [0, 4], y: [0, 4], z: [0, 4], tilt: 25, turn: 'turn', labels: ['wide', 'deep', 'tall'], ...space }], tall: { room: {} } });
+  const names = (space: object) => { const f = kit.sceneFilm(make(space)); return ['wide', 'deep', 'tall'].filter(n => f.frame(f.end, false).includes(`>${n}<`)); };
+  assert.deepEqual(names({ turn: 0, tilt: 0, lens: 0 }), ['wide', 'tall'], 'flat, there is no deep to name'); assert.deepEqual(names({ turn: 90, tilt: 0, lens: 0 }), ['deep', 'tall']);
+  for (let turn = 10; turn < 360; turn += 10) if (turn % 90) assert.deepEqual(names({ turn }), ['wide', 'deep', 'tall'], `at ${turn}`);
+  for (let turn = 0; turn < 360; turn += 5) assert.deepEqual(kit.checkScene(make({ turn })), [], `at ${turn}`);
+  assert.match(kit.checkScene(make({ labels: ['a', 'b'] })).join(), /three labels/);
+});

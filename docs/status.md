@@ -1,0 +1,38 @@
+# Where things stand
+
+**26 December 2026.** Short on purpose. Change it when it stops being true, and leave the reasons to `decisions`.
+
+## Built
+
+- **The engine**: scenes, maths boards, 3D, slides, video; wide and tall, light and dark; a checker, and places found automatically.
+- **One API**, with a command and an MCP server on top. Projects and kits are kept with their versions, in SQLite or PostgreSQL.
+- **The player**, to show materials in any web page.
+- **Two styles**: Clean, for work, and Sketchbook, a pencil.
+- **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software and Business come with Nabu, 52 drawings in six languages.
+- **A library**, for programs that put scenes in pages of their own: `npm run library`. Not published.
+- **A design system for kits and styles**, drawn by Nabu with its own kits: [design](../design/README.md).
+- **The image and the chart**, not published.
+
+## Next
+
+The engine comes first: whatever is built with Nabu waits for it.
+
+1. **Try the design system**: an agent that has only read it makes a kit, and we look at the drawings.
+2. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
+3. **The first release**: a licence, a package and an image.
+
+## Known, and not done
+
+- The words in six languages were written by a model. Native speakers have to read them before a release.
+- Dragging with a finger has not been tried on a real phone or tablet. Tapping, the mouse and the keyboard have.
+- In the dark theme of Clean, thin details on a filled shape are pale on a light colour. They can be seen, but only just.
+- Nothing says that an installed kit has a newer version at its address.
+- The two styles share only one arrow, so a scene that changes style may need others.
+- The design system doesn't show boards of maths or the seven layouts of a slide.
+- Backgrounds can't be made as data. They belong to a style.
+- Your own pictures in a scene: not started.
+
+## To be decided by the owner
+
+- The licence, and the name: Nabu may change.
+- Where the programs, the player and the image are published.

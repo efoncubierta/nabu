@@ -1,0 +1,192 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Nabu",
+    "version": "1",
+    "description": "Describe a scene once, and get pictures and a step-by-step explanation. Every request needs the header Authorization: Bearer <token>."
+  },
+  "paths": {
+    "/v1/health": {
+      "get": {
+        "summary": "Who is answering",
+        "responses": {"200": {"description": "Name, version and workspace"}}
+      }
+    },
+    "/v1/openapi.json": {
+      "get": {
+        "summary": "This description",
+        "responses": {"200": {"description": "OpenAPI"}}
+      }
+    },
+    "/v1/styles": {
+      "get": {
+        "summary": "What a scene can be drawn in: the styles, and then the kits",
+        "responses": {"200": {"description": "A list with name, title, about, built_in and, for a kit, base"}}
+      }
+    },
+    "/v1/styles/{style}": {
+      "get": {
+        "summary": "Parts, arrows, colours and layouts of a style",
+        "parameters": [{"name": "style", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "for", "in": "query", "description": "Adds how to write one, and a finished example", "schema": {"enum": ["scene", "board", "deck", "kit"]}}, {"name": "lang", "in": "query", "description": "Language of the names of parts and arrows, such as es", "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "The style"}, "404": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/v1/styles/{style}/schemas/{kind}": {
+      "get": {
+        "summary": "The format, as JSON Schema, with the parts and arrows of the style",
+        "parameters": [{"name": "style", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "kind", "in": "path", "required": true, "schema": {"enum": ["scene", "board", "deck", "kit"]}}],
+        "responses": {"200": {"description": "JSON Schema"}, "404": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/v1/check": {
+      "post": {
+        "summary": "Finds what is wrong with a scene, board, deck or kit",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"style": {"type": "string", "description": "For a scene that is not in a project. A style, and any kits on it: clean,software,business"}, "scene": {"type": "object", "description": "A scene, a board, a deck or a kit"}, "lang": {"type": "string", "description": "Language of the names of parts, for a scene that is not in a project"}, "project": {"type": "string", "description": "Project of a saved document. With a scene, it lends its style and, to a deck, its scenes"}, "document": {"type": "string", "description": "A saved document, instead of a scene"}, "revision": {"type": "integer", "description": "0 is the last one"}, "fix": {"type": "boolean", "description": "Send back the scene with the fix in it"}}}}}},
+        "responses": {"200": {"description": "The problems, and a fix for as many as small moves can clear", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Check"}}}}, "default": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/v1/render": {
+      "post": {
+        "summary": "Draws a scene, board, deck or kit, or says what is in it",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"style": {"type": "string", "description": "For a scene that is not in a project. A style, and any kits on it: clean,software,business"}, "scene": {"type": "object", "description": "A scene, a board, a deck or a kit"}, "lang": {"type": "string", "description": "Language of the names of parts, for a scene that is not in a project"}, "project": {"type": "string", "description": "Project of a saved document. With a scene, it lends its style and, to a deck, its scenes"}, "document": {"type": "string", "description": "A saved document, instead of a scene"}, "revision": {"type": "integer", "description": "0 is the last one"}, "format": {"enum": ["png", "svg", "outline"], "default": "png"}, "step": {"type": "integer", "description": "From 1. 0 is the last one", "default": 0}, "all": {"type": "boolean", "description": "Every step on one sheet, as PNG"}, "tall": {"type": "boolean", "description": "The version for phones"}, "caption": {"type": "boolean", "description": "Keep the caption and the full frame"}, "theme": {"enum": ["light", "dark"], "default": "light"}, "scale": {"type": "number", "exclusiveMinimum": 0, "maximum": 4, "default": 1}}}}}},
+        "responses": {"200": {"description": "mime, width, height, alt and data in base64, or outline"}, "422": {"description": "The scene can't be drawn. The error lists the problems"}, "default": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/v1/kits": {
+      "get": {
+        "summary": "The kits: parts and colours that go on a style, as data. Those that were saved, and the starters that nobody has changed",
+        "responses": {"200": {"description": "Kits, without their content", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Kit"}}}}}, "default": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/v1/kits/{kit}": {
+      "get": {
+        "summary": "A kit with its content",
+        "parameters": [{"name": "kit", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "revision", "in": "query", "schema": {"type": "integer"}, "description": "An old version"}, {"name": "revisions", "in": "query", "schema": {"type": "boolean"}, "description": "The list of versions instead"}],
+        "responses": {"200": {"description": "The kit, or its versions", "content": {"application/json": {"schema": {"anyOf": [{"$ref": "#/components/schemas/Kit"}, {"type": "array", "items": {"$ref": "#/components/schemas/Revision"}}]}}}}, "default": {"$ref": "#/components/responses/Error"}}
+      },
+      "put": {
+        "summary": "Saves a kit, whole or as a patch",
+        "description": "Projects keep the revision they have. To give one the new revision, set its style again.",
+        "parameters": [{"name": "kit", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"content": {"type": "object"}, "patch": {"type": "array", "items": {"type": "object"}, "description": "A JSON Patch"}, "base": {"type": "integer", "description": "The revision that this changes. Leave it out for a new kit, or a starter"}}}}}},
+        "responses": {"200": {"description": "Its revision and what is wrong with it", "content": {"application/json": {"schema": {"allOf": [{"type": "object", "properties": {"id": {"type": "string"}, "kind": {"const": "kit"}, "revision": {"type": "integer"}, "behind": {"type": "array", "items": {"type": "string"}, "description": "Projects that stay at the revision they had"}}}, {"$ref": "#/components/schemas/Check"}]}}}}, "default": {"$ref": "#/components/responses/Error"}, "409": {"description": "Somebody changed it first. The error has the revision it is at"}, "422": {"description": "It can't be drawn. The error lists the problems"}}
+      },
+      "delete": {
+        "summary": "Takes a kit away. Its versions stay, and a starter comes back as it was",
+        "parameters": [{"name": "kit", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "base", "in": "query", "schema": {"type": "integer"}, "description": "The revision you saw last"}],
+        "responses": {"200": {"description": "It is gone", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Revision"}}}}, "default": {"$ref": "#/components/responses/Error"}, "409": {"description": "A project has it, or somebody changed it first"}}
+      }
+    },
+    "/v1/projects": {
+      "get": {
+        "summary": "The projects there are",
+        "responses": {"200": {"description": "Projects, without their documents", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Project"}}}}}, "default": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/v1/projects/{project}": {
+      "get": {
+        "summary": "A project, and the list of what is in it",
+        "parameters": [{"name": "project", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "The project", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Project"}}}}, "default": {"$ref": "#/components/responses/Error"}}
+      },
+      "put": {
+        "summary": "Makes a project, or changes what it says about itself",
+        "parameters": [{"name": "project", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"title": {"type": "string"}, "style": {"type": "string", "description": "A style and any kits on it, at their last revision: clean,software. garden@3 is a kit at revision 3"}, "lang": {"type": "string"}, "words": {"type": "object"}}}}}},
+        "responses": {"200": {"description": "The project", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Project"}}}}, "default": {"$ref": "#/components/responses/Error"}}
+      },
+      "delete": {
+        "summary": "Removes a project with every version of everything. There is no way back",
+        "parameters": [{"name": "project", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "It is gone"}, "default": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/v1/projects/{project}/documents/{id}": {
+      "get": {
+        "summary": "A document with its content",
+        "parameters": [{"name": "project", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "May have slashes, such as water/the-water-cycle"}, {"name": "revision", "in": "query", "schema": {"type": "integer"}, "description": "An old version"}, {"name": "revisions", "in": "query", "schema": {"type": "boolean"}, "description": "The list of versions instead"}],
+        "responses": {"200": {"description": "The document, or its versions", "content": {"application/json": {"schema": {"anyOf": [{"$ref": "#/components/schemas/Document"}, {"type": "array", "items": {"$ref": "#/components/schemas/Revision"}}]}}}}, "default": {"$ref": "#/components/responses/Error"}}
+      },
+      "put": {
+        "summary": "Saves a document, whole or as a patch",
+        "description": "What can't be drawn is refused. The rest is saved, and the answer says what is still wrong.",
+        "parameters": [{"name": "project", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "May have slashes, such as water/the-water-cycle"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"content": {"type": "object"}, "patch": {"type": "array", "items": {"type": "object"}, "description": "A JSON Patch"}, "base": {"type": "integer", "description": "The revision that this changes. Leave it out for a new document"}}}}}},
+        "responses": {"200": {"description": "Its revision and what is wrong with it", "content": {"application/json": {"schema": {"allOf": [{"type": "object", "properties": {"id": {"type": "string"}, "kind": {"type": "string"}, "revision": {"type": "integer"}, "breaks": {"type": "array", "description": "Decks that need this scene, and don't fit it any more", "items": {"type": "object", "properties": {"id": {"type": "string"}, "problems": {"type": "array", "items": {"$ref": "#/components/schemas/Problem"}}}}}}}, {"$ref": "#/components/schemas/Check"}]}}}}, "default": {"$ref": "#/components/responses/Error"}, "409": {"description": "Somebody changed it first. The error has the revision it is at"}, "422": {"description": "It can't be drawn. The error lists the problems"}}
+      },
+      "delete": {
+        "summary": "Takes a document away. Its versions stay",
+        "parameters": [{"name": "project", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "May have slashes, such as water/the-water-cycle"}, {"name": "base", "in": "query", "schema": {"type": "integer"}, "description": "The revision you saw last"}],
+        "responses": {"200": {"description": "It is gone", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Revision"}}}}, "default": {"$ref": "#/components/responses/Error"}, "409": {"description": "A deck shows it, or somebody changed it first"}}
+      }
+    },
+    "/v1/projects/{project}/exports": {
+      "post": {
+        "summary": "Starts making files",
+        "parameters": [{"name": "project", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["material", "slides", "video"]}, "documents": {"type": "array", "items": {"type": "string"}, "description": "Slides and video need one. A material without them has everything"}, "notes": {"type": "boolean", "description": "Keep the speaker's notes"}, "anyway": {"type": "boolean", "description": "Also with problems"}, "theme": {"enum": ["light", "dark"], "default": "light", "description": "Of a video, as are the rest"}, "tall": {"type": "boolean"}, "from": {"type": "number", "description": "Seconds"}, "to": {"type": "number", "description": "Seconds. 0 is the end"}, "fps": {"type": "integer", "minimum": 1, "maximum": 60, "default": 30}, "size": {"type": "integer", "minimum": 360, "maximum": 2160, "default": 1080, "description": "Pixels on the short side, in steps of 36"}}}}}},
+        "responses": {"200": {"description": "It has started", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Export"}}}}, "default": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/v1/exports/{export}": {
+      "get": {
+        "summary": "How an export is going, and its files when it is done. They are kept for a week",
+        "parameters": [{"name": "export", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "The export", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Export"}}}}, "default": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/v1/exports/{export}/files/{path}": {
+      "get": {
+        "summary": "One file of an export",
+        "parameters": [{"name": "export", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "path", "in": "path", "required": true, "schema": {"type": "string"}, "description": "May have slashes"}],
+        "responses": {"200": {"description": "The file as it is"}, "404": {"$ref": "#/components/responses/Error"}}
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "required": ["code", "path", "message"],
+        "properties": {"code": {"enum": ["shape", "meaning", "overlap", "hidden", "outside", "caption", "small", "letter", "slider", "colour", "language", "slide"]}, "path": {"type": "string", "description": "JSON Pointer to the place in the scene"}, "message": {"type": "string"}, "where": {"type": "object", "properties": {"layout": {"enum": ["wide", "tall"]}, "steps": {"type": "array", "items": {"type": "integer"}}, "with": {"type": "string"}}}, "fixed": {"type": "boolean", "description": "The fix in the answer clears it"}}
+      },
+      "Check": {
+        "type": "object",
+        "properties": {"ok": {"type": "boolean"}, "problems": {"type": "array", "items": {"$ref": "#/components/schemas/Problem"}}, "fix": {"type": "array", "description": "A JSON Patch that was tried. It clears what is marked as fixed and brings nothing new", "items": {"type": "object"}}, "left": {"type": "integer"}, "scene": {"type": "object"}, "placed": {"type": "array", "description": "The parts that had no place and got one", "items": {"type": "string"}}}
+      },
+      "Project": {
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "style": {"type": "string", "description": "A style and its kits, each with its revision, such as clean,garden@3"}, "lang": {"type": "string"}, "words": {"type": "object", "description": "The player's own words, in another language"}, "updated": {"type": "string"}, "documents": {"type": "array", "items": {"$ref": "#/components/schemas/Document"}}, "breaks": {"type": "array", "description": "After a change of style or language: what does not fit it", "items": {"type": "object", "properties": {"id": {"type": "string"}, "problems": {"type": "array", "items": {"$ref": "#/components/schemas/Problem"}}}}}}
+      },
+      "Document": {
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "kind": {"enum": ["scene", "board", "deck"]}, "about": {"type": "string"}, "problems": {"type": "integer", "description": "How many it had when it was saved"}, "revision": {"type": "integer"}, "updated": {"type": "string"}, "content": {"type": "object", "description": "Only when one document is read"}}
+      },
+      "Kit": {
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "about": {"type": "string"}, "base": {"type": "string", "description": "The style it was made with"}, "starter": {"type": "boolean", "description": "It comes in a file, and nobody has changed it. A project that takes it gets a copy that is yours"}, "problems": {"type": "integer"}, "revision": {"type": "integer", "description": "0 for a starter"}, "updated": {"type": "string"}, "content": {"type": "object", "description": "Only when one kit is read. Its format is at /v1/styles/{style}/schemas/kit"}}
+      },
+      "Revision": {
+        "type": "object",
+        "properties": {"revision": {"type": "integer"}, "updated": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "Export": {
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "project": {"type": "string"}, "kind": {"enum": ["material", "slides", "video"]}, "status": {"enum": ["waiting", "working", "done", "failed"]}, "done": {"type": "integer"}, "all": {"type": "integer"}, "files": {"type": "array", "items": {"type": "object", "properties": {"path": {"type": "string"}, "size": {"type": "integer"}}}}, "error": {"type": "object"}}
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "What went wrong",
+        "content": {"application/json": {"schema": {"type": "object", "properties": {"error": {"type": "object", "properties": {"code": {"type": "string"}, "message": {"type": "string"}, "problems": {"type": "array", "items": {"$ref": "#/components/schemas/Problem"}}}}}}}}
+      }
+    }
+  },
+  "security": [{"token": []}]
+}

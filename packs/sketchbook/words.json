@@ -1,0 +1,107 @@
+{
+ "es": {
+  "parts": {
+   "sun": {"name": "Sol", "use": "Calienta las cosas. Casi todas las historias sobre el tiempo empiezan aquí."},
+   "cloud": {"name": "Nube", "use": "Gotitas de agua, demasiado ligeras para caer."},
+   "rain": {"name": "Nube de lluvia", "use": "Una nube cuyas gotas pesan demasiado."},
+   "mountain": {"name": "Montaña", "use": "Terreno alto, con nieve en la cima."},
+   "river": {"name": "Río", "use": "Agua que va cuesta abajo."},
+   "sea": {"name": "Mar", "use": "Donde está la mayor parte del agua."},
+   "soil": {"name": "Suelo", "use": "El suelo, y lo que hay dentro."},
+   "tree": {"name": "Árbol", "use": "Cualquier planta que bebe."},
+   "child": {"name": "Niño", "use": "Tú."}
+  },
+  "arrows": {"warms": "calienta", "rises": "sube flotando", "falls": "cae", "flows": "fluye"},
+  "colours": {
+   "water": "El agua que se ve: mar, ríos, lluvia.",
+   "air": "El cielo y las nubes.",
+   "heat": "El sol y todo lo que calienta.",
+   "land": "Rocas y tierra.",
+   "life": "Plantas, animales y personas."
+  }
+ },
+ "fr": {
+  "parts": {
+   "sun": {"name": "Soleil", "use": "Il réchauffe les choses. Presque toutes les histoires sur le temps commencent ici."},
+   "cloud": {"name": "Nuage", "use": "De minuscules gouttes d’eau, trop légères pour tomber."},
+   "rain": {"name": "Nuage de pluie", "use": "Un nuage dont les gouttes sont devenues trop lourdes."},
+   "mountain": {"name": "Montagne", "use": "Un terrain élevé, avec de la neige au sommet."},
+   "river": {"name": "Rivière", "use": "De l’eau qui descend."},
+   "sea": {"name": "Mer", "use": "Là où se trouve la plus grande partie de l’eau."},
+   "soil": {"name": "Sol", "use": "Le sol, et ce qu’il contient."},
+   "tree": {"name": "Arbre", "use": "N’importe quelle plante qui boit."},
+   "child": {"name": "Enfant", "use": "Toi."}
+  },
+  "arrows": {"warms": "réchauffe", "rises": "monte en flottant", "falls": "tombe", "flows": "coule"},
+  "colours": {
+   "water": "L’eau que l’on voit : mer, rivières, pluie.",
+   "air": "Le ciel et les nuages.",
+   "heat": "Le soleil et tout ce qui réchauffe.",
+   "land": "La roche et la terre.",
+   "life": "Les plantes, les animaux et les gens."
+  }
+ },
+ "it": {
+  "parts": {
+   "sun": {"name": "Sole", "use": "Scalda le cose. Quasi tutte le storie sul tempo cominciano qui."},
+   "cloud": {"name": "Nuvola", "use": "Goccioline d’acqua, troppo leggere per cadere."},
+   "rain": {"name": "Nuvola di pioggia", "use": "Una nuvola con gocce diventate troppo pesanti."},
+   "mountain": {"name": "Montagna", "use": "Un terreno alto, con la neve in cima."},
+   "river": {"name": "Fiume", "use": "Acqua che scende."},
+   "sea": {"name": "Mare", "use": "Dove si trova la maggior parte dell’acqua."},
+   "soil": {"name": "Suolo", "use": "Il terreno, e quello che c’è dentro."},
+   "tree": {"name": "Albero", "use": "Qualsiasi pianta che beve."},
+   "child": {"name": "Bambino", "use": "Tu."}
+  },
+  "arrows": {"warms": "scalda", "rises": "sale", "falls": "cade", "flows": "scorre"},
+  "colours": {
+   "water": "L’acqua che si vede: mare, fiumi, pioggia.",
+   "air": "Il cielo e le nuvole.",
+   "heat": "Il sole e tutto ciò che scalda.",
+   "land": "Roccia e terra.",
+   "life": "Piante, animali e persone."
+  }
+ },
+ "de": {
+  "parts": {
+   "sun": {"name": "Sonne", "use": "Sie wärmt alles. Fast jede Geschichte über das Wetter fängt hier an."},
+   "cloud": {"name": "Wolke", "use": "Winzige Wassertropfen, zu leicht zum Fallen."},
+   "rain": {"name": "Regenwolke", "use": "Eine Wolke, deren Tropfen zu schwer geworden sind."},
+   "mountain": {"name": "Berg", "use": "Hohes Land, mit Schnee auf dem Gipfel."},
+   "river": {"name": "Fluss", "use": "Wasser auf dem Weg nach unten."},
+   "sea": {"name": "Meer", "use": "Hier ist das meiste Wasser."},
+   "soil": {"name": "Boden", "use": "Der Boden und was darin ist."},
+   "tree": {"name": "Baum", "use": "Jede Pflanze, die trinkt."},
+   "child": {"name": "Kind", "use": "Du."}
+  },
+  "arrows": {"warms": "wärmt", "rises": "steigt auf", "falls": "fällt", "flows": "fließt"},
+  "colours": {
+   "water": "Wasser, das man sieht: Meer, Flüsse, Regen.",
+   "air": "Himmel und Wolken.",
+   "heat": "Die Sonne und alles, was wärmt.",
+   "land": "Fels und Erde.",
+   "life": "Pflanzen, Tiere und Menschen."
+  }
+ },
+ "pt": {
+  "parts": {
+   "sun": {"name": "Sol", "use": "Aquece as coisas. Quase todas as histórias sobre o tempo começam aqui."},
+   "cloud": {"name": "Nuvem", "use": "Gotinhas de água, demasiado leves para cair."},
+   "rain": {"name": "Nuvem de chuva", "use": "Uma nuvem cujas gotas ficaram pesadas demais."},
+   "mountain": {"name": "Montanha", "use": "Terreno alto, com neve no topo."},
+   "river": {"name": "Rio", "use": "Água a caminho de baixo."},
+   "sea": {"name": "Mar", "use": "Onde está a maior parte da água."},
+   "soil": {"name": "Solo", "use": "O solo, e o que há dentro."},
+   "tree": {"name": "Árvore", "use": "Qualquer planta que beba."},
+   "child": {"name": "Criança", "use": "Tu."}
+  },
+  "arrows": {"warms": "aquece", "rises": "sobe", "falls": "cai", "flows": "corre"},
+  "colours": {
+   "water": "A água que se vê: mar, rios, chuva.",
+   "air": "O céu e as nuvens.",
+   "heat": "O sol e tudo o que aquece.",
+   "land": "Rocha e terra.",
+   "life": "Plantas, animais e pessoas."
+  }
+ }
+}

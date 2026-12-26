@@ -1,0 +1,277 @@
+{
+ "$ref": "#/definitions/DeckFile",
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "definitions": {
+  "CodeSlide": {
+   "additionalProperties": false,
+   "description": "Code, and what to say about it: first all of it, then one mark at a time.",
+   "properties": {
+    "code": {
+     "description": "Shared indentation is taken away, so it can be indented along with the deck.",
+     "type": "string"
+    },
+    "layout": {
+     "const": "code",
+     "type": "string"
+    },
+    "marks": {
+     "description": "lines is one line or the first and last, counting from 1.",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "lines": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "items": [
+           {
+            "title": "first",
+            "type": "number"
+           },
+           {
+            "title": "last",
+            "type": "number"
+           }
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+         }
+        ]
+       },
+       "say": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "lines",
+       "say"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "notes": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     ]
+    },
+    "title": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "layout",
+    "title",
+    "code"
+   ],
+   "type": "object"
+  },
+  "CompareSlide<string>": {
+   "additionalProperties": false,
+   "description": "Two options side by side. The second one arrives with a click.",
+   "properties": {
+    "layout": {
+     "const": "compare",
+     "type": "string"
+    },
+    "notes": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     ]
+    },
+    "sides": {
+     "items": {
+      "$ref": "#/definitions/Option%3Cstring%3E"
+     },
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "title": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "layout",
+    "title",
+    "sides"
+   ],
+   "type": "object"
+  },
+  "Deck<string>": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "sign": {
+     "type": "string"
+    },
+    "slides": {
+     "items": {
+      "anyOf": [
+       {
+        "$ref": "#/definitions/SceneSlide"
+       },
+       {
+        "$ref": "#/definitions/WordSlide%3Cstring%3E"
+       },
+       {
+        "$ref": "#/definitions/CodeSlide"
+       },
+       {
+        "$ref": "#/definitions/CompareSlide%3Cstring%3E"
+       }
+      ]
+     },
+     "type": "array"
+    },
+    "title": {
+     "type": "string"
+    },
+    "$schema": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "title",
+    "slides"
+   ],
+   "type": "object"
+  },
+  "DeckFile": {
+   "$ref": "#/definitions/Deck%3Cstring%3E"
+  },
+  "Option<string>": {
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "parts": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "text": {
+     "type": "string"
+    },
+    "verdict": {
+     "enum": [
+      "yes",
+      "no"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "text"
+   ],
+   "type": "object"
+  },
+  "SceneSlide": {
+   "additionalProperties": false,
+   "properties": {
+    "from": {
+     "type": "number"
+    },
+    "notes": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     ]
+    },
+    "scene": {
+     "type": "string"
+    },
+    "to": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "scene"
+   ],
+   "type": "object"
+  },
+  "WordSlide<string>": {
+   "additionalProperties": false,
+   "properties": {
+    "layout": {
+     "enum": [
+      "title",
+      "section",
+      "statement",
+      "points",
+      "close"
+     ],
+     "type": "string"
+    },
+    "notes": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     ]
+    },
+    "part": {
+     "description": "The part to draw beside the words.",
+     "type": "string"
+    },
+    "points": {
+     "description": "For the points layout: they arrive one at a time.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "text": {
+     "type": "string"
+    },
+    "title": {
+     "description": "Lines break by themselves. A line break in the title is kept in the wide version.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "layout",
+    "title"
+   ],
+   "type": "object"
+  }
+ }
+}

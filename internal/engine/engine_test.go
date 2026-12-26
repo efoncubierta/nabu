@@ -1,0 +1,68 @@
+package engine
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/efoncubierta/nabu"
+	nabuapi "github.com/efoncubierta/nabu/api"
+	"github.com/efoncubierta/nabu/internal/chrome"
+)
+
+func ready(t *testing.T, workspace string) *Engine {
+	if _, err := chrome.Find(""); err != nil {
+		t.Skip("needs Google Chrome")
+	}
+	e := New(nabu.Files, workspace, nil)
+	t.Cleanup(e.Close)
+	return e
+}
+
+// One scene that never ends must not take the server with it.
+func TestAStuckPageIsReplaced(t *testing.T) {
+	e := ready(t, t.TempDir())
+	var out any
+	if err := e.Ask(t.Context(), Look{Style: "sketchbook"}, "describe", &out, nil); err != nil {
+		t.Fatal(err)
+	}
+	e.limit = 300 * time.Millisecond
+	var known *nabuapi.Error
+	if err := e.Ask(t.Context(), Look{Style: "sketchbook"}, "describe && (() => { for (;;); })", &out, nil); !errors.As(err, &known) || known.Code != "too-slow" {
+		t.Fatalf("got %v", err)
+	}
+	e.limit = Limit
+	if err := e.Ask(t.Context(), Look{Style: "sketchbook"}, "describe", &out, nil); err != nil {
+		t.Fatalf("after a stuck page: %v", err)
+	}
+}
+
+// A style of the workspace is found first, is built with the engine, and can be edited while the server runs.
+func TestAStyleOfTheWorkspace(t *testing.T) {
+	folder := t.TempDir()
+	mine := filepath.Join(folder, "packs", "mine")
+	if err := os.CopyFS(mine, os.DirFS("../../packs/sketchbook")); err != nil {
+		t.Fatal(err)
+	}
+	e := ready(t, folder)
+	var out struct{ Title string }
+	title := func(name string) {
+		b, _ := os.ReadFile("../../packs/sketchbook/pack.json")
+		os.WriteFile(filepath.Join(mine, "pack.json"), []byte(string(b[:len("{\n  \"title\": \"")])+name+string(b[len("{\n  \"title\": \"Sketchbook"):])), 0o644)
+		if err := e.Ask(t.Context(), Look{Style: "mine"}, "describe", &out, nil); err != nil {
+			t.Fatal(err)
+		}
+		if out.Title != name {
+			t.Errorf("the title is %q, not %q", out.Title, name)
+		}
+	}
+	title("First")
+	title("Second")
+	for _, bad := range []string{"../mine", "nope", ""} {
+		if err := e.Ask(t.Context(), Look{Style: bad}, "describe", &out, nil); err == nil {
+			t.Errorf("found a style called %q", bad)
+		}
+	}
+}

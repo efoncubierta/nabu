@@ -1,0 +1,7 @@
+.clean-pair { display: grid; }
+.clean { background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font-body); }
+.clean svg { display: block; width: 100%; height: auto; }
+.clean .parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 24px; padding: 32px; }
+.clean figure { margin: 0; }
+.clean figcaption { color: var(--muted); }
+.clean figcaption b { display: block; font-size: 18px; font-weight: 600; }

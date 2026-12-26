@@ -1,0 +1,6 @@
+apiVersion: v2
+name: nabu
+description: Nabu's server. It checks, draws and keeps scenes, and makes slides, video and files for web pages.
+type: application
+version: 0.1.0
+appVersion: dev
