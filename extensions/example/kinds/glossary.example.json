@@ -1,0 +1,9 @@
+{
+ "kind": "glossary",
+ "id": "words",
+ "title": "Words we use",
+ "words": [
+  { "word": "Queue", "means": "Work that waits its turn, in order." },
+  { "word": "Server", "means": "A computer that answers when others ask." }
+ ]
+}

@@ -18,6 +18,12 @@
         "responses": {"200": {"description": "OpenAPI"}}
       }
     },
+    "/v1/extensions": {
+      "get": {
+        "summary": "What whoever runs this server added to it: kits, styles, kinds of document, exports, and the moments in which each one takes part",
+        "responses": {"200": {"description": "A list, in the order in which they run", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Extension"}}}}}}
+      }
+    },
     "/v1/styles": {
       "get": {
         "summary": "What a scene can be drawn in: the styles, and then the kits",
@@ -27,14 +33,14 @@
     "/v1/styles/{style}": {
       "get": {
         "summary": "Parts, arrows, colours and layouts of a style",
-        "parameters": [{"name": "style", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "for", "in": "query", "description": "Adds how to write one, and a finished example", "schema": {"enum": ["scene", "board", "deck", "kit"]}}, {"name": "lang", "in": "query", "description": "Language of the names of parts and arrows, such as es", "schema": {"type": "string"}}],
+        "parameters": [{"name": "style", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "for", "in": "query", "description": "Adds how to write one, and a finished example", "schema": {"type": "string", "description": "scene, board, deck or kit, or a kind that an extension brings"}}, {"name": "lang", "in": "query", "description": "Language of the names of parts and arrows, such as es", "schema": {"type": "string"}}],
         "responses": {"200": {"description": "The style"}, "404": {"$ref": "#/components/responses/Error"}}
       }
     },
     "/v1/styles/{style}/schemas/{kind}": {
       "get": {
         "summary": "The format, as JSON Schema, with the parts and arrows of the style",
-        "parameters": [{"name": "style", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "kind", "in": "path", "required": true, "schema": {"enum": ["scene", "board", "deck", "kit"]}}],
+        "parameters": [{"name": "style", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "kind", "in": "path", "required": true, "schema": {"type": "string", "description": "scene, board, deck or kit, or a kind that an extension brings"}}],
         "responses": {"200": {"description": "JSON Schema"}, "404": {"$ref": "#/components/responses/Error"}}
       }
     },
@@ -124,7 +130,7 @@
       "post": {
         "summary": "Starts making files",
         "parameters": [{"name": "project", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["material", "slides", "video"]}, "documents": {"type": "array", "items": {"type": "string"}, "description": "Slides and video need one. A material without them has everything"}, "notes": {"type": "boolean", "description": "Keep the speaker's notes"}, "anyway": {"type": "boolean", "description": "Also with problems"}, "theme": {"enum": ["light", "dark"], "default": "light", "description": "Of a video, as are the rest"}, "tall": {"type": "boolean"}, "from": {"type": "number", "description": "Seconds"}, "to": {"type": "number", "description": "Seconds. 0 is the end"}, "fps": {"type": "integer", "minimum": 1, "maximum": 60, "default": 30}, "size": {"type": "integer", "minimum": 360, "maximum": 2160, "default": 1080, "description": "Pixels on the short side, in steps of 36"}}}}}},
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "description": "material, slides or video, or an export that an extension brings"}, "documents": {"type": "array", "items": {"type": "string"}, "description": "A material without them has everything. The others need one"}, "notes": {"type": "boolean", "description": "Keep the speaker's notes"}, "anyway": {"type": "boolean", "description": "Also with problems"}, "theme": {"enum": ["light", "dark"], "default": "light", "description": "Of a video, as are the rest"}, "tall": {"type": "boolean"}, "from": {"type": "number", "description": "Seconds"}, "to": {"type": "number", "description": "Seconds. 0 is the end"}, "fps": {"type": "integer", "minimum": 1, "maximum": 60, "default": 30}, "size": {"type": "integer", "minimum": 360, "maximum": 2160, "default": 1080, "description": "Pixels on the short side, in steps of 36"}}}}}},
         "responses": {"200": {"description": "It has started", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Export"}}}}, "default": {"$ref": "#/components/responses/Error"}}
       }
     },
@@ -154,7 +160,7 @@
       "Problem": {
         "type": "object",
         "required": ["code", "path", "message"],
-        "properties": {"code": {"enum": ["shape", "meaning", "overlap", "hidden", "outside", "caption", "small", "letter", "slider", "colour", "language", "slide"]}, "path": {"type": "string", "description": "JSON Pointer to the place in the scene"}, "message": {"type": "string"}, "where": {"type": "object", "properties": {"layout": {"enum": ["wide", "tall"]}, "steps": {"type": "array", "items": {"type": "integer"}}, "with": {"type": "string"}}}, "fixed": {"type": "boolean", "description": "The fix in the answer clears it"}}
+        "properties": {"code": {"type": "string", "description": "shape, meaning, overlap, hidden, outside, caption, small, letter, slider, colour, language or slide. One of an extension starts with its name: house-rules/too-many"}, "path": {"type": "string", "description": "JSON Pointer to the place in the scene"}, "message": {"type": "string"}, "where": {"type": "object", "properties": {"layout": {"enum": ["wide", "tall"]}, "steps": {"type": "array", "items": {"type": "integer"}}, "with": {"type": "string"}}}, "fixed": {"type": "boolean", "description": "The fix in the answer clears it"}}
       },
       "Check": {
         "type": "object",
@@ -167,6 +173,19 @@
       "Document": {
         "type": "object",
         "properties": {"id": {"type": "string"}, "kind": {"enum": ["scene", "board", "deck"]}, "about": {"type": "string"}, "problems": {"type": "integer", "description": "How many it had when it was saved"}, "revision": {"type": "integer"}, "updated": {"type": "string"}, "content": {"type": "object", "description": "Only when one document is read"}}
+      },
+      "Extension": {
+        "type": "object",
+        "required": ["id", "title", "version"],
+        "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "about": {"type": "string"}, "version": {"type": "string"}, "by": {"type": "string"}, "licence": {"type": "string"}, "home": {"type": "string"},
+          "styles": {"type": "array", "items": {"type": "string"}}, "kits": {"type": "array", "items": {"type": "string"}}, "replaces": {"type": "array", "items": {"type": "string"}, "description": "Of what Nabu brings itself, such as export/video"},
+          "kinds": {"type": "array", "description": "Kinds of document", "items": {"$ref": "#/components/schemas/Brought"}}, "exports": {"type": "array", "description": "Kinds of files", "items": {"$ref": "#/components/schemas/Brought"}},
+          "hooks": {"type": "array", "items": {"type": "object", "properties": {"when": {"enum": ["before", "after"]}, "on": {"enum": ["check", "save", "render", "export", "remove"]}, "kinds": {"type": "array", "items": {"type": "string"}}}}}}
+      },
+      "Brought": {
+        "type": "object",
+        "required": ["id", "title"],
+        "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "about": {"type": "string"}, "of": {"type": "array", "items": {"type": "string"}, "description": "For files: the kinds they are made from"}}
       },
       "Kit": {
         "type": "object",

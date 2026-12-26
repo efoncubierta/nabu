@@ -18,6 +18,7 @@ import (
 	"github.com/efoncubierta/nabu/api"
 	"github.com/efoncubierta/nabu/internal/chrome"
 	"github.com/efoncubierta/nabu/internal/cli"
+	"github.com/efoncubierta/nabu/internal/extend"
 	"github.com/efoncubierta/nabu/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -30,7 +31,7 @@ func start(t *testing.T) (*httptest.Server, *api.Client) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(nabu.Files, t.TempDir(), data, db, token, "test")
+	s := New(nabu.Files, t.TempDir(), data, db, token, "test", extend.New())
 	h := httptest.NewServer(s.Handler())
 	t.Cleanup(func() { h.Close(); s.Close(); db.Close() })
 	return h, &api.Client{Base: h.URL, Token: token}
@@ -55,7 +56,7 @@ func TestOpenAPIDescribesEveryRoute(t *testing.T) {
 			said = append(said, strings.ToUpper(m)+" "+path)
 		}
 	}
-	for route := range New(nabu.Files, "", "", nil, token, "").Routes() {
+	for route := range New(nabu.Files, "", "", nil, token, "", extend.New()).Routes() {
 		real = append(real, strings.ReplaceAll(route, "...", ""))
 	}
 	slices.Sort(said)

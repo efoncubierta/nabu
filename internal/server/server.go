@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	"github.com/efoncubierta/nabu/internal/chrome"
 	"github.com/efoncubierta/nabu/internal/engine"
 	"github.com/efoncubierta/nabu/internal/exports"
+	"github.com/efoncubierta/nabu/internal/extend"
 	"github.com/efoncubierta/nabu/internal/mcpserver"
 	"github.com/efoncubierta/nabu/internal/store"
 )
@@ -40,21 +42,25 @@ type Server struct {
 	exports *exports.Exports
 	last    atomic.Int64
 	busy    atomic.Int64
+	with    *extend.Set    // Nabu's own kinds and exports, and those of the extensions
+	telling sync.WaitGroup // extensions that are being told something
 }
 
 const biggest = 1 << 20 // of a request, in bytes
 
-// New makes a server. Exports go to a folder in data.
-func New(source fs.FS, workspace, data string, db *store.Store, token, version string) *Server {
-	s := &Server{Token: token, Workspace: workspace, Version: version, source: source, store: db}
-	s.engine = engine.New(source, workspace, s.kitFor)
+// New makes a server. Exports go to a folder in data. Without extensions, with is extend.New().
+func New(source fs.FS, workspace, data string, db *store.Store, token, version string, with *extend.Set) *Server {
+	s := &Server{Token: token, Workspace: workspace, Version: version, source: source, store: db, with: with}
+	s.engine = engine.New(source, workspace, s.kitFor, with.Files()...)
 	s.exports = exports.New(s.engine, source, filepath.Join(data, "exports"))
+	s.exports.Check = s.checkWork
 	s.last.Store(time.Now().UnixNano())
 	return s
 }
 
 func (s *Server) Close() {
 	s.exports.Close()
+	s.telling.Wait()
 	s.engine.Close()
 }
 
@@ -74,6 +80,7 @@ func (s *Server) Routes() map[string]func(*http.Request) (any, error) {
 			return api.Health{Name: "nabu", Version: s.Version, Workspace: s.Workspace}, nil
 		},
 		"GET /v1/openapi.json":                  func(*http.Request) (any, error) { return json.RawMessage(api.Spec), nil },
+		"GET /v1/extensions":                    func(*http.Request) (any, error) { return s.with.List(), nil },
 		"GET /v1/styles":                        s.styles,
 		"GET /v1/styles/{style}":                s.style,
 		"GET /v1/styles/{style}/schemas/{kind}": s.schema,
@@ -208,10 +215,13 @@ func fail(w http.ResponseWriter, err error) {
 	reply(w, known.Status, map[string]any{"error": known})
 }
 
-func kindOf(k string) (string, error) {
-	if k != "scene" && k != "board" && k != "deck" && k != "kit" {
-		return "", &api.Error{Status: 404, Code: "no-such-format", Message: "there is no format called " + k + ". There is: scene, board, deck, kit"}
+// format finds a kind of document that somebody wants to write. A kit is one here.
+func (s *Server) format(name string) (extend.Kind, error) {
+	k, ok := s.with.Kind(name)
+	if !ok && name != "kit" {
+		return k, &api.Error{Status: 404, Code: "no-such-format", Message: "there is no format called " + name + ". There is: " + strings.Join(s.kinds(), ", ")}
 	}
+	k.ID = name
 	return k, nil
 }
 
@@ -222,16 +232,25 @@ func (s *Server) style(r *http.Request) (any, error) {
 	}
 	out["name"] = name
 	if q := r.URL.Query().Get("for"); q != "" {
-		kind, err := kindOf(q)
+		kind, err := s.format(q)
 		if err != nil {
 			return nil, err
 		}
-		how, err := fs.ReadFile(s.source, "api/guides/"+kind+".md")
+		if kind.By != nil {
+			if how := kind.File(".md"); how != nil {
+				out["how"] = string(how)
+			}
+			if example := kind.File(".example.json"); json.Valid(example) {
+				out["example"] = json.RawMessage(example)
+			}
+			return out, nil
+		}
+		how, err := fs.ReadFile(s.source, "api/guides/"+kind.ID+".md")
 		if err != nil {
 			return nil, err
 		}
 		out["how"] = string(how)
-		if example := s.engine.Example(name, kind); example != nil {
+		if example := s.engine.Example(name, kind.ID); example != nil {
 			out["example"] = example
 		}
 	}
@@ -239,12 +258,15 @@ func (s *Server) style(r *http.Request) (any, error) {
 }
 
 func (s *Server) schema(r *http.Request) (any, error) {
-	kind, err := kindOf(r.PathValue("kind"))
+	kind, err := s.format(r.PathValue("kind"))
 	if err != nil {
 		return nil, err
 	}
+	if kind.By != nil {
+		return json.RawMessage(kind.File(".json")), nil
+	}
 	var out json.RawMessage
-	return &out, s.engine.Ask(r.Context(), engine.Look{Style: r.PathValue("style")}, "schema", &out, nil, kind)
+	return &out, s.engine.Ask(r.Context(), engine.Look{Style: r.PathValue("style")}, "schema", &out, nil, kind.ID)
 }
 
 func read(r *http.Request, into any) error {
@@ -260,41 +282,46 @@ func read(r *http.Request, into any) error {
 	return nil
 }
 
-// which finds what a request is about: its style, its content, and the scenes a deck needs.
-func (s *Server) which(r *http.Request, q api.Which) (look engine.Look, content json.RawMessage, scenes map[string]json.RawMessage, err error) {
-	look, content = engine.Look{Style: q.Style, Lang: q.Lang}, q.Scene
-	sent := len(content) > 0 && string(content) != "null"
+// which finds what a request is about: its style, its content, and the documents it uses.
+func (s *Server) which(r *http.Request, q api.Which) (m matter, err error) {
+	sent := len(q.Scene) > 0 && string(q.Scene) != "null"
 	if sent == (q.Document != "") {
-		return look, nil, nil, &api.Error{Status: 400, Code: "no-scene", Message: "send a scene, or name a project and a document in it"}
+		return m, &api.Error{Status: 400, Code: "no-scene", Message: "send a scene, or name a project and a document in it"}
+	}
+	m = matter{look: engine.Look{Style: q.Style, Lang: q.Lang}, content: q.Scene, kind: s.with.KindOf(q.Scene)}
+	var about struct{ ID, Base, Lang string }
+	if sent {
+		json.Unmarshal(q.Scene, &about)
+		m.id = about.ID
 	}
 	// A kit is drawn by its base, whatever else is asked for.
-	var kit struct{ Base, Lang string }
-	if sent && json.Unmarshal(content, &kit) == nil && kit.Base != "" {
+	if about.Base != "" {
 		if q.Style != "" && s.engine.IsStyle(q.Style) { // to see it in another style
-			kit.Base = q.Style
+			about.Base = q.Style
 		}
-		return engine.Look{Style: kit.Base, Lang: cmp.Or(q.Lang, kit.Lang)}, content, nil, nil
+		m.kind, m.look = "kit", engine.Look{Style: about.Base, Lang: cmp.Or(q.Lang, about.Lang)}
+		return m, nil
 	}
 	if q.Project == "" {
 		if !sent {
-			return look, nil, nil, &api.Error{Status: 400, Code: "no-project", Message: "say which project the document is in"}
+			return m, &api.Error{Status: 400, Code: "no-project", Message: "say which project the document is in"}
 		}
-		return look, content, nil, nil
+		return m, nil
 	}
 	p, err := s.store.Project(r.Context(), q.Project)
 	if err != nil {
-		return look, nil, nil, err
+		return m, err
 	}
-	look = engine.Look{Style: cmp.Or(q.Style, p.Style), Lang: cmp.Or(q.Lang, p.Lang)}
+	id, content := m.id, q.Scene
 	if !sent {
 		d, err := s.store.Document(r.Context(), q.Project, q.Document, q.Revision)
 		if err != nil {
-			return look, nil, nil, err
+			return m, err
 		}
-		content = d.Content
+		id, content = d.ID, d.Content
 	}
-	scenes, err = s.scenes(r.Context(), q.Project, content)
-	return look, content, scenes, err
+	p.Style, p.Lang = cmp.Or(q.Style, p.Style), cmp.Or(q.Lang, p.Lang)
+	return s.in(r.Context(), p, id, content)
 }
 
 func (s *Server) check(r *http.Request) (any, error) {
@@ -302,26 +329,52 @@ func (s *Server) check(r *http.Request) (any, error) {
 	if err := read(r, &q); err != nil {
 		return nil, err
 	}
-	look, content, scenes, err := s.which(r, q.Which)
+	m, err := s.which(r, q.Which)
 	if err != nil {
 		return nil, err
 	}
-	return s.look(r.Context(), look, content, scenes, q.Fix)
+	if _, err := s.before(r.Context(), m.event("before", "check")); err != nil {
+		return nil, err
+	}
+	return s.look(r.Context(), m, q.Fix)
 }
 
-func (s *Server) look(ctx context.Context, look engine.Look, content json.RawMessage, scenes map[string]json.RawMessage, fix bool) (api.CheckResponse, error) {
-	var a struct {
-		api.CheckResponse
-		Doc json.RawMessage
+// look finds what is wrong. Every check of a document ends here, so that what an extension adds shows everywhere.
+func (s *Server) look(ctx context.Context, m matter, fix bool) (a api.CheckResponse, err error) {
+	if k, ok := s.with.Kind(m.kind); m.kind != "kit" && (!ok || k.By != nil || says(m.content)) {
+		a.Problems, err = s.brought(ctx, m)
+		a.Left = len(a.Problems)
+	} else {
+		var it struct {
+			api.CheckResponse
+			Doc json.RawMessage
+		}
+		err = s.engine.Ask(ctx, m.look, "check", &it, nil, m.content, m.scenes())
+		if a = it.CheckResponse; fix {
+			a.Scene = it.Doc
+		}
 	}
-	if err := s.engine.Ask(ctx, look, "check", &a, nil, content, scenes); err != nil {
-		return a.CheckResponse, err
+	if err != nil {
+		return a, err
+	}
+	if undrawable(a.Problems) == nil { // what can't be read is not worth an opinion
+		_, more, err := s.with.Run(ctx, m.event("after", "check"))
+		if err != nil {
+			return a, err
+		}
+		a.Problems, a.Left = append(a.Problems, more...), a.Left+len(more)
+	}
+	if a.Problems == nil {
+		a.Problems = []api.Problem{}
 	}
 	a.OK = len(a.Problems) == 0
-	if fix {
-		a.Scene = a.Doc
-	}
-	return a.CheckResponse, nil
+	return a, nil
+}
+
+// says tells if a document names its kind, which only those of an extension do.
+func says(content json.RawMessage) bool {
+	var d struct{ Kind json.RawMessage }
+	return json.Unmarshal(content, &d) == nil && d.Kind != nil
 }
 
 func (s *Server) render(r *http.Request) (any, error) {
@@ -329,10 +382,14 @@ func (s *Server) render(r *http.Request) (any, error) {
 	if err := read(r, &q); err != nil {
 		return nil, err
 	}
-	look, content, scenes, err := s.which(r, q.Which)
+	m, err := s.which(r, q.Which)
 	if err != nil {
 		return nil, err
 	}
+	if k, ok := s.with.Kind(m.kind); ok && k.By != nil {
+		return nil, bad("not-a-picture", "a %s is not something to draw. Its files come from an export: %s", m.kind, cmp.Or(s.ways(m.kind), "and there is none for it here"))
+	}
+	look, content, scenes := m.look, m.content, m.scenes()
 	bad := func(m string) error { return &api.Error{Status: 400, Code: "bad-option", Message: m} }
 	switch {
 	case q.Format != "png" && q.Format != "svg" && q.Format != "outline":
@@ -347,6 +404,9 @@ func (s *Server) render(r *http.Request) (any, error) {
 		return nil, bad("all steps on one sheet is a PNG, and has no step")
 	}
 	ctx := r.Context()
+	if _, err := s.before(ctx, m.event("before", "render")); err != nil {
+		return nil, err
+	}
 	var wrong []api.Problem
 	if err := s.engine.Ask(ctx, look, "blocked", &wrong, nil, content, scenes); err != nil {
 		return nil, err
@@ -356,7 +416,11 @@ func (s *Server) render(r *http.Request) (any, error) {
 	}
 	var a api.RenderResponse
 	if q.Format == "outline" {
-		return &a, s.engine.Ask(ctx, look, "outline", &a.Outline, nil, content, scenes)
+		err := s.engine.Ask(ctx, look, "outline", &a.Outline, nil, content, scenes)
+		if err == nil {
+			s.tell(ctx, m.event("after", "render"))
+		}
+		return &a, err
 	}
 	var steps struct{ Steps []any }
 	if err := s.engine.Ask(ctx, look, "outline", &steps, nil, content, scenes); err != nil {
@@ -382,5 +446,8 @@ func (s *Server) render(r *http.Request) (any, error) {
 		return err
 	}, content, how, scenes)
 	a.Width, a.Height, a.Alt = shown.Width, shown.Height, shown.Alt
+	if err == nil {
+		s.tell(ctx, m.event("after", "render"))
+	}
 	return a, err
 }

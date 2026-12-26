@@ -35,6 +35,8 @@ nabu export how video -of one-description
 
 [The player](packages/player/README.md) puts a material in your own site, with two HTML elements. Projects are kept in SQLite, or in PostgreSQL if you have one.
 
+**Extensions** add to a server what Nabu doesn't have: kinds of document, exports, rules before and after each step, kits and styles. They can be in any language: see [how to make one](docs/runbooks/make-an-extension.md).
+
 **Kits** are parts and colours that go on a style, as data: nobody's code runs. Three come with Nabu, in six languages: Everyday, Software and Business. Anybody can make one, and install one that somebody else made:
 
 ```bash

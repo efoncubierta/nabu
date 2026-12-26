@@ -9,11 +9,14 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/efoncubierta/nabu/api"
 	"github.com/efoncubierta/nabu/internal/chrome"
 	"github.com/efoncubierta/nabu/internal/engine"
+	"github.com/efoncubierta/nabu/internal/extend"
 	"github.com/efoncubierta/nabu/internal/video"
 )
 
@@ -59,21 +62,6 @@ type material struct {
 	Decks  map[string]deckEntry  `json:"decks"`
 }
 
-// Uses lists the scenes that a deck shows.
-func Uses(content json.RawMessage) []string {
-	var d struct {
-		Slides []struct{ Scene string }
-	}
-	json.Unmarshal(content, &d)
-	var out []string
-	for _, s := range d.Slides {
-		if s.Scene != "" {
-			out = append(out, s.Scene)
-		}
-	}
-	return out
-}
-
 // Drawn says if a document is a picture that others can use.
 func Drawn(d api.Document) bool { return d.Kind == "scene" || d.Kind == "board" }
 
@@ -90,24 +78,66 @@ func (w Work) scenes() map[string]json.RawMessage {
 // check refuses work with problems, unless that is what was asked for.
 func (x *Exports) check(ctx context.Context, w Work) error {
 	for _, d := range w.Documents {
-		what := "check"
-		if w.Anyway {
-			what = "blocked"
-		}
-		var raw json.RawMessage
-		if err := x.Engine.Ask(ctx, w.look(), what, &raw, nil, d.Content, w.scenes()); err != nil {
-			return err
-		}
 		var problems []api.Problem
-		if w.Anyway {
-			json.Unmarshal(raw, &problems)
-		} else {
-			var a api.CheckResponse
-			json.Unmarshal(raw, &a)
-			problems = a.Problems
+		var err error
+		switch {
+		case !w.Anyway:
+			problems, err = x.Check(ctx, w, d)
+		case Drawn(d) || d.Kind == "deck":
+			err = x.Engine.Ask(ctx, w.look(), "blocked", &problems, nil, d.Content, w.scenes())
+		}
+		if err != nil {
+			return err
 		}
 		if len(problems) > 0 {
 			return &api.Error{Code: "has-problems", Message: fmt.Sprintf("%s has %d to put right first", d.ID, len(problems)), Problems: problems}
+		}
+	}
+	return nil
+}
+
+// extended has an extension make the files. If it wants a material, it gets one of what Nabu can show.
+func (x *Exports) extended(ctx context.Context, j *job, w Work) error {
+	if err := x.check(ctx, w); err != nil {
+		return err
+	}
+	var made []extend.File
+	if w.With {
+		mine := &job{Export: j.Export, folder: filepath.Join(j.folder, "material")}
+		defer os.RemoveAll(mine.folder)
+		only := w
+		only.Documents, only.Anyway = nil, true // they were checked above
+		for _, d := range w.Documents {
+			if Drawn(d) || d.Kind == "deck" {
+				only.Documents = append(only.Documents, d)
+			}
+		}
+		if err := x.material(ctx, mine, only); err != nil {
+			return err
+		}
+		root := os.DirFS(filepath.Join(mine.folder, "files"))
+		err := fs.WalkDir(root, ".", func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			b, err := fs.ReadFile(root, p)
+			made = append(made, extend.File{Path: p, Data: b})
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	}
+	files, err := w.Make(ctx, made)
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		if !fs.ValidPath(f.Path) || f.Path == "." || strings.Contains(f.Path, "\\") {
+			return &api.Error{Code: "extension-failed", Message: fmt.Sprintf("the extension gave a file a strange name: %q", f.Path)}
+		}
+		if err := j.write(f.Path, f.Data); err != nil {
+			return err
 		}
 	}
 	return nil

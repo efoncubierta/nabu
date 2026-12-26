@@ -17,6 +17,7 @@ import (
 	"github.com/efoncubierta/nabu/api"
 	"github.com/efoncubierta/nabu/internal/engine"
 	"github.com/efoncubierta/nabu/internal/exports"
+	"github.com/efoncubierta/nabu/internal/extend"
 )
 
 // onDisk is an answer that is a file.
@@ -99,11 +100,11 @@ func (s *Server) broken(ctx context.Context, p api.Project) (out []api.Broken, e
 		if d, err = s.store.Document(ctx, p.ID, d.ID, 0); err != nil {
 			return nil, err
 		}
-		scenes, err := s.scenes(ctx, p.ID, d.Content)
+		m, err := s.in(ctx, p, d.ID, d.Content)
 		if err != nil {
 			return nil, err
 		}
-		a, err := s.look(ctx, lookOf(p), d.Content, scenes, false)
+		a, err := s.look(ctx, m, false)
 		if err != nil {
 			return nil, err
 		}
@@ -115,8 +116,20 @@ func (s *Server) broken(ctx context.Context, p api.Project) (out []api.Broken, e
 }
 
 func (s *Server) removeProject(r *http.Request) (any, error) {
-	id := r.PathValue("project")
-	return map[string]string{"removed": id}, s.store.RemoveProject(r.Context(), id)
+	p, err := s.store.Project(r.Context(), r.PathValue("project"))
+	if err != nil {
+		return nil, err
+	}
+	e := matter{project: p, look: lookOf(p), id: p.ID, kind: "project"}.event("before", "remove")
+	if _, err := s.before(r.Context(), e); err != nil {
+		return nil, err
+	}
+	if err := s.store.RemoveProject(r.Context(), p.ID); err != nil {
+		return nil, err
+	}
+	e.When = "after"
+	s.tell(r.Context(), e)
+	return map[string]string{"removed": p.ID}, nil
 }
 
 func number(r *http.Request, name string) (int, error) {
@@ -141,25 +154,6 @@ func (s *Server) document(r *http.Request) (any, error) {
 		return nil, err
 	}
 	return s.store.Document(r.Context(), project, id, n)
-}
-
-// scenes gets the scenes that a deck needs. One that is missing is for the checker to tell.
-func (s *Server) scenes(ctx context.Context, project string, content json.RawMessage) (map[string]json.RawMessage, error) {
-	out := map[string]json.RawMessage{}
-	for _, id := range exports.Uses(content) {
-		d, err := s.store.Document(ctx, project, id, 0)
-		var known *api.Error
-		if errors.As(err, &known) && known.Status == 404 {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		if exports.Drawn(d) {
-			out[id] = d.Content
-		}
-	}
-	return out, nil
 }
 
 // save keeps a document that can be drawn, also with things to put right. One that can't be drawn is refused.
@@ -191,23 +185,29 @@ func (s *Server) save(r *http.Request) (any, error) {
 			return nil, err
 		}
 	}
-	d := api.Document{ID: id, Kind: "scene"}
-	var about struct {
-		ID, Title, Alt string
-		Items, Slides  json.RawMessage
+	if !json.Valid(q.Content) {
+		return nil, bad("not-json", "the content is not JSON")
 	}
+	before := matter{look: lookOf(p), project: p, id: id, kind: s.with.KindOf(q.Content), content: q.Content}.event("before", "save")
+	before.Revision = q.Base
+	if q.Content, err = s.before(ctx, before); err != nil {
+		return nil, err
+	}
+	var about struct{ ID, Title, Alt string }
 	if err := json.Unmarshal(q.Content, &about); err != nil {
 		return nil, bad("not-json", "the content is not a scene, a board or a deck: %s", err)
 	}
 	if about.ID != id {
 		return nil, bad("wrong-id", "the content has the id %q, and it is being saved as %s", about.ID, id)
 	}
-	d.About = about.Alt
-	if about.Slides != nil {
-		d.Kind, d.About = "deck", about.Title
-	} else if about.Items != nil {
-		d.Kind = "board"
+	m, err := s.in(ctx, p, id, q.Content)
+	if err != nil {
+		return nil, err
 	}
+	if m.kind == "kit" {
+		return nil, bad("wrong-kind", "a kit is not kept in a project. Save it as a kit, and give it to the project in its style")
+	}
+	d := api.Document{ID: id, Kind: m.kind, About: cmp.Or(about.Alt, about.Title)}
 	if utf8.RuneCountInString(d.About) > 160 {
 		d.About = string([]rune(d.About)[:159]) + "…"
 	}
@@ -215,21 +215,20 @@ func (s *Server) save(r *http.Request) (any, error) {
 	if err := json.Compact(&small, q.Content); err != nil {
 		return nil, err
 	}
-	d.Content = small.Bytes()
-	scenes, err := s.scenes(ctx, p.ID, d.Content)
-	if err != nil {
-		return nil, err
-	}
+	m.content = small.Bytes()
 	// Parts without a place get one here, once, so a later version of Nabu can't move them.
 	var done struct {
 		Doc    json.RawMessage
 		Placed []string
 	}
-	if err := s.engine.Ask(ctx, lookOf(p), "finish", &done, nil, d.Content); err != nil {
-		return nil, err
+	if k, ok := s.with.Kind(m.kind); ok && k.By == nil && !says(m.content) {
+		if err := s.engine.Ask(ctx, m.look, "finish", &done, nil, m.content); err != nil {
+			return nil, err
+		}
+		m.content = done.Doc
 	}
-	d.Content = done.Doc
-	a, err := s.look(ctx, lookOf(p), d.Content, scenes, false)
+	d.Content = m.content
+	a, err := s.look(ctx, m, false)
 	if err != nil {
 		return nil, err
 	}
@@ -242,45 +241,45 @@ func (s *Server) save(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	after := m.event("after", "save")
+	after.Revision = n
+	s.tell(ctx, after)
 	out := api.SaveResponse{ID: id, Kind: d.Kind, Revision: n, CheckResponse: a}
-	if !exports.Drawn(d) {
-		return out, nil
-	}
-	decks, err := s.users(ctx, p.ID, id)
+	others, err := s.users(ctx, p.ID, id)
 	if err != nil {
 		return nil, err
 	}
-	for _, deck := range decks {
-		scenes, err := s.scenes(ctx, p.ID, deck.Content)
+	for _, other := range others {
+		m, err := s.in(ctx, p, other.ID, other.Content)
 		if err != nil {
 			return nil, err
 		}
-		b, err := s.look(ctx, lookOf(p), deck.Content, scenes, false)
+		b, err := s.look(ctx, m, false)
 		if err != nil {
 			return nil, err
 		}
 		if len(b.Problems) > 0 {
-			out.Breaks = append(out.Breaks, api.Broken{ID: deck.ID, Problems: b.Problems})
+			out.Breaks = append(out.Breaks, api.Broken{ID: other.ID, Problems: b.Problems})
 		}
 	}
 	return out, nil
 }
 
-// users gives the documents of a project that need a scene.
-func (s *Server) users(ctx context.Context, project, scene string) ([]api.Document, error) {
+// users gives the documents of a project that use another one.
+func (s *Server) users(ctx context.Context, project, id string) ([]api.Document, error) {
 	all, err := s.store.Documents(ctx, project)
 	if err != nil {
 		return nil, err
 	}
 	var out []api.Document
 	for _, d := range all {
-		if exports.Drawn(d) {
+		if k, _ := s.with.Kind(d.Kind); len(k.Uses) == 0 || d.ID == id {
 			continue
 		}
 		if d, err = s.store.Document(ctx, project, d.ID, 0); err != nil {
 			return nil, err
 		}
-		if slices.Contains(exports.Uses(d.Content), scene) {
+		if slices.Contains(s.needs(d.Kind, d.Content), id) {
 			out = append(out, d)
 		}
 	}
@@ -308,9 +307,23 @@ func (s *Server) remove(r *http.Request) (any, error) {
 		}
 		return nil, &api.Error{Status: 409, Code: "in-use", Message: id + " is used in " + strings.Join(by, ", ") + ". Take it out of there first"}
 	}
+	p, err := s.store.Project(r.Context(), project)
+	if err != nil {
+		return nil, err
+	}
+	e := matter{look: lookOf(p), project: p, id: id, kind: d.Kind, content: d.Content}.event("before", "remove")
+	e.Revision = d.Revision
+	if _, err := s.before(r.Context(), e); err != nil {
+		return nil, err
+	}
 	d.Content, d.Problems = nil, 0
 	n, err := s.store.Save(r.Context(), project, d, base)
-	return api.Revision{Revision: n, Removed: true}, err
+	if err != nil {
+		return nil, err
+	}
+	e.When, e.Revision, e.Content = "after", n, nil
+	s.tell(r.Context(), e)
+	return api.Revision{Revision: n, Removed: true}, nil
 }
 
 func (s *Server) export(r *http.Request) (any, error) {
@@ -319,10 +332,13 @@ func (s *Server) export(r *http.Request) (any, error) {
 	if err := read(r, &q); err != nil {
 		return nil, err
 	}
+	x, err := s.exporter(q.Kind)
+	if err != nil {
+		return nil, err
+	}
+	fits := func(kind string) bool { return len(x.Of) == 0 || slices.Contains(x.Of, kind) }
 	switch {
-	case !slices.Contains([]string{"material", "slides", "video"}, q.Kind):
-		return nil, bad("bad-option", "kind is material, slides or video")
-	case q.Kind != "material" && len(q.Documents) != 1:
+	case !x.Many && len(q.Documents) != 1:
 		return nil, bad("bad-option", "%s needs one document", q.Kind)
 	case q.Theme != "light" && q.Theme != "dark":
 		return nil, bad("bad-option", "theme is light or dark")
@@ -340,11 +356,13 @@ func (s *Server) export(r *http.Request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if len(all) == 0 {
-			return nil, bad("empty", "%s has nothing in it yet", p.ID)
-		}
 		for _, d := range all {
-			q.Documents = append(q.Documents, d.ID)
+			if fits(d.Kind) {
+				q.Documents = append(q.Documents, d.ID)
+			}
+		}
+		if len(q.Documents) == 0 {
+			return nil, bad("empty", "%s has nothing in it yet for this", p.ID)
 		}
 	}
 	w, seen := exports.Work{ExportRequest: q, Project: p}, map[string]bool{}
@@ -359,11 +377,9 @@ func (s *Server) export(r *http.Request) (any, error) {
 			return err
 		}
 		w.Documents = append(w.Documents, d)
-		if !exports.Drawn(d) {
-			for _, u := range exports.Uses(d.Content) {
-				if err := add(u); err != nil {
-					return err
-				}
+		for _, u := range s.needs(d.Kind, d.Content) {
+			if err := add(u); err != nil && !(absent(err) && d.Kind != "deck") { // what an extension misses is for its check to tell
+				return err
 			}
 		}
 		return nil
@@ -373,8 +389,26 @@ func (s *Server) export(r *http.Request) (any, error) {
 			return nil, err
 		}
 	}
-	if d := w.Documents[0]; q.Kind == "slides" && d.Kind != "deck" || q.Kind == "video" && !exports.Drawn(d) {
-		return nil, bad("bad-option", "slides are made from a deck, and a video from a scene or board. The kind of %s is %s", d.ID, d.Kind)
+	for _, d := range w.Documents {
+		if slices.Contains(q.Documents, d.ID) && !fits(d.Kind) {
+			return nil, bad("bad-option", "%s is made from a %s, and %s is a %s", q.Kind, strings.Join(x.Of, " or "), d.ID, d.Kind)
+		}
+	}
+	e := matter{look: lookOf(p), project: p}.event("before", "export")
+	e.Export, e.Of = &api.Export{Project: p.ID, Kind: q.Kind}, docs(w.Documents)
+	if _, err := s.before(ctx, e); err != nil {
+		return nil, err
+	}
+	if x.By != nil {
+		where := e.Project
+		w.With = slices.Contains(x.With, "material")
+		w.Make = func(ctx context.Context, material []extend.File) ([]extend.File, error) {
+			return x.Make(ctx, where, q, docs(w.Documents), material)
+		}
+	}
+	w.Ready = func(made api.Export) {
+		e.When, e.Export = "after", &made
+		s.tell(context.WithoutCancel(ctx), e)
 	}
 	return s.exports.Start(w)
 }

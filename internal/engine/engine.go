@@ -11,7 +11,6 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -35,10 +34,10 @@ type Kits func(ctx context.Context, name string, revision int) (nabuapi.Kit, err
 
 // Engine answers questions about scenes. It opens Chrome at the first one, and a page for each style.
 type Engine struct {
-	source    fs.FS // Nabu's own files
-	workspace string
-	limit     time.Duration
-	kits      Kits
+	source fs.FS   // Nabu's own files
+	roots  []fs.FS // where styles are looked for, in packs/: the workspace, the extensions, and Nabu
+	limit  time.Duration
+	kits   Kits
 
 	mu     sync.Mutex
 	chrome *chrome.Chrome
@@ -55,9 +54,9 @@ type page struct {
 // Pages that stay open for the next question. Every revision of a kit in every language has its own.
 const most = 8
 
-// New makes an engine with Nabu's files and a workspace, whose packs/ folder may have more styles. Without kits there are only styles.
-func New(source fs.FS, workspace string, kits Kits) *Engine {
-	return &Engine{source: source, workspace: workspace, limit: Limit, kits: kits, pages: map[string]*page{}}
+// New makes an engine with Nabu's files and a workspace, whose packs/ folder may have more styles, and so may other folders. Without kits there are only styles.
+func New(source fs.FS, workspace string, kits Kits, more ...fs.FS) *Engine {
+	return &Engine{source: source, roots: append(append([]fs.FS{os.DirFS(workspace)}, more...), source), limit: Limit, kits: kits, pages: map[string]*page{}}
 }
 
 func (e *Engine) Close() {
@@ -71,16 +70,14 @@ func (e *Engine) Close() {
 
 var named = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 
-// pack finds a style's folder: in the workspace first, then in Nabu.
-func (e *Engine) pack(name string) (fs.FS, bool, error) {
+// pack finds a style's folder, in the first place that has it.
+func (e *Engine) pack(name string) (fs.FS, error) {
 	if named.MatchString(name) {
-		own := filepath.Join(e.workspace, "packs", name)
-		if _, err := os.Stat(filepath.Join(own, "pack.json")); err == nil {
-			return os.DirFS(own), false, nil
-		}
-		if in, err := fs.Sub(e.source, path.Join("packs", name)); err == nil {
-			if _, err := fs.Stat(in, "pack.json"); err == nil {
-				return in, true, nil
+		for _, root := range e.roots {
+			if in, err := fs.Sub(root, path.Join("packs", name)); err == nil {
+				if _, err := fs.Stat(in, "pack.json"); err == nil {
+					return in, nil
+				}
 			}
 		}
 	}
@@ -90,15 +87,15 @@ func (e *Engine) pack(name string) (fs.FS, bool, error) {
 		names = append(names, s.Name)
 	}
 	if name == "" {
-		return nil, false, &nabuapi.Error{Status: 400, Code: "no-style", Message: "say which style: " + strings.Join(names, ", ")}
+		return nil, &nabuapi.Error{Status: 400, Code: "no-style", Message: "say which style: " + strings.Join(names, ", ")}
 	}
-	return nil, false, &nabuapi.Error{Status: 404, Code: "no-such-style", Message: fmt.Sprintf("there is no style called %s. There is: %s", name, strings.Join(names, ", "))}
+	return nil, &nabuapi.Error{Status: 404, Code: "no-such-style", Message: fmt.Sprintf("there is no style called %s. There is: %s", name, strings.Join(names, ", "))}
 }
 
 // Styles lists the styles there are.
 func (e *Engine) Styles() ([]nabuapi.Style, error) {
 	out := []nabuapi.Style{}
-	for i, root := range []fs.FS{os.DirFS(e.workspace), e.source} {
+	for i, root := range e.roots {
 		files, err := fs.Glob(root, "packs/*/pack.json")
 		if err != nil {
 			return nil, err
@@ -110,7 +107,7 @@ func (e *Engine) Styles() ([]nabuapi.Style, error) {
 			}
 			var about struct{ Title, About string }
 			if b, err := fs.ReadFile(root, f); err == nil && json.Unmarshal(b, &about) == nil {
-				out = append(out, nabuapi.Style{Name: name, Title: about.Title, About: about.About, BuiltIn: i == 1})
+				out = append(out, nabuapi.Style{Name: name, Title: about.Title, About: about.About, BuiltIn: i == len(e.roots)-1})
 			}
 		}
 	}
@@ -119,7 +116,7 @@ func (e *Engine) Styles() ([]nabuapi.Style, error) {
 
 // Example is a finished scene or board in a style, if it has one.
 func (e *Engine) Example(style, kind string) json.RawMessage {
-	pack, _, err := e.pack(style)
+	pack, err := e.pack(style)
 	if err != nil {
 		return nil
 	}
@@ -149,7 +146,7 @@ func (e *Engine) dress(ctx context.Context, look Look) (d dressed, err error) {
 		}
 		seen[id] = true
 		if !pinned {
-			f, _, missing := e.pack(name)
+			f, missing := e.pack(name)
 			if i == 0 && (missing == nil || e.kits == nil) {
 				if missing != nil {
 					return d, missing
@@ -175,7 +172,7 @@ func (e *Engine) dress(ctx context.Context, look Look) (d dressed, err error) {
 			return d, err
 		}
 		if i == 0 {
-			if d.FS, _, err = e.pack(k.Base); err != nil {
+			if d.FS, err = e.pack(k.Base); err != nil {
 				return d, err
 			}
 		}
@@ -200,7 +197,7 @@ func (e *Engine) Pin(ctx context.Context, style string) (string, error) {
 }
 
 // IsStyle says if there is a style with this name, which a kit then can't have.
-func (e *Engine) IsStyle(name string) bool { _, _, err := e.pack(name); return err == nil }
+func (e *Engine) IsStyle(name string) bool { _, err := e.pack(name); return err == nil }
 
 // trim closes the pages that nobody has asked for the longest time.
 func (e *Engine) trim(mine *page) {

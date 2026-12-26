@@ -24,6 +24,7 @@ const help = `nabu: explain things with pictures, step by step, from a scene in 
 
   nabu styles                       the styles there are, which is how things look
   nabu style <style>                its parts, arrows and colours; -for scene|board|deck|kit adds how to write one
+  nabu extensions                   what was added to this server: kinds of document, exports, kits, styles and rules
   nabu schema <style> <kind>        the format of a scene, board, deck or kit, as JSON Schema
   nabu check <file>                 what is wrong with a scene; -fix writes back small changes that clear it
   nabu render <file>                a picture; -all for every step, -tall for upright screens, -format outline for words
@@ -38,7 +39,7 @@ const help = `nabu: explain things with pictures, step by step, from a scene in 
   nabu patch <project> <id> <file>  save small changes, a JSON Patch; it needs -base too
   nabu get <project> <id>           print it; -revision for an old one, -revisions for the list
   nabu remove <project> [<id>]      take a document away, or with -all the whole project
-  nabu export <project> material    files for any web page; slides and video need -of <id>
+  nabu export <project> material    files for any web page; slides, video and those of extensions need -of <id>
   nabu fetch <export>               the files of an export that was started somewhere else
   nabu view <folder>                look at a material in a browser
 
@@ -81,7 +82,7 @@ func Run(ctx context.Context, version string, args []string, in io.Reader, out, 
 		return fine
 	}
 	do := map[string]func([]string) (int, error){
-		"styles": c.styles, "style": c.style, "schema": c.schema, "kits": c.kits, "install": c.install, "kit": c.kit, "check": c.check, "render": c.render, "mcp": c.mcp, "serve": c.serve,
+		"styles": c.styles, "style": c.style, "schema": c.schema, "kits": c.kits, "extensions": c.extensions, "install": c.install, "kit": c.kit, "check": c.check, "render": c.render, "mcp": c.mcp, "serve": c.serve,
 		"projects": c.projects, "project": c.project, "save": c.save, "patch": c.patch, "get": c.get, "remove": c.remove, "export": c.export, "fetch": c.fetchLater, "view": c.view,
 		"version": func([]string) (int, error) { fmt.Fprintln(out, "nabu", version); return fine, nil },
 	}[args[0]]
@@ -189,7 +190,7 @@ func (c *command) styles(args []string) (int, error) {
 func (c *command) style(args []string) (int, error) {
 	kind, lang := "", ""
 	rest, err := c.flags("style", args, 1, "<style>", func(f *flag.FlagSet) {
-		f.StringVar(&kind, "for", "", "scene, board, deck or kit: how to write one, and an example")
+		f.StringVar(&kind, "for", "", "scene, board, deck or kit, or a kind that an extension brings: how to write one, and an example")
 		f.StringVar(&lang, "lang", "", "language of the names of its parts, such as es")
 	})
 	if err != nil {

@@ -50,7 +50,8 @@ HTTP and JSON, described by an OpenAPI file that the server checks itself agains
 | Request | Does |
 |---|---|
 | `GET /v1/styles`, `GET /v1/styles/{style}` | What there is to draw with |
-| `GET /v1/styles/{style}/schemas/{kind}` | The formats of a scene, a board, a deck and a kit |
+| `GET /v1/styles/{style}/schemas/{kind}` | The formats of a scene, a board, a deck and a kit, and of the kinds of extensions |
+| `GET /v1/extensions` | What was added to this server |
 | `GET /v1/kits`, `GET, PUT, DELETE /v1/kits/{kit}` | Parts and colours as data, with every version |
 | `GET /v1/projects`, `GET, PUT, DELETE /v1/projects/{project}` | List, make, change or remove one |
 | `GET, PUT, DELETE /v1/projects/{project}/documents/{id}` | Read and change scenes, boards and decks, whole or with a patch |
@@ -83,9 +84,9 @@ Few tools, because an agent pays for every description in every conversation:
 | `describe_style` | Styles, or one of them, with an example | Built |
 | `check` | Problems and a fix, without saving | Built |
 | `render` | The picture itself, or the outline | Built |
-| `read` | The projects, what is in one, or a document. Also the kits | Built |
+| `read` | The projects, what is in one, or a document. Also the kits and the extensions | Built |
 | `write` | A whole document or kit, or a patch. Answers with the problems left | Built |
-| `export` | A material, slides or a video, and how it is going | Built |
+| `export` | A material, slides, a video or what an extension makes, and how it is going | Built |
 
 The MCP version of July 2026 dropped sessions, which suits this: every request names its project, and the server remembers nothing between calls. Schemas and style guides are also MCP resources.
 
@@ -94,6 +95,7 @@ The MCP version of July 2026 dropped sessions, which suits this: every request n
 - The service listens only on this computer, needs a token, and refuses requests from web pages of other sites. An open local port is reachable from any page in the browser.
 - A project name or scene id can never lead outside the workspace.
 - Styles are code. They are installed by a person, never through the API or MCP. Kits are data, so agents can write them: see [0011](decisions/0011-kits-are-data.md).
+- Only whoever runs the server adds extensions, in its settings. No request can, and nothing in a workspace does: see [0014](decisions/0014-extensions.md).
 - Text inside a scene is data. Nabu never treats it as an instruction, and escapes it in every drawing.
 - Speaker notes are left out of answers unless asked for.
 

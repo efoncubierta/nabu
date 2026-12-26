@@ -190,5 +190,6 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   /** What to keep when a scene is saved. One that breaks the format stays as it is, and its check says why. */
   const finish = (d: Doc) => { try { return shape(formats[kindOf(d)], d).length ? { doc: d, placed: [] } : { doc: settle(d), placed: homeless(d) }; } catch { return { doc: d, placed: [] }; } };
 
-  return { check, finish, blocked, film, kind: kindOf, css: () => `${own.css()}\n${css}`, outline, show, describe, schema: (k: Kind) => formats[k], svg: () => page.svgFile() };
+  /** `follows` is for a kind of document that somebody else brings, with its own format. */
+  return { check, follows: shape, finish, blocked, film, kind: kindOf, css: () => `${own.css()}\n${css}`, outline, show, describe, schema: (k: Kind) => formats[k], svg: () => page.svgFile() };
 }

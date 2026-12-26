@@ -66,7 +66,7 @@ type Change struct {
 type Which struct {
 	Style    string          `json:"style,omitempty"`
 	Lang     string          `json:"lang,omitempty"`  // of the names of parts; a project has its own
-	Scene    json.RawMessage `json:"scene,omitempty"` // a scene, a board, a deck or a kit
+	Scene    json.RawMessage `json:"scene,omitempty"` // a scene, a board, a deck or a kit, or a document of an extension
 	Project  string          `json:"project,omitempty"`
 	Document string          `json:"document,omitempty"`
 	Revision int             `json:"revision,omitempty"` // 0 is the last one
@@ -173,7 +173,7 @@ type Broken struct {
 
 // ExportRequest asks for files.
 type ExportRequest struct {
-	Kind      string   `json:"kind"`                // material, slides or video
+	Kind      string   `json:"kind"`                // material, slides or video, or one that an extension brings
 	Documents []string `json:"documents,omitempty"` // a material can leave them out, for all; the others need one
 	Notes     bool     `json:"notes,omitempty"`     // keep the speaker's notes
 	Anyway    bool     `json:"anyway,omitempty"`    // also with problems
@@ -201,6 +201,38 @@ type Export struct {
 type File struct {
 	Path string `json:"path"`
 	Size int64  `json:"size"`
+}
+
+// Extension is something that whoever runs the server added to it.
+type Extension struct {
+	ID       string    `json:"id"`
+	Title    string    `json:"title"`
+	About    string    `json:"about,omitempty"`
+	Version  string    `json:"version"`
+	By       string    `json:"by,omitempty"`
+	Licence  string    `json:"licence,omitempty"`
+	Home     string    `json:"home,omitempty"`
+	Styles   []string  `json:"styles,omitempty"`
+	Kits     []string  `json:"kits,omitempty"`
+	Kinds    []Brought `json:"kinds,omitempty"`   // of document: check, save and export them like Nabu's own
+	Exports  []Brought `json:"exports,omitempty"` // kinds of files
+	Hooks    []Hook    `json:"hooks,omitempty"`
+	Replaces []string  `json:"replaces,omitempty"` // of Nabu's own
+}
+
+// Brought is a kind of document or of files that an extension brings.
+type Brought struct {
+	ID    string   `json:"id"`
+	Title string   `json:"title"`
+	About string   `json:"about,omitempty"`
+	Of    []string `json:"of,omitempty"` // for files: the kinds they are made from
+}
+
+// Hook is when an extension takes part: before or after a check, save, render, export or remove.
+type Hook struct {
+	When  string   `json:"when"`
+	On    string   `json:"on"`
+	Kinds []string `json:"kinds,omitempty"`
 }
 
 // Health says who is answering.
@@ -278,6 +310,11 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 
 func (c *Client) Health(ctx context.Context) (h Health, err error) {
 	return h, c.do(ctx, "GET", "/v1/health", nil, &h)
+}
+
+// Extensions lists what was added to this server.
+func (c *Client) Extensions(ctx context.Context) (x []Extension, err error) {
+	return x, c.do(ctx, "GET", "/v1/extensions", nil, &x)
 }
 
 func (c *Client) Styles(ctx context.Context) (s []Style, err error) {

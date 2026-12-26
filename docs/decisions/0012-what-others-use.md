@@ -1,6 +1,6 @@
 # 0012: What other programs may use
 
-**Accepted**, 26 December 2026. Built.
+**Accepted**, 26 December 2026. Built. [0014](0014-extensions.md) opens the kinds of document.
 
 **Why.** Nabu is about what is seen: scenes, boards, slides and video. What a picture is for belongs to the program that uses it, and 0006 says such a program has a repository of its own. But a program that wants to put its own things around a scene needs more than files, and the inside of the engine changes any day.
 

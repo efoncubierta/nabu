@@ -32,6 +32,8 @@ ingress:
   tlsSecret: ""
 
 # Styles of your own: mount them in /workspace/packs/<style>.
+# Extensions: mount their folders and the settings, and name the settings in extraEnv with NABU_CONFIG. Their secrets go there too.
+extraEnv: []
 extraVolumes: []
 extraVolumeMounts: []
 

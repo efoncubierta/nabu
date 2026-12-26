@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/efoncubierta/nabu/internal/engine"
+	"github.com/efoncubierta/nabu/internal/extend"
 	"github.com/efoncubierta/nabu/internal/local"
 	"github.com/efoncubierta/nabu/internal/store"
 )
@@ -29,6 +30,7 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 	state := f.String("state", "", "file to write the address and token to, for the nabu command")
 	from := f.String("source", os.Getenv("NABU_SOURCE"), "use the engine in this checkout of Nabu, to work on it")
 	player := f.String("player", "", "write the player for web pages to this folder, and end")
+	settings := f.String("config", os.Getenv("NABU_CONFIG"), "file with the settings, such as the extensions; also NABU_CONFIG")
 	healthy := f.Bool("healthy", false, "ask the server at -listen if it is well, and end; for containers")
 	f.Parse(args)
 
@@ -71,6 +73,12 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 			}
 		}
 	}
+	with := extend.New()
+	if *settings != "" {
+		if with, err = extend.Load(*settings, source); err != nil {
+			return err
+		}
+	}
 	db, err := store.Open(ctx, os.Getenv("NABU_DATABASE"), *data)
 	if err != nil {
 		return err
@@ -80,7 +88,7 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 	if err != nil {
 		return err
 	}
-	s := New(source, folder, *data, db, token, version)
+	s := New(source, folder, *data, db, token, version, with)
 	s.Public = public
 	defer s.Close()
 	at := "http://" + l.Addr().String()
@@ -95,6 +103,9 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 			at = "http://localhost:" + port
 		}
 		fmt.Printf("Nabu answers at %s, for %s\nMCP is at %s/mcp\n", at, folder, at)
+		for _, x := range with.Extensions {
+			fmt.Printf("With %s %s\n", x.ID, x.Version)
+		}
 		if os.Getenv("NABU_DATABASE") != "" {
 			fmt.Println("Projects are kept in PostgreSQL")
 		} else {

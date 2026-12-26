@@ -9,6 +9,7 @@ There are three layers, with an optional one between the last two, and each may 
 | Engine | Scene model, steps, timing, camera, arrow routing, layout checker, player, image and video export | Nothing below it |
 | Style pack | Palette and type, how a part is drawn and how big it is, how the floor is projected, how arrows look, the catalogue of parts, brand and slides | The engine |
 | Kit | More parts and colours, as data. Optional, and there can be several | Nothing. It names the pack it was made with, and goes on any |
+| Extension | What one server has besides: kinds of document, exports, rules, kits and packs. Its code is a service of its own | The API and the messages of `internal/extend`. Nothing knows about it |
 | Project | Scenes, and which pack and kits they use | The engine, one pack and its kits |
 
 The contract between the first two is `packages/engine/src/style.ts`. Packs and projects can live in any folder. `nabu test` runs the same checks on every pack, and fails if the engine names one of its parts, arrows or roles.

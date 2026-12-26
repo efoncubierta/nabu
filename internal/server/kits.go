@@ -23,10 +23,10 @@ func absent(err error) bool {
 	return errors.As(err, &known) && known.Status == 404
 }
 
-// starters are the kits in files: those of the workspace first, then the ones that come with Nabu.
+// starters are the kits in files: those of the workspace first, then those of the extensions, and then the ones that come with Nabu.
 func (s *Server) starters() ([]api.Kit, error) {
 	out := []api.Kit{}
-	for _, root := range []fs.FS{os.DirFS(s.Workspace), s.source} {
+	for _, root := range append(append([]fs.FS{os.DirFS(s.Workspace)}, s.with.Files()...), s.source) {
 		files, err := fs.Glob(root, "kits/*.json")
 		if err != nil {
 			return nil, err
@@ -180,6 +180,15 @@ func (s *Server) saveKit(r *http.Request) (any, error) {
 			return nil, err
 		}
 	}
+	if !json.Valid(q.Content) {
+		return nil, bad("not-json", "the content is not JSON")
+	}
+	before := matter{id: id, kind: "kit", content: q.Content}.event("before", "save")
+	before.Revision = q.Base
+	var err error
+	if q.Content, err = s.before(ctx, before); err != nil {
+		return nil, err
+	}
 	k := api.Kit{}
 	if err := json.Unmarshal(q.Content, &struct {
 		ID, Title, About, Base *string
@@ -203,7 +212,7 @@ func (s *Server) saveKit(r *http.Request) (any, error) {
 		return nil, err
 	}
 	k.Content = small.Bytes()
-	a, err := s.look(ctx, engine.Look{Style: k.Base}, k.Content, nil, false)
+	a, err := s.look(ctx, matter{look: engine.Look{Style: k.Base}, id: id, kind: "kit", content: k.Content}, false)
 	if err != nil {
 		return nil, err
 	}
@@ -217,6 +226,9 @@ func (s *Server) saveKit(r *http.Request) (any, error) {
 	} else if n, err = s.store.SaveKit(ctx, k, q.Base); err != nil {
 		return nil, err
 	}
+	after := matter{look: engine.Look{Style: k.Base}, id: id, kind: "kit", content: k.Content}.event("after", "save")
+	after.Revision = n
+	s.tell(ctx, after)
 	out := api.SaveResponse{ID: id, Kind: "kit", Revision: n, CheckResponse: a}
 	out.Behind, err = s.uses(ctx, id)
 	return out, err
@@ -250,9 +262,19 @@ func (s *Server) removeKit(r *http.Request) (any, error) {
 	if len(by) > 0 {
 		return nil, &api.Error{Status: 409, Code: "in-use", Message: id + " is the style of " + strings.Join(by, ", ") + ". Give them another one first"}
 	}
+	e := matter{look: engine.Look{Style: k.Base}, id: id, kind: "kit", content: k.Content}.event("before", "remove")
+	e.Revision = k.Revision
+	if _, err := s.before(ctx, e); err != nil {
+		return nil, err
+	}
 	k.Content, k.Problems = nil, 0
 	n, err := s.store.SaveKit(ctx, k, base)
-	return api.Revision{Revision: n, Removed: true}, err
+	if err != nil {
+		return nil, err
+	}
+	e.When, e.Revision, e.Content = "after", n, nil
+	s.tell(ctx, e)
+	return api.Revision{Revision: n, Removed: true}, nil
 }
 
 // patched applies a JSON Patch to what a revision had.

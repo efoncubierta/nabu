@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -221,6 +222,47 @@ func (c *command) versions(all []api.Revision) (int, error) {
 	return fine, nil
 }
 
+// extensions says what was added to the server.
+func (c *command) extensions(args []string) (int, error) {
+	if _, err := c.flags("extensions", args, 0, "", nil); err != nil {
+		return 0, err
+	}
+	ask, err := local.Connect(c.ctx)
+	if err != nil {
+		return 0, err
+	}
+	all, err := ask.Extensions(c.ctx)
+	if err != nil {
+		return 0, err
+	}
+	if c.json {
+		c.print(all)
+		return fine, nil
+	}
+	if len(all) == 0 {
+		fmt.Fprintln(c.out, "none. They go in the settings of the server: NABU_CONFIG")
+	}
+	for _, x := range all {
+		fmt.Fprintf(c.out, "%s %s\t%s. %s\n", x.ID, x.Version, x.Title, x.About)
+		for _, k := range x.Kinds {
+			fmt.Fprintf(c.out, "  kind %s\t%s\n", k.ID, cmp.Or(k.About, k.Title))
+		}
+		for _, e := range x.Exports {
+			fmt.Fprintf(c.out, "  export %s\t%s\n", e.ID, cmp.Or(e.About, e.Title))
+		}
+		for _, s := range x.Styles {
+			fmt.Fprintf(c.out, "  style %s\n", s)
+		}
+		for _, k := range x.Kits {
+			fmt.Fprintf(c.out, "  kit %s\n", k)
+		}
+		for _, h := range x.Hooks {
+			fmt.Fprintf(c.out, "  takes part %s %s\n", h.When, h.On)
+		}
+	}
+	return fine, nil
+}
+
 func (c *command) kits(args []string) (int, error) {
 	if _, err := c.flags("kits", args, 0, "", nil); err != nil {
 		return 0, err
@@ -240,7 +282,7 @@ func (c *command) kits(args []string) (int, error) {
 	for _, k := range all {
 		which := fmt.Sprintf("revision %d", k.Revision)
 		if k.Starter {
-			which = "comes with Nabu"
+			which = "not installed yet"
 		}
 		fmt.Fprintf(c.out, "%s\tkit: %s, %s, drawn by %s. %s\n", k.ID, k.Title, which, k.Base, k.About)
 	}
@@ -433,7 +475,7 @@ func (c *command) remove(args []string) (int, error) {
 
 func (c *command) export(args []string) (int, error) {
 	q, of, to := api.ExportRequest{}, "", ""
-	rest, err := c.flags("export", args, 2, "<project> material|slides|video", func(f *flag.FlagSet) {
+	rest, err := c.flags("export", args, 2, "<project> material|slides|video|<one of an extension>", func(f *flag.FlagSet) {
 		f.StringVar(&of, "of", "", "document, or several with commas; a material without it has everything")
 		f.StringVar(&to, "o", "", "folder to write to (default the name of the project, in this folder)")
 		f.BoolVar(&q.Notes, "notes", false, "keep the speaker's notes, which anybody with the files can read")

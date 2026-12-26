@@ -19,6 +19,7 @@ import (
 
 	"github.com/efoncubierta/nabu/api"
 	"github.com/efoncubierta/nabu/internal/engine"
+	"github.com/efoncubierta/nabu/internal/extend"
 )
 
 // Exports makes one export at a time, and keeps the files in a folder for a while. They can always be made again.
@@ -28,6 +29,8 @@ type Exports struct {
 	Folder string
 	Keep   time.Duration
 	Tabs   int // pages that draw a video together
+	// Check says what is wrong with one of the documents of some work.
+	Check func(context.Context, Work, api.Document) ([]api.Problem, error)
 
 	ctx  context.Context
 	stop context.CancelFunc
@@ -44,6 +47,11 @@ type Work struct {
 	Project api.Project
 	// Documents are the ones asked for, and the scenes their decks show.
 	Documents []api.Document
+	// Make is for files that an extension makes. Material is what Nabu made for it, if it wants that.
+	Make func(ctx context.Context, material []extend.File) ([]extend.File, error)
+	With bool // a material
+	// Ready is told when it is done.
+	Ready func(api.Export)
 }
 
 type job struct {
@@ -90,17 +98,21 @@ func (x *Exports) Start(w Work) (api.Export, error) {
 		case x.one <- struct{}{}:
 			defer func() { <-x.one }()
 		case <-x.ctx.Done():
-			x.finish(j, x.ctx.Err())
+			x.finish(j, w, x.ctx.Err())
 			return
 		}
 		ctx, cancel := context.WithTimeoutCause(x.ctx, time.Hour, errors.New("it took more than an hour"))
 		defer cancel()
 		x.change(j, func(e *api.Export) { e.Status = "working" })
-		err := map[string]func(context.Context, *job, Work) error{"material": x.material, "slides": x.slides, "video": x.video}[w.Kind](ctx, j, w)
+		do := map[string]func(context.Context, *job, Work) error{"material": x.material, "slides": x.slides, "video": x.video}[w.Kind]
+		if w.Make != nil {
+			do = x.extended
+		}
+		err := do(ctx, j, w)
 		if err != nil && ctx.Err() != nil {
 			err = context.Cause(ctx)
 		}
-		x.finish(j, err)
+		x.finish(j, w, err)
 	})
 	return j.Export, nil
 }
@@ -111,7 +123,7 @@ func (x *Exports) change(j *job, do func(*api.Export)) {
 	do(&j.Export)
 }
 
-func (x *Exports) finish(j *job, err error) {
+func (x *Exports) finish(j *job, w Work, err error) {
 	var files []api.File
 	if err == nil {
 		root := filepath.Join(j.folder, "files")
@@ -128,6 +140,11 @@ func (x *Exports) finish(j *job, err error) {
 			return nil
 		})
 	}
+	defer func() {
+		if e, err := x.Get(j.ID); err == nil && e.Status == "done" && w.Ready != nil {
+			w.Ready(e)
+		}
+	}()
 	x.change(j, func(e *api.Export) {
 		e.Status, e.Files = "done", files
 		if err != nil {

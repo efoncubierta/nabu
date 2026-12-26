@@ -1,0 +1,24 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["kind", "id", "title", "words"],
+ "properties": {
+  "kind": { "const": "glossary" },
+  "id": { "type": "string" },
+  "title": { "type": "string" },
+  "words": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["word", "means"],
+    "properties": {
+     "word": { "type": "string" },
+     "means": { "type": "string", "description": "In one sentence, without the word itself." },
+     "scene": { "type": "string", "description": "The id of a scene in the same project that shows it." }
+    }
+   }
+  }
+ }
+}

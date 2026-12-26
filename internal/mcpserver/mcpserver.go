@@ -18,16 +18,17 @@ const about = `Nabu makes diagrams, maths and talks that explain something step 
 Work like this: describe_style (with for: scene, board or deck) shows what you can use and an example. Write the scene. You can leave out where the parts go: Nabu finds places, and saving writes them down. check says what is wrong, often with a fix: a JSON Patch that was tried and works. render lets you see it: ask for all steps, and look at the tall version too, which is for phones and tablets held upright. Go on until check is clean and the picture explains the idea.
 If the style has no part for what you need, look at the kits first, which go on any style: clean,software. If none has it, make one: a kit is parts and colours as data. describe_style with for: kit shows how, render draws all of it, and write with kit saves it. A project has one revision of its kit, and gets a later one only when you set its style again.
 The names of parts come in the language of the project; write everything else in that language too.
-Save with write, in a project, and change small things with a patch. check and render can take a saved document by its project and document, so you don't send it again. export makes files for a web page, slides or a video.`
+Save with write, in a project, and change small things with a patch. check and render can take a saved document by its project and document, so you don't send it again. export makes files for a web page, slides or a video.
+Whoever runs the server may have added to it: read with extensions says what. Its kinds of document are written, checked and saved like the others, and describe_style with for: <kind> shows how. Its exports are made with export.`
 
 type styleInput struct {
 	Style string `json:"style,omitempty" jsonschema:"name of the style; leave it out for a list"`
-	For   string `json:"for,omitempty" jsonschema:"scene (parts and arrows), board (maths), deck (a talk) or kit (parts and colours of your own): adds how to write one and an example"`
+	For   string `json:"for,omitempty" jsonschema:"scene (parts and arrows), board (maths), deck (a talk) or kit (parts and colours of your own), or a kind that an extension brings: adds how to write one and an example"`
 	Lang  string `json:"lang,omitempty" jsonschema:"language of the names of its parts, such as es"`
 }
 type whichInput struct {
 	Style    string         `json:"style,omitempty" jsonschema:"name of the style, for a scene that is not in a project"`
-	Scene    map[string]any `json:"scene,omitempty" jsonschema:"the whole scene, board, deck or kit, if it is not saved"`
+	Scene    map[string]any `json:"scene,omitempty" jsonschema:"the whole scene, board, deck, kit or document of an extension, if it is not saved"`
 	Lang     string         `json:"lang,omitempty" jsonschema:"language of the names of parts, for a scene that is not in a project"`
 	Project  string         `json:"project,omitempty" jsonschema:"project of a saved document"`
 	Document string         `json:"document,omitempty" jsonschema:"id of a saved document, instead of scene"`
@@ -47,11 +48,12 @@ type renderInput struct {
 }
 
 type readInput struct {
-	Project   string `json:"project,omitempty" jsonschema:"leave it out for the list of projects"`
-	Document  string `json:"document,omitempty" jsonschema:"leave it out for what is in the project"`
-	Revision  int    `json:"revision,omitempty" jsonschema:"an old version; left out, the last one"`
-	Revisions bool   `json:"revisions,omitempty" jsonschema:"the list of versions, without contents"`
-	Kit       string `json:"kit,omitempty" jsonschema:"id of a kit, instead of a project; * is the list of kits"`
+	Project    string `json:"project,omitempty" jsonschema:"leave it out for the list of projects"`
+	Document   string `json:"document,omitempty" jsonschema:"leave it out for what is in the project"`
+	Revision   int    `json:"revision,omitempty" jsonschema:"an old version; left out, the last one"`
+	Revisions  bool   `json:"revisions,omitempty" jsonschema:"the list of versions, without contents"`
+	Kit        string `json:"kit,omitempty" jsonschema:"id of a kit, instead of a project; * is the list of kits"`
+	Extensions bool   `json:"extensions,omitempty" jsonschema:"what was added to this server: kinds of document, exports, kits, styles and rules"`
 }
 type writeInput struct {
 	Project  string         `json:"project,omitempty" jsonschema:"small letters, numbers and dashes"`
@@ -60,7 +62,7 @@ type writeInput struct {
 	Title    string         `json:"title,omitempty" jsonschema:"title of the project"`
 	Lang     string         `json:"lang,omitempty" jsonschema:"language code of the project: en, es, fr, it, de, pt or another"`
 	Document string         `json:"document,omitempty" jsonschema:"id, the same as in the content, such as water/the-water-cycle"`
-	Content  map[string]any `json:"content,omitempty" jsonschema:"the whole scene, board, deck or kit"`
+	Content  map[string]any `json:"content,omitempty" jsonschema:"the whole scene, board, deck or kit, or a document of an extension"`
 	Patch    []any          `json:"patch,omitempty" jsonschema:"or only the changes: a JSON Patch (RFC 6902)"`
 	Base     int            `json:"base,omitempty" jsonschema:"the revision you changed; leave it out only for a new document or kit, or for a starter kit"`
 	Remove   bool           `json:"remove,omitempty" jsonschema:"take the document or the kit away; its versions stay"`
@@ -68,8 +70,8 @@ type writeInput struct {
 type exportInput struct {
 	Export    string   `json:"export,omitempty" jsonschema:"id of an export you started: says how it is going"`
 	Project   string   `json:"project,omitempty"`
-	Kind      string   `json:"kind,omitempty" jsonschema:"material (files that any web page can show), slides (a deck in one file) or video (MP4)"`
-	Documents []string `json:"documents,omitempty" jsonschema:"slides and video need one; a material without them has everything"`
+	Kind      string   `json:"kind,omitempty" jsonschema:"material (files that any web page can show), slides (a deck in one file) or video (MP4), or one that an extension brings"`
+	Documents []string `json:"documents,omitempty" jsonschema:"a material without them has everything; the others need one"`
 	Notes     bool     `json:"notes,omitempty" jsonschema:"keep the speaker's notes"`
 	Tall      bool     `json:"tall,omitempty" jsonschema:"video for phones"`
 	Dark      bool     `json:"dark,omitempty" jsonschema:"video in the dark theme"`
@@ -131,10 +133,12 @@ func New(connect Connect, version string) *mcp.Server {
 				return a, nil
 			})
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "read", Annotations: reads, Description: "What is saved: the projects, what is in one, or a document with its revision. Also the kits."},
+	mcp.AddTool(s, &mcp.Tool{Name: "read", Annotations: reads, Description: "What is saved: the projects, what is in one, or a document with its revision. Also the kits, and what was added to this server."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in readInput) (*mcp.CallToolResult, any, error) {
 			return ask(ctx, connect, func(c *api.Client) (any, error) {
 				switch {
+				case in.Extensions:
+					return c.Extensions(ctx)
 				case in.Kit == "*":
 					return c.Kits(ctx)
 				case in.Kit != "" && in.Revisions:
@@ -152,7 +156,7 @@ func New(connect Connect, version string) *mcp.Server {
 			})
 		})
 	no := false
-	mcp.AddTool(s, &mcp.Tool{Name: "write", Annotations: &mcp.ToolAnnotations{DestructiveHint: &no}, Description: "Saves a scene, board or deck in a project, whole or as a patch, and answers with its revision and what is still wrong. Without a document, it makes the project. With kit, it saves a kit. Every version is kept."},
+	mcp.AddTool(s, &mcp.Tool{Name: "write", Annotations: &mcp.ToolAnnotations{DestructiveHint: &no}, Description: "Saves a scene, board, deck or document of an extension in a project, whole or as a patch, and answers with its revision and what is still wrong. Without a document, it makes the project. With kit, it saves a kit. Every version is kept."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in writeInput) (*mcp.CallToolResult, any, error) {
 			return ask(ctx, connect, func(c *api.Client) (any, error) {
 				if id, ok := in.Content["id"].(string); ok && in.Document == "" && in.Kit == "" {

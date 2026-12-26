@@ -27,6 +27,7 @@ Nabu makes diagrams, animations, slides and video from one description: one engi
 | `packages/engine` | The engine, in TypeScript. `schema/` is generated |
 | `packs`, `projects` | The two styles, Clean and Sketchbook, and scenes drawn with them |
 | `kits` | The kits that come with Nabu: Everyday, Software and Business. Parts and colours as data, in every language, for any style |
+| `extensions/example` | An extension to copy: a rule, a kind of document and two exports. The tests run it |
 | `design` | Guidelines for kits and styles, for people and agents. Its pictures are made from the kit |
 | `api` | The contract: types, client, OpenAPI, and the guides that agents get |
 | `cmd`, `internal` | The Go programs: `nabu` (light), `nabu-server`, `nabu-export` (old exporter) |
@@ -50,6 +51,7 @@ Nabu makes diagrams, animations, slides and video from one description: one engi
 - Change a value in the pack's `tokens.json`, never in CSS or code. The motion constants must match the motion tokens; a test checks it.
 - Every drawing is a pure function of its inputs, and every animation a pure function of time. No clocks, random numbers or page state inside a drawing.
 - TypeScript for what runs in a browser. Go for everything else.
+- What only one user of Nabu needs is an extension, not a change here: see `docs/runbooks/make-an-extension.md`. The core never names one, and a message to its service only changes with `extend.Format`.
 - Everything Nabu can do is a request to the API. `internal/cli` and `internal/mcpserver` hold no rules.
 - A material that was made has to keep working. If its files change, change `Format` and what the player reads, together.
 - `cmd/nabu` stays light: never import the engine, Chrome, esbuild or the root package there.
