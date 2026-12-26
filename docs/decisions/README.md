@@ -20,4 +20,4 @@ A decision is never rewritten when it changes. The new one says which it replace
 | [0012](0012-what-others-use.md) | What other programs may use | Accepted |
 | [0013](0013-kits-to-install.md) | Kits are installed, and go together on any style | Accepted |
 | [0014](0014-extensions.md) | Extensions, which add to the server and take part in its work | First stage built |
-| [0015](0015-engine-and-workspaces.md) | An engine that keeps nothing, and workspaces on top | Accepted, being built |
+| [0015](0015-engine-and-workspaces.md) | An engine that keeps nothing, and workspaces on top | Accepted, steps 1 and 2 built |

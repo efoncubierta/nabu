@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/efoncubierta/nabu/api"
@@ -95,8 +97,16 @@ func Program() (string, error) {
 	return "", errors.New("there is no Nabu server to ask. Install nabu-server on this computer, or set NABU_URL and NABU_TOKEN to use another one")
 }
 
-// Connect gives a client: of the server in NABU_URL, or of a local one, which it starts if it has to.
+// Connect gives a client: of the server in NABU_URL, or of a local one, which it starts if it has to. NABU_WORKSPACE puts it in one.
 func Connect(ctx context.Context) (*api.Client, error) {
+	c, err := connect(ctx)
+	if w := os.Getenv("NABU_WORKSPACE"); err == nil && w != "" {
+		c.Base = strings.TrimSuffix(c.Base, "/") + "/workspaces/" + url.PathEscape(w)
+	}
+	return c, err
+}
+
+func connect(ctx context.Context) (*api.Client, error) {
 	if u := os.Getenv("NABU_URL"); u != "" {
 		return &api.Client{Base: u, Token: os.Getenv("NABU_TOKEN")}, nil
 	}
@@ -145,7 +155,7 @@ func Connect(ctx context.Context) (*api.Client, error) {
 		return nil, err
 	}
 	defer log.Close()
-	cmd := exec.Command(program, "-listen", "127.0.0.1:0", "-workspace", folder, "-data", data, "-idle", "10m", "-state", path)
+	cmd := exec.Command(program, "-listen", "127.0.0.1:0", "-folder", folder, "-data", data, "-idle", "10m", "-state", path)
 	cmd.Stdout, cmd.Stderr = log, log
 	detach(cmd) // it stays when this command ends, or is interrupted
 	if err := cmd.Start(); err != nil {

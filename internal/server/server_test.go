@@ -188,3 +188,14 @@ func TestTheCommandStaysLight(t *testing.T) {
 		}
 	}
 }
+
+// The engine and the exports answer complete requests, so they know nothing of what is saved.
+func TestTheEngineKnowsNoWorkspaces(t *testing.T) {
+	out, err := exec.Command("go", "list", "-deps", "../engine", "../exports").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "nabu/internal/store") {
+		t.Error("the engine depends on the store")
+	}
+}

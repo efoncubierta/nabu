@@ -22,16 +22,19 @@ Save with write, in a project, and change small things with a patch. check and r
 Whoever runs the server may have added to it: read with extensions says what. Its kinds of document are written, checked and saved like the others, and describe_style with for: <kind> shows how. Its exports are made with export.`
 
 type styleInput struct {
-	Style string `json:"style,omitempty" jsonschema:"name of the style; leave it out for a list"`
-	For   string `json:"for,omitempty" jsonschema:"scene (parts and arrows), board (maths), deck (a talk) or kit (parts and colours of your own), or a kind that an extension brings: adds how to write one and an example"`
-	Lang  string `json:"lang,omitempty" jsonschema:"language of the names of its parts, such as es"`
+	Style string           `json:"style,omitempty" jsonschema:"name of the style; leave it out for a list"`
+	For   string           `json:"for,omitempty" jsonschema:"scene (parts and arrows), board (maths), deck (a talk) or kit (parts and colours of your own), or a kind that an extension brings: adds how to write one and an example"`
+	Lang  string           `json:"lang,omitempty" jsonschema:"language of the names of its parts, such as es"`
+	Kits  []map[string]any `json:"kits,omitempty" jsonschema:"whole kits that the style names and that are not saved"`
 }
 type whichInput struct {
-	Style    string         `json:"style,omitempty" jsonschema:"name of the style, for a scene that is not in a project"`
-	Scene    map[string]any `json:"scene,omitempty" jsonschema:"the whole scene, board, deck, kit or document of an extension, if it is not saved"`
-	Lang     string         `json:"lang,omitempty" jsonschema:"language of the names of parts, for a scene that is not in a project"`
-	Project  string         `json:"project,omitempty" jsonschema:"project of a saved document"`
-	Document string         `json:"document,omitempty" jsonschema:"id of a saved document, instead of scene"`
+	Style    string           `json:"style,omitempty" jsonschema:"name of the style, for a scene that is not in a project"`
+	Scene    map[string]any   `json:"scene,omitempty" jsonschema:"the whole scene, board, deck, kit or document of an extension, if it is not saved"`
+	Lang     string           `json:"lang,omitempty" jsonschema:"language of the names of parts, for a scene that is not in a project"`
+	Project  string           `json:"project,omitempty" jsonschema:"project of a saved document"`
+	Document string           `json:"document,omitempty" jsonschema:"id of a saved document, instead of scene"`
+	Kits     []map[string]any `json:"kits,omitempty" jsonschema:"whole kits that the style names and that are not saved"`
+	Uses     []map[string]any `json:"uses,omitempty" jsonschema:"whole documents that the scene uses and that are not saved, such as the scenes of a deck"`
 }
 type checkInput struct {
 	whichInput
@@ -68,13 +71,16 @@ type writeInput struct {
 	Remove   bool           `json:"remove,omitempty" jsonschema:"take the document or the kit away; its versions stay"`
 }
 type exportInput struct {
-	Export    string   `json:"export,omitempty" jsonschema:"id of an export you started: says how it is going"`
-	Project   string   `json:"project,omitempty"`
-	Kind      string   `json:"kind,omitempty" jsonschema:"material (files that any web page can show), slides (a deck in one file) or video (MP4), or one that an extension brings"`
-	Documents []string `json:"documents,omitempty" jsonschema:"a material without them has everything; the others need one"`
-	Notes     bool     `json:"notes,omitempty" jsonschema:"keep the speaker's notes"`
-	Tall      bool     `json:"tall,omitempty" jsonschema:"video for phones"`
-	Dark      bool     `json:"dark,omitempty" jsonschema:"video in the dark theme"`
+	Export    string           `json:"export,omitempty" jsonschema:"id of an export you started: says how it is going"`
+	Project   string           `json:"project,omitempty"`
+	Style     string           `json:"style,omitempty" jsonschema:"for contents, instead of a project"`
+	Contents  []map[string]any `json:"contents,omitempty" jsonschema:"whole documents that are not saved, with those they use, instead of a project"`
+	Kits      []map[string]any `json:"kits,omitempty" jsonschema:"whole kits that the style names and that are not saved"`
+	Kind      string           `json:"kind,omitempty" jsonschema:"material (files that any web page can show), slides (a deck in one file) or video (MP4), or one that an extension brings"`
+	Documents []string         `json:"documents,omitempty" jsonschema:"a material without them has everything; the others need one"`
+	Notes     bool             `json:"notes,omitempty" jsonschema:"keep the speaker's notes"`
+	Tall      bool             `json:"tall,omitempty" jsonschema:"video for phones"`
+	Dark      bool             `json:"dark,omitempty" jsonschema:"video in the dark theme"`
 }
 
 func (w whichInput) which() (q api.Which, err error) {
@@ -82,7 +88,22 @@ func (w whichInput) which() (q api.Which, err error) {
 	if w.Scene != nil {
 		q.Scene, err = json.Marshal(w.Scene)
 	}
-	return q, err
+	var more error
+	q.Kits, more = raw(w.Kits)
+	err = errors.Join(err, more)
+	q.Uses, more = raw(w.Uses)
+	return q, errors.Join(err, more)
+}
+
+func raw(all []map[string]any) (out []json.RawMessage, err error) {
+	for _, one := range all {
+		b, err := json.Marshal(one)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, nil
 }
 
 // New makes the MCP server.
@@ -96,7 +117,12 @@ func New(connect Connect, version string) *mcp.Server {
 				if in.Style == "" {
 					return c.Styles(ctx)
 				}
-				return c.Style(ctx, in.Style, in.For, in.Lang)
+				q := api.StyleRequest{Style: in.Style, For: in.For, Lang: in.Lang}
+				var err error
+				if q.Kits, err = raw(in.Kits); err != nil {
+					return nil, err
+				}
+				return c.Describe(ctx, q)
 			})
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "check", Annotations: reads, Description: "Finds everything wrong with a scene or board, wide and tall, at every step. If small moves can clear some of it, `fix` is a JSON Patch that was tried, and `left` is what stays."},
@@ -190,7 +216,7 @@ func New(connect Connect, version string) *mcp.Server {
 				return c.Save(ctx, in.Project, in.Document, q)
 			})
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "export", Annotations: &mcp.ToolAnnotations{DestructiveHint: &no}, Description: "Makes files from saved documents, and says how that is going. When it is done, `nabu fetch <export>` or the API gets the files."},
+	mcp.AddTool(s, &mcp.Tool{Name: "export", Annotations: &mcp.ToolAnnotations{DestructiveHint: &no}, Description: "Makes files from saved documents, or from contents, and says how that is going. When it is done, `nabu fetch <export>` or the API gets the files. They are kept for an hour."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in exportInput) (*mcp.CallToolResult, any, error) {
 			return ask(ctx, connect, func(c *api.Client) (any, error) {
 				if in.Export != "" {
@@ -200,7 +226,15 @@ func New(connect Connect, version string) *mcp.Server {
 				if in.Dark {
 					q.Theme = "dark"
 				}
-				return c.StartExport(ctx, in.Project, q)
+				if in.Contents == nil {
+					return c.StartExport(ctx, in.Project, q)
+				}
+				contents, err := raw(in.Contents)
+				kits, more := raw(in.Kits)
+				if err := errors.Join(err, more); err != nil {
+					return nil, err
+				}
+				return c.Make(ctx, api.FilesRequest{ExportRequest: q, Style: in.Style, Contents: contents, Kits: kits})
 			})
 		})
 	return s

@@ -34,7 +34,7 @@ type Kit struct {
 	Title    string          `json:"title"`
 	About    string          `json:"about"`
 	Base     string          `json:"base"`
-	Starter  bool            `json:"starter,omitempty"` // it comes with Nabu or with the workspace, and nobody has changed it here
+	Starter  bool            `json:"starter,omitempty"` // it comes with Nabu or was installed, and nobody has changed it here
 	Problems int             `json:"problems"`
 	Revision int             `json:"revision"` // 0 for a starter
 	Updated  string          `json:"updated,omitempty"`
@@ -62,14 +62,17 @@ type Change struct {
 }
 
 // Which says what a request is about: content that is sent, with a style, or a document that is saved in a project.
-// Content with a project uses its style and, in a deck, its scenes.
+// Content with a project uses its style and, in a deck, its scenes. A complete request brings all that itself, so that
+// nothing has to be saved: the kits that its style names, and the documents that it uses.
 type Which struct {
-	Style    string          `json:"style,omitempty"`
-	Lang     string          `json:"lang,omitempty"`  // of the names of parts; a project has its own
-	Scene    json.RawMessage `json:"scene,omitempty"` // a scene, a board, a deck or a kit, or a document of an extension
-	Project  string          `json:"project,omitempty"`
-	Document string          `json:"document,omitempty"`
-	Revision int             `json:"revision,omitempty"` // 0 is the last one
+	Style    string            `json:"style,omitempty"`
+	Lang     string            `json:"lang,omitempty"`  // of the names of parts; a project has its own
+	Scene    json.RawMessage   `json:"scene,omitempty"` // a scene, a board, a deck or a kit, or a document of an extension
+	Kits     []json.RawMessage `json:"kits,omitempty"`  // kits that the style names, whole. They go before saved ones
+	Uses     []json.RawMessage `json:"uses,omitempty"`  // documents that this one uses, such as the scenes of a deck
+	Project  string            `json:"project,omitempty"`
+	Document string            `json:"document,omitempty"`
+	Revision int               `json:"revision,omitempty"` // 0 is the last one
 }
 
 // CheckRequest asks what is wrong with a scene.
@@ -185,16 +188,45 @@ type ExportRequest struct {
 	Size      int      `json:"size,omitempty"` // pixels on the short side
 }
 
+// FilesRequest asks for files of documents that are not saved. Documents names those to make, of the ones in Contents.
+type FilesRequest struct {
+	ExportRequest
+	Style    string            `json:"style"`
+	Lang     string            `json:"lang,omitempty"`
+	Name     string            `json:"name,omitempty"` // of a material
+	Title    string            `json:"title,omitempty"`
+	Words    json.RawMessage   `json:"words,omitempty"` // the player's own words, in another language
+	Contents []json.RawMessage `json:"contents"`
+	Kits     []json.RawMessage `json:"kits,omitempty"` // that the style names
+}
+
+// StyleRequest asks what there is to draw with, also with kits that are not saved.
+type StyleRequest struct {
+	Style string            `json:"style"`
+	Lang  string            `json:"lang,omitempty"`
+	For   string            `json:"for,omitempty"` // adds how to write one: scene, board, deck, kit or a kind that an extension brings
+	Kits  []json.RawMessage `json:"kits,omitempty"`
+}
+
+// Workspace is a closed room: what is saved in one can't be seen from another. Whoever runs a program on top of Nabu
+// chooses the names. A workspace is there when something is saved in it.
+type Workspace struct {
+	ID       string `json:"id"`
+	Projects int    `json:"projects"`
+	Kits     int    `json:"kits"`
+}
+
 // Export is a set of files, and how it is going.
 type Export struct {
 	ID      string `json:"id"`
-	Project string `json:"project"`
+	Project string `json:"project,omitempty"` // none if it was made from what was sent
 	Kind    string `json:"kind"`
 	Status  string `json:"status"` // waiting, working, done or failed
 	Done    int    `json:"done"`   // of All: pictures or frames
 	All     int    `json:"all"`
 	Files   []File `json:"files,omitempty"`
 	Error   *Error `json:"error,omitempty"`
+	Until   string `json:"until,omitempty"` // when the files go
 }
 
 // File is one file of an export.
@@ -237,9 +269,10 @@ type Hook struct {
 
 // Health says who is answering.
 type Health struct {
-	Name      string `json:"name"`
-	Version   string `json:"version"`
-	Workspace string `json:"workspace"`
+	Name       string `json:"name"`
+	Version    string `json:"version"`
+	Folder     string `json:"folder"`     // that it works on
+	Workspaces bool   `json:"workspaces"` // whether it keeps anything
 }
 
 // Error is what the server answers when it can't do something.
@@ -253,7 +286,7 @@ type Error struct {
 
 func (e *Error) Error() string { return e.Message }
 
-// Client talks to a server.
+// Client talks to a server. For a workspace, Base is the address of the server and /workspaces/<id>.
 type Client struct {
 	Base  string
 	Token string
@@ -330,6 +363,11 @@ func (c *Client) Style(ctx context.Context, name, kind, lang string) (s json.Raw
 		}
 	}
 	return s, c.do(ctx, "GET", "/v1/styles/"+url.PathEscape(name)+"?"+q.Encode(), nil, &s)
+}
+
+// Describe is Style with kits that are not saved.
+func (c *Client) Describe(ctx context.Context, r StyleRequest) (s json.RawMessage, err error) {
+	return s, c.do(ctx, "POST", "/v1/describe", r, &s)
 }
 
 // Schema is the format of a scene or board, in one style.
@@ -414,6 +452,26 @@ func (c *Client) Remove(ctx context.Context, project, id string, base int) error
 
 func (c *Client) StartExport(ctx context.Context, project string, r ExportRequest) (e Export, err error) {
 	return e, c.do(ctx, "POST", at(project)+"/exports", r, &e)
+}
+
+// Make starts an export of documents that are not saved.
+func (c *Client) Make(ctx context.Context, r FilesRequest) (e Export, err error) {
+	return e, c.do(ctx, "POST", "/v1/exports", r, &e)
+}
+
+// RemoveExport takes the files away before their time.
+func (c *Client) RemoveExport(ctx context.Context, id string) error {
+	return c.do(ctx, "DELETE", "/v1/exports/"+url.PathEscape(id), nil, nil)
+}
+
+// Workspaces lists the ones with something in them. Only from outside of any.
+func (c *Client) Workspaces(ctx context.Context) (w []Workspace, err error) {
+	return w, c.do(ctx, "GET", "/v1/workspaces", nil, &w)
+}
+
+// RemoveWorkspace removes a workspace with everything in it. There is no way back.
+func (c *Client) RemoveWorkspace(ctx context.Context, id string) error {
+	return c.do(ctx, "DELETE", "/v1/workspaces/"+url.PathEscape(id), nil, nil)
 }
 
 func (c *Client) Export(ctx context.Context, id string) (e Export, err error) {

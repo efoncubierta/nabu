@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/efoncubierta/nabu/api"
 	"github.com/efoncubierta/nabu/internal/engine"
@@ -32,16 +31,32 @@ func bad(code, format string, args ...any) error {
 	return &api.Error{Status: 400, Code: code, Message: fmt.Sprintf(format, args...)}
 }
 
-func (s *Server) project(r *http.Request) (any, error) {
-	p, err := s.store.Project(r.Context(), r.PathValue("project"))
+func (s *Server) projects(r *http.Request) (any, error) {
+	db, err := s.saved(r.Context())
 	if err != nil {
 		return nil, err
 	}
-	p.Documents, err = s.store.Documents(r.Context(), p.ID)
+	return db.Projects(r.Context())
+}
+
+func (s *Server) project(r *http.Request) (any, error) {
+	db, err := s.saved(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	p, err := db.Project(r.Context(), r.PathValue("project"))
+	if err != nil {
+		return nil, err
+	}
+	p.Documents, err = db.Documents(r.Context(), p.ID)
 	return p, err
 }
 
 func (s *Server) putProject(r *http.Request) (any, error) {
+	db, err := s.saved(r.Context())
+	if err != nil {
+		return nil, err
+	}
 	id := r.PathValue("project")
 	if !projectName.MatchString(id) {
 		return nil, bad("bad-name", "a project's name has small letters, numbers and dashes, such as little-science")
@@ -50,7 +65,7 @@ func (s *Server) putProject(r *http.Request) (any, error) {
 	if err := read(r, &q); err != nil {
 		return nil, err
 	}
-	p, err := s.store.Project(r.Context(), id)
+	p, err := db.Project(r.Context(), id)
 	var known *api.Error
 	if err != nil && !(errors.As(err, &known) && known.Status == 404) {
 		return nil, err
@@ -73,34 +88,43 @@ func (s *Server) putProject(r *http.Request) (any, error) {
 			return nil, err
 		}
 		var it struct{ Problems []api.Problem }
-		if err := s.engine.Ask(r.Context(), lookOf(p), "describe", &it, nil); err != nil {
+		look, err := s.lookOf(r.Context(), p)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.engine.Ask(r.Context(), look, "describe", &it, nil); err != nil {
 			return nil, err
 		}
 		if len(it.Problems) > 0 {
 			return nil, &api.Error{Status: 422, Code: "does-not-fit", Message: it.Problems[0].Message, Problems: it.Problems}
 		}
 	}
-	if p, err = s.store.PutProject(r.Context(), p); err != nil || q.Style == "" && q.Lang == "" {
+	if p, err = db.PutProject(r.Context(), p); err != nil || q.Style == "" && q.Lang == "" {
 		return p, err
 	}
 	p.Breaks, err = s.broken(r.Context(), p)
 	return p, err
 }
 
-// lookOf is what a project is drawn with.
-func lookOf(p api.Project) engine.Look { return engine.Look{Style: p.Style, Lang: p.Lang} }
-
 // broken checks everything in a project.
 func (s *Server) broken(ctx context.Context, p api.Project) (out []api.Broken, err error) {
-	all, err := s.store.Documents(ctx, p.ID)
+	db, err := s.saved(ctx)
+	if err != nil {
+		return nil, err
+	}
+	look, err := s.lookOf(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	all, err := db.Documents(ctx, p.ID)
 	if err != nil {
 		return nil, err
 	}
 	for _, d := range all {
-		if d, err = s.store.Document(ctx, p.ID, d.ID, 0); err != nil {
+		if d, err = db.Document(ctx, p.ID, d.ID, 0); err != nil {
 			return nil, err
 		}
-		m, err := s.in(ctx, p, d.ID, d.Content)
+		m, err := s.in(ctx, p, look, d.ID, d.Content, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -116,15 +140,19 @@ func (s *Server) broken(ctx context.Context, p api.Project) (out []api.Broken, e
 }
 
 func (s *Server) removeProject(r *http.Request) (any, error) {
-	p, err := s.store.Project(r.Context(), r.PathValue("project"))
+	db, err := s.saved(r.Context())
 	if err != nil {
 		return nil, err
 	}
-	e := matter{project: p, look: lookOf(p), id: p.ID, kind: "project"}.event("before", "remove")
+	p, err := db.Project(r.Context(), r.PathValue("project"))
+	if err != nil {
+		return nil, err
+	}
+	e := matter{project: p, look: engine.Look{Style: p.Style, Lang: p.Lang}, id: p.ID, kind: "project"}.event("before", "remove")
 	if _, err := s.before(r.Context(), e); err != nil {
 		return nil, err
 	}
-	if err := s.store.RemoveProject(r.Context(), p.ID); err != nil {
+	if err := db.RemoveProject(r.Context(), p.ID); err != nil {
 		return nil, err
 	}
 	e.When = "after"
@@ -145,19 +173,27 @@ func number(r *http.Request, name string) (int, error) {
 }
 
 func (s *Server) document(r *http.Request) (any, error) {
+	db, err := s.saved(r.Context())
+	if err != nil {
+		return nil, err
+	}
 	project, id := r.PathValue("project"), r.PathValue("id")
 	if r.URL.Query().Get("revisions") == "true" {
-		return s.store.Revisions(r.Context(), project, id)
+		return db.Revisions(r.Context(), project, id)
 	}
 	n, err := number(r, "revision")
 	if err != nil {
 		return nil, err
 	}
-	return s.store.Document(r.Context(), project, id, n)
+	return db.Document(r.Context(), project, id, n)
 }
 
 // save keeps a document that can be drawn, also with things to put right. One that can't be drawn is refused.
 func (s *Server) save(r *http.Request) (any, error) {
+	db, err := s.saved(r.Context())
+	if err != nil {
+		return nil, err
+	}
 	ctx, id := r.Context(), r.PathValue("id")
 	if !documentName.MatchString(id) || len(id) > 200 {
 		return nil, bad("bad-name", "a document's name has small letters, numbers and dashes, and can have folders, such as water/the-water-cycle")
@@ -169,7 +205,7 @@ func (s *Server) save(r *http.Request) (any, error) {
 	if (len(q.Content) > 0) == (len(q.Patch) > 0) {
 		return nil, bad("no-content", "send the whole content, or a patch")
 	}
-	p, err := s.store.Project(ctx, r.PathValue("project"))
+	p, err := db.Project(ctx, r.PathValue("project"))
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +213,7 @@ func (s *Server) save(r *http.Request) (any, error) {
 		if q.Base == 0 {
 			return nil, bad("no-base", "a patch needs base, the revision it was made for")
 		}
-		was, err := s.store.Document(ctx, p.ID, id, q.Base)
+		was, err := db.Document(ctx, p.ID, id, q.Base)
 		if err != nil {
 			return nil, err
 		}
@@ -188,28 +224,28 @@ func (s *Server) save(r *http.Request) (any, error) {
 	if !json.Valid(q.Content) {
 		return nil, bad("not-json", "the content is not JSON")
 	}
-	before := matter{look: lookOf(p), project: p, id: id, kind: s.with.KindOf(q.Content), content: q.Content}.event("before", "save")
+	look, err := s.lookOf(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	before := matter{look: look, project: p, id: id, kind: s.with.KindOf(q.Content), content: q.Content}.event("before", "save")
 	before.Revision = q.Base
 	if q.Content, err = s.before(ctx, before); err != nil {
 		return nil, err
 	}
-	var about struct{ ID, Title, Alt string }
-	if err := json.Unmarshal(q.Content, &about); err != nil {
-		return nil, bad("not-json", "the content is not a scene, a board or a deck: %s", err)
+	d, err := s.read(q.Content)
+	if err != nil {
+		return nil, err
 	}
-	if about.ID != id {
-		return nil, bad("wrong-id", "the content has the id %q, and it is being saved as %s", about.ID, id)
+	if d.ID != id {
+		return nil, bad("wrong-id", "the content has the id %q, and it is being saved as %s", d.ID, id)
 	}
-	m, err := s.in(ctx, p, id, q.Content)
+	m, err := s.in(ctx, p, look, id, q.Content, nil)
 	if err != nil {
 		return nil, err
 	}
 	if m.kind == "kit" {
 		return nil, bad("wrong-kind", "a kit is not kept in a project. Save it as a kit, and give it to the project in its style")
-	}
-	d := api.Document{ID: id, Kind: m.kind, About: cmp.Or(about.Alt, about.Title)}
-	if utf8.RuneCountInString(d.About) > 160 {
-		d.About = string([]rune(d.About)[:159]) + "…"
 	}
 	var small bytes.Buffer
 	if err := json.Compact(&small, q.Content); err != nil {
@@ -233,11 +269,11 @@ func (s *Server) save(r *http.Request) (any, error) {
 		return nil, err
 	}
 	a.Placed = done.Placed
-	if err := undrawable(a.Problems); err != nil {
+	if err := undrawable(id, a.Problems); err != nil {
 		return nil, err
 	}
 	d.Problems = len(a.Problems)
-	n, err := s.store.Save(ctx, p.ID, d, q.Base)
+	n, err := db.Save(ctx, p.ID, d, q.Base)
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +286,7 @@ func (s *Server) save(r *http.Request) (any, error) {
 		return nil, err
 	}
 	for _, other := range others {
-		m, err := s.in(ctx, p, other.ID, other.Content)
+		m, err := s.in(ctx, p, look, other.ID, other.Content, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -267,7 +303,11 @@ func (s *Server) save(r *http.Request) (any, error) {
 
 // users gives the documents of a project that use another one.
 func (s *Server) users(ctx context.Context, project, id string) ([]api.Document, error) {
-	all, err := s.store.Documents(ctx, project)
+	db, err := s.saved(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all, err := db.Documents(ctx, project)
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +316,7 @@ func (s *Server) users(ctx context.Context, project, id string) ([]api.Document,
 		if k, _ := s.with.Kind(d.Kind); len(k.Uses) == 0 || d.ID == id {
 			continue
 		}
-		if d, err = s.store.Document(ctx, project, d.ID, 0); err != nil {
+		if d, err = db.Document(ctx, project, d.ID, 0); err != nil {
 			return nil, err
 		}
 		if slices.Contains(s.needs(d.Kind, d.Content), id) {
@@ -287,12 +327,16 @@ func (s *Server) users(ctx context.Context, project, id string) ([]api.Document,
 }
 
 func (s *Server) remove(r *http.Request) (any, error) {
+	db, err := s.saved(r.Context())
+	if err != nil {
+		return nil, err
+	}
 	project, id := r.PathValue("project"), r.PathValue("id")
 	base, err := number(r, "base")
 	if err != nil {
 		return nil, err
 	}
-	d, err := s.store.Document(r.Context(), project, id, 0)
+	d, err := db.Document(r.Context(), project, id, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -307,17 +351,17 @@ func (s *Server) remove(r *http.Request) (any, error) {
 		}
 		return nil, &api.Error{Status: 409, Code: "in-use", Message: id + " is used in " + strings.Join(by, ", ") + ". Take it out of there first"}
 	}
-	p, err := s.store.Project(r.Context(), project)
+	p, err := db.Project(r.Context(), project)
 	if err != nil {
 		return nil, err
 	}
-	e := matter{look: lookOf(p), project: p, id: id, kind: d.Kind, content: d.Content}.event("before", "remove")
+	e := matter{look: engine.Look{Style: p.Style, Lang: p.Lang}, project: p, id: id, kind: d.Kind, content: d.Content}.event("before", "remove")
 	e.Revision = d.Revision
 	if _, err := s.before(r.Context(), e); err != nil {
 		return nil, err
 	}
 	d.Content, d.Problems = nil, 0
-	n, err := s.store.Save(r.Context(), project, d, base)
+	n, err := db.Save(r.Context(), project, d, base)
 	if err != nil {
 		return nil, err
 	}
@@ -326,12 +370,35 @@ func (s *Server) remove(r *http.Request) (any, error) {
 	return api.Revision{Revision: n, Removed: true}, nil
 }
 
+// asked is what an export is like if nobody says.
+var asked = api.ExportRequest{Theme: "light", FPS: 30, Size: 1080}
+
 func (s *Server) export(r *http.Request) (any, error) {
-	ctx := r.Context()
-	q := api.ExportRequest{Theme: "light", FPS: 30, Size: 1080}
+	ctx, q := r.Context(), asked
 	if err := read(r, &q); err != nil {
 		return nil, err
 	}
+	db, err := s.saved(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p, err := db.Project(ctx, r.PathValue("project"))
+	if err != nil {
+		return nil, err
+	}
+	look, err := s.lookOf(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	all, err := db.Documents(ctx, p.ID)
+	if err != nil {
+		return nil, err
+	}
+	return s.begin(ctx, q, p, look, all, func(id string) (api.Document, error) { return db.Document(ctx, p.ID, id, 0) })
+}
+
+// begin starts an export of some of the documents there are. It does not know if they were saved or sent.
+func (s *Server) begin(ctx context.Context, q api.ExportRequest, p api.Project, look engine.Look, all []api.Document, get func(id string) (api.Document, error)) (any, error) {
 	x, err := s.exporter(q.Kind)
 	if err != nil {
 		return nil, err
@@ -347,32 +414,25 @@ func (s *Server) export(r *http.Request) (any, error) {
 	case q.From < 0 || q.To < 0:
 		return nil, bad("bad-option", "from and to are seconds")
 	}
-	p, err := s.store.Project(ctx, r.PathValue("project"))
-	if err != nil {
-		return nil, err
-	}
 	if len(q.Documents) == 0 {
-		all, err := s.store.Documents(ctx, p.ID)
-		if err != nil {
-			return nil, err
-		}
 		for _, d := range all {
 			if fits(d.Kind) {
 				q.Documents = append(q.Documents, d.ID)
 			}
 		}
 		if len(q.Documents) == 0 {
-			return nil, bad("empty", "%s has nothing in it yet for this", p.ID)
+			return nil, bad("empty", "there is nothing here yet to make this from")
 		}
 	}
-	w, seen := exports.Work{ExportRequest: q, Project: p}, map[string]bool{}
+	w, seen := exports.Work{ExportRequest: q, Project: p, Look: look}, map[string]bool{}
+	w.Workspace, _ = roomOf(ctx)
 	var add func(id string) error
 	add = func(id string) error {
 		if seen[id] {
 			return nil
 		}
 		seen[id] = true
-		d, err := s.store.Document(ctx, p.ID, id, 0)
+		d, err := get(id)
 		if err != nil {
 			return err
 		}
@@ -394,7 +454,7 @@ func (s *Server) export(r *http.Request) (any, error) {
 			return nil, bad("bad-option", "%s is made from a %s, and %s is a %s", q.Kind, strings.Join(x.Of, " or "), d.ID, d.Kind)
 		}
 	}
-	e := matter{look: lookOf(p), project: p}.event("before", "export")
+	e := matter{look: look, project: p}.event("before", "export")
 	e.Export, e.Of = &api.Export{Project: p.ID, Kind: q.Kind}, docs(w.Documents)
 	if _, err := s.before(ctx, e); err != nil {
 		return nil, err
@@ -413,7 +473,18 @@ func (s *Server) export(r *http.Request) (any, error) {
 	return s.exports.Start(w)
 }
 
+func (s *Server) exported(r *http.Request) (any, error) {
+	room, _ := roomOf(r.Context())
+	return s.exports.Get(room, r.PathValue("export"))
+}
+
+func (s *Server) removeExport(r *http.Request) (any, error) {
+	room, _ := roomOf(r.Context())
+	return map[string]string{"removed": r.PathValue("export")}, s.exports.Remove(room, r.PathValue("export"))
+}
+
 func (s *Server) file(r *http.Request) (any, error) {
-	path, err := s.exports.File(r.PathValue("export"), r.PathValue("path"))
+	room, _ := roomOf(r.Context())
+	path, err := s.exports.File(room, r.PathValue("export"), r.PathValue("path"))
 	return onDisk(path), err
 }

@@ -11,7 +11,7 @@ if (what === 'start') {
   mkdirSync(join(folder, 'workspace/packs'), { recursive: true });
   // A copy, so building again doesn't change a trial that is going on.
   cpSync(join(root, 'dist/bin'), join(folder, 'bin'), { recursive: true });
-  const log = openSync(join(folder, 'server.log'), 'a'), pids = requests.map((r, i) => { const p = spawn(join(folder, 'bin/nabu-server'), ['-listen', `127.0.0.1:${4400 + i}`, '-workspace', join(folder, 'workspace')], { env: envs[r.id], detached: true, stdio: ['ignore', log, log] }); p.unref(); return p.pid; });
+  const log = openSync(join(folder, 'server.log'), 'a'), pids = requests.map((r, i) => { const p = spawn(join(folder, 'bin/nabu-server'), ['-listen', `127.0.0.1:${4400 + i}`, '-folder', join(folder, 'workspace')], { env: envs[r.id], detached: true, stdio: ['ignore', log, log] }); p.unref(); return p.pid; });
   writeFileSync(join(folder, 'pids'), pids.join('\n'));
   await new Promise(r => setTimeout(r, 1500));
   for (const r of requests) {

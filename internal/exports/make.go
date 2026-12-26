@@ -2,6 +2,7 @@ package exports
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -84,7 +85,7 @@ func (x *Exports) check(ctx context.Context, w Work) error {
 		case !w.Anyway:
 			problems, err = x.Check(ctx, w, d)
 		case Drawn(d) || d.Kind == "deck":
-			err = x.Engine.Ask(ctx, w.look(), "blocked", &problems, nil, d.Content, w.scenes())
+			err = x.Engine.Ask(ctx, w.Look, "blocked", &problems, nil, d.Content, w.scenes())
 		}
 		if err != nil {
 			return err
@@ -167,7 +168,7 @@ func (x *Exports) material(ctx context.Context, j *job, w Work) error {
 	if err := x.check(ctx, w); err != nil {
 		return err
 	}
-	style, m := w.Project.Style, material{Format: Format, Name: w.Project.ID, Title: w.Project.Title, Lang: w.Project.Lang, Words: w.Project.Words, Scenes: map[string]sceneEntry{}, Decks: map[string]deckEntry{}}
+	style, m := w.Look.Style, material{Format: Format, Name: cmp.Or(w.Project.ID, "material"), Title: w.Project.Title, Lang: w.Project.Lang, Words: w.Project.Words, Scenes: map[string]sceneEntry{}, Decks: map[string]deckEntry{}}
 	x.change(j, func(e *api.Export) { e.All = 2 * len(w.scenes()) })
 	for _, d := range w.Documents {
 		content := d.Content
@@ -193,13 +194,13 @@ func (x *Exports) material(ctx context.Context, j *job, w Work) error {
 			Alt   string
 			Steps []any
 		}
-		if err := x.Engine.Ask(ctx, w.look(), "outline", &about, nil, content); err != nil {
+		if err := x.Engine.Ask(ctx, w.Look, "outline", &about, nil, content); err != nil {
 			return err
 		}
 		e := sceneEntry{File: "scenes/" + d.ID + ".json", Alt: about.Alt, Steps: len(about.Steps), Picture: picture{"pictures/" + d.ID + ".light.png", "pictures/" + d.ID + ".dark.png"}}
 		for theme, to := range map[string]string{"light": e.Picture.Light, "dark": e.Picture.Dark} {
 			var shown struct{ Width, Height int }
-			err := x.Engine.Ask(ctx, w.look(), "show", &shown, func(ctx context.Context, tab *chrome.Tab) error {
+			err := x.Engine.Ask(ctx, w.Look, "show", &shown, func(ctx context.Context, tab *chrome.Tab) error {
 				b, err := tab.Picture(ctx, chrome.Size{Width: shown.Width, Height: shown.Height, Scale: 1.5})
 				if err != nil {
 					return err
@@ -218,10 +219,10 @@ func (x *Exports) material(ctx context.Context, j *job, w Work) error {
 	}
 	var look struct{ Title string }
 	var css string
-	if err := errors.Join(x.Engine.Ask(ctx, w.look(), "describe", &look, nil), x.Engine.Ask(ctx, w.look(), "css", &css, nil)); err != nil {
+	if err := errors.Join(x.Engine.Ask(ctx, w.Look, "describe", &look, nil), x.Engine.Ask(ctx, w.Look, "css", &css, nil)); err != nil {
 		return err
 	}
-	script, fonts, err := x.Engine.Script(ctx, w.look())
+	script, fonts, err := x.Engine.Script(ctx, w.Look)
 	if err != nil {
 		return err
 	}
@@ -268,12 +269,12 @@ func (x *Exports) slides(ctx context.Context, j *job, w Work) error {
 	if len(words) == 0 {
 		words = json.RawMessage("{}")
 	}
-	script, faces, namespace, err := x.Engine.Talk(ctx, w.look(), w.scenes(), words, map[string]json.RawMessage{deck.ID: content})
+	script, faces, namespace, err := x.Engine.Talk(ctx, w.Look, w.scenes(), words, map[string]json.RawMessage{deck.ID: content})
 	if err != nil {
 		return err
 	}
 	var css string
-	if err := x.Engine.Ask(ctx, w.look(), "css", &css, nil); err != nil {
+	if err := x.Engine.Ask(ctx, w.Look, "css", &css, nil); err != nil {
 		return err
 	}
 	parts := map[string]string{}
@@ -301,7 +302,7 @@ func (x *Exports) video(ctx context.Context, j *job, w Work) error {
 		return err
 	}
 	d := w.Documents[0]
-	tabs, err := x.Engine.Tabs(ctx, w.look(), x.Tabs)
+	tabs, err := x.Engine.Tabs(ctx, w.Look, x.Tabs)
 	if err != nil {
 		return err
 	}

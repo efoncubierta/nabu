@@ -3,13 +3,14 @@
   "info": {
     "title": "Nabu",
     "version": "1",
-    "description": "Describe a scene once, and get pictures and a step-by-step explanation. Every request needs the header Authorization: Bearer <token>."
+    "description": "Describe a scene once, and get pictures and a step-by-step explanation. Every request needs the header Authorization: Bearer <token>. A request can be complete, with its kits and the documents it uses, and then nothing has to be saved. What is saved is in a workspace, a closed room: put /workspaces/<id> before the path to be in one. Whoever asks chooses the id, and without one it is default."
   },
+  "servers": [{"url": "/", "description": "The default workspace"}, {"url": "/workspaces/{workspace}", "description": "Any other. The same requests, and MCP at /mcp", "variables": {"workspace": {"default": "default", "description": "Small letters, numbers and dashes, such as a UUID"}}}],
   "paths": {
     "/v1/health": {
       "get": {
         "summary": "Who is answering",
-        "responses": {"200": {"description": "Name, version and workspace"}}
+        "responses": {"200": {"description": "Name, version, the folder it works on, and whether it keeps workspaces"}}
       }
     },
     "/v1/openapi.json": {
@@ -44,17 +45,24 @@
         "responses": {"200": {"description": "JSON Schema"}, "404": {"$ref": "#/components/responses/Error"}}
       }
     },
+    "/v1/describe": {
+      "post": {
+        "summary": "The same as GET /v1/styles/{style}, also with kits that are not saved",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["style"], "properties": {"style": {"type": "string"}, "lang": {"type": "string"}, "for": {"type": "string", "description": "scene, board, deck or kit, or a kind that an extension brings"}, "kits": {"type": "array", "items": {"type": "object"}, "description": "Whole kits that the style names. They go before saved ones, and are not saved"}}}}}},
+        "responses": {"200": {"description": "The style"}, "default": {"$ref": "#/components/responses/Error"}}
+      }
+    },
     "/v1/check": {
       "post": {
         "summary": "Finds what is wrong with a scene, board, deck or kit",
-        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"style": {"type": "string", "description": "For a scene that is not in a project. A style, and any kits on it: clean,software,business"}, "scene": {"type": "object", "description": "A scene, a board, a deck or a kit"}, "lang": {"type": "string", "description": "Language of the names of parts, for a scene that is not in a project"}, "project": {"type": "string", "description": "Project of a saved document. With a scene, it lends its style and, to a deck, its scenes"}, "document": {"type": "string", "description": "A saved document, instead of a scene"}, "revision": {"type": "integer", "description": "0 is the last one"}, "fix": {"type": "boolean", "description": "Send back the scene with the fix in it"}}}}}},
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"style": {"type": "string", "description": "For a scene that is not in a project. A style, and any kits on it: clean,software,business"}, "scene": {"type": "object", "description": "A scene, a board, a deck or a kit"}, "lang": {"type": "string", "description": "Language of the names of parts, for a scene that is not in a project"}, "kits": {"type": "array", "items": {"type": "object"}, "description": "Whole kits that the style names. They go before saved ones, and are not saved"}, "uses": {"type": "array", "items": {"type": "object"}, "description": "Whole documents that this one uses, such as the scenes of a deck. They go before saved ones, and are not saved"}, "project": {"type": "string", "description": "Project of a saved document. With a scene, it lends its style and, to a deck, its scenes"}, "document": {"type": "string", "description": "A saved document, instead of a scene"}, "revision": {"type": "integer", "description": "0 is the last one"}, "fix": {"type": "boolean", "description": "Send back the scene with the fix in it"}}}}}},
         "responses": {"200": {"description": "The problems, and a fix for as many as small moves can clear", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Check"}}}}, "default": {"$ref": "#/components/responses/Error"}}
       }
     },
     "/v1/render": {
       "post": {
         "summary": "Draws a scene, board, deck or kit, or says what is in it",
-        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"style": {"type": "string", "description": "For a scene that is not in a project. A style, and any kits on it: clean,software,business"}, "scene": {"type": "object", "description": "A scene, a board, a deck or a kit"}, "lang": {"type": "string", "description": "Language of the names of parts, for a scene that is not in a project"}, "project": {"type": "string", "description": "Project of a saved document. With a scene, it lends its style and, to a deck, its scenes"}, "document": {"type": "string", "description": "A saved document, instead of a scene"}, "revision": {"type": "integer", "description": "0 is the last one"}, "format": {"enum": ["png", "svg", "outline"], "default": "png"}, "step": {"type": "integer", "description": "From 1. 0 is the last one", "default": 0}, "all": {"type": "boolean", "description": "Every step on one sheet, as PNG"}, "tall": {"type": "boolean", "description": "The version for phones"}, "caption": {"type": "boolean", "description": "Keep the caption and the full frame"}, "theme": {"enum": ["light", "dark"], "default": "light"}, "scale": {"type": "number", "exclusiveMinimum": 0, "maximum": 4, "default": 1}}}}}},
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"style": {"type": "string", "description": "For a scene that is not in a project. A style, and any kits on it: clean,software,business"}, "scene": {"type": "object", "description": "A scene, a board, a deck or a kit"}, "lang": {"type": "string", "description": "Language of the names of parts, for a scene that is not in a project"}, "kits": {"type": "array", "items": {"type": "object"}, "description": "Whole kits that the style names. They go before saved ones, and are not saved"}, "uses": {"type": "array", "items": {"type": "object"}, "description": "Whole documents that this one uses, such as the scenes of a deck. They go before saved ones, and are not saved"}, "project": {"type": "string", "description": "Project of a saved document. With a scene, it lends its style and, to a deck, its scenes"}, "document": {"type": "string", "description": "A saved document, instead of a scene"}, "revision": {"type": "integer", "description": "0 is the last one"}, "format": {"enum": ["png", "svg", "outline"], "default": "png"}, "step": {"type": "integer", "description": "From 1. 0 is the last one", "default": 0}, "all": {"type": "boolean", "description": "Every step on one sheet, as PNG"}, "tall": {"type": "boolean", "description": "The version for phones"}, "caption": {"type": "boolean", "description": "Keep the caption and the full frame"}, "theme": {"enum": ["light", "dark"], "default": "light"}, "scale": {"type": "number", "exclusiveMinimum": 0, "maximum": 4, "default": 1}}}}}},
         "responses": {"200": {"description": "mime, width, height, alt and data in base64, or outline"}, "422": {"description": "The scene can't be drawn. The error lists the problems"}, "default": {"$ref": "#/components/responses/Error"}}
       }
     },
@@ -134,9 +142,21 @@
         "responses": {"200": {"description": "It has started", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Export"}}}}, "default": {"$ref": "#/components/responses/Error"}}
       }
     },
+    "/v1/exports": {
+      "post": {
+        "summary": "Starts making files of what is in the request. Nothing is saved",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["kind", "style", "contents"], "properties": {"style": {"type": "string"}, "lang": {"type": "string", "default": "en"}, "name": {"type": "string", "description": "Of a material"}, "title": {"type": "string"}, "words": {"type": "object", "description": "The player's own words, in another language"}, "contents": {"type": "array", "items": {"type": "object"}, "description": "The documents, whole, with those they use"}, "kits": {"type": "array", "items": {"type": "object"}, "description": "Whole kits that the style names. They go before saved ones, and are not saved"}, "kind": {"type": "string", "description": "material, slides or video, or an export that an extension brings"}, "documents": {"type": "array", "items": {"type": "string"}, "description": "A material without them has everything. The others need one"}, "notes": {"type": "boolean", "description": "Keep the speaker's notes"}, "anyway": {"type": "boolean", "description": "Also with problems"}, "theme": {"enum": ["light", "dark"], "default": "light", "description": "Of a video, as are the rest"}, "tall": {"type": "boolean"}, "from": {"type": "number", "description": "Seconds"}, "to": {"type": "number", "description": "Seconds. 0 is the end"}, "fps": {"type": "integer", "minimum": 1, "maximum": 60, "default": 30}, "size": {"type": "integer", "minimum": 360, "maximum": 2160, "default": 1080, "description": "Pixels on the short side, in steps of 36"}}}}}},
+        "responses": {"200": {"description": "It has started", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Export"}}}}, "default": {"$ref": "#/components/responses/Error"}}
+      }
+    },
     "/v1/exports/{export}": {
+      "delete": {
+        "summary": "Takes the files away before their time, or stops making them",
+        "parameters": [{"name": "export", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "They are gone"}, "default": {"$ref": "#/components/responses/Error"}}
+      },
       "get": {
-        "summary": "How an export is going, and its files when it is done. They are kept for a week",
+        "summary": "How an export is going, and its files when it is done. They are kept for an hour",
         "parameters": [{"name": "export", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {"200": {"description": "The export", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Export"}}}}, "default": {"$ref": "#/components/responses/Error"}}
       }
@@ -146,6 +166,19 @@
         "summary": "One file of an export",
         "parameters": [{"name": "export", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "path", "in": "path", "required": true, "schema": {"type": "string"}, "description": "May have slashes"}],
         "responses": {"200": {"description": "The file as it is"}, "404": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/v1/workspaces": {
+      "get": {
+        "summary": "The workspaces with something in them. Not from inside one",
+        "responses": {"200": {"description": "Workspaces", "content": {"application/json": {"schema": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "projects": {"type": "integer"}, "kits": {"type": "integer"}}}}}}}, "default": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/v1/workspaces/{workspace}": {
+      "delete": {
+        "summary": "Removes a workspace with everything in it. There is no way back. Not from inside one",
+        "parameters": [{"name": "workspace", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "It is gone"}, "default": {"$ref": "#/components/responses/Error"}}
       }
     }
   },
@@ -197,7 +230,7 @@
       },
       "Export": {
         "type": "object",
-        "properties": {"id": {"type": "string"}, "project": {"type": "string"}, "kind": {"enum": ["material", "slides", "video"]}, "status": {"enum": ["waiting", "working", "done", "failed"]}, "done": {"type": "integer"}, "all": {"type": "integer"}, "files": {"type": "array", "items": {"type": "object", "properties": {"path": {"type": "string"}, "size": {"type": "integer"}}}}, "error": {"type": "object"}}
+        "properties": {"id": {"type": "string"}, "project": {"type": "string", "description": "None if it was made from what was sent"}, "kind": {"type": "string"}, "status": {"enum": ["waiting", "working", "done", "failed"]}, "done": {"type": "integer"}, "all": {"type": "integer"}, "files": {"type": "array", "items": {"type": "object", "properties": {"path": {"type": "string"}, "size": {"type": "integer"}}}}, "error": {"type": "object"}, "until": {"type": "string", "description": "When the files go"}}
       }
     },
     "responses": {

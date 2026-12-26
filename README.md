@@ -23,7 +23,13 @@ nabu mcp                          # the same, as MCP tools
 
 For an MCP client, the command is `nabu` with the argument `mcp`, run in your project's folder.
 
-Save scenes in a project, and make files from it:
+Make files from it without saving anything, with kits of your own if you like:
+
+```bash
+nabu make video scene.json -style clean,garden -kit garden.json
+```
+
+Or save scenes in a project, and make files from it:
 
 ```bash
 nabu project how -style clean
@@ -33,7 +39,7 @@ nabu view how
 nabu export how video -of one-description
 ```
 
-[The player](packages/player/README.md) puts a material in your own site, with two HTML elements. Projects are kept in SQLite, or in PostgreSQL if you have one.
+[The player](packages/player/README.md) puts a material in your own site, with two HTML elements. Projects are kept in SQLite, or in PostgreSQL if you have one. A program with many customers gives each one [a workspace](docs/runbooks/run-a-server.md#for-a-program-around-nabu), which the others can't see.
 
 **Extensions** add to a server what Nabu doesn't have: kinds of document, exports, rules before and after each step, kits and styles. They can be in any language: see [how to make one](docs/runbooks/make-an-extension.md).
 

@@ -55,12 +55,15 @@ HTTP and JSON, described by an OpenAPI file that the server checks itself agains
 | `GET /v1/kits`, `GET, PUT, DELETE /v1/kits/{kit}` | Parts and colours as data, with every version |
 | `GET /v1/projects`, `GET, PUT, DELETE /v1/projects/{project}` | List, make, change or remove one |
 | `GET, PUT, DELETE /v1/projects/{project}/documents/{id}` | Read and change scenes, boards and decks, whole or with a patch |
+| `POST /v1/describe` | What there is to draw with, also with kits that are not saved |
 | `POST /v1/check` | Checks a scene, saved or not |
 | `POST /v1/render` | One picture or outline, saved or not |
-| `POST /v1/projects/{project}/exports`, `GET /v1/exports/{export}` | Materials, slides and video, which take longer: ask, then look |
+| `POST /v1/projects/{project}/exports`, `POST /v1/exports` | Materials, slides and video, of a project or of what is sent |
+| `GET, DELETE /v1/exports/{export}` | How they are going, and the files, for an hour |
+| `GET /v1/workspaces`, `DELETE /v1/workspaces/{workspace}` | The closed rooms there are, and the end of one |
 | `GET /projects/{p}/` | The catalogue and the slides, for people |
 
-Projects are kept in a database: see [0009](decisions/0009-keeping.md).
+A request can be complete, with its kits in `kits` and the documents it uses in `uses`, and then nothing has to be saved. What is saved is in a workspace: `/workspaces/{id}` before the address is that room, for the API and for MCP. See [0015](decisions/0015-engine-and-workspaces.md) and [0009](decisions/0009-keeping.md).
 
 ## The command line
 
@@ -93,7 +96,7 @@ The MCP version of July 2026 dropped sessions, which suits this: every request n
 ## Safety
 
 - The service listens only on this computer, needs a token, and refuses requests from web pages of other sites. An open local port is reachable from any page in the browser.
-- A project name or scene id can never lead outside the workspace.
+- A project name or scene id can never lead outside its workspace, and nothing in a request can name another one.
 - Styles are code. They are installed by a person, never through the API or MCP. Kits are data, so agents can write them: see [0011](decisions/0011-kits-are-data.md).
 - Only whoever runs the server adds extensions, in its settings. No request can, and nothing in a workspace does: see [0014](decisions/0014-extensions.md).
 - Text inside a scene is data. Nabu never treats it as an instruction, and escapes it in every drawing.

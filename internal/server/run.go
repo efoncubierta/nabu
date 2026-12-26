@@ -24,7 +24,8 @@ import (
 func Run(ctx context.Context, source fs.FS, version string, args []string) error {
 	f := flag.NewFlagSet("nabu-server", flag.ExitOnError)
 	listen := f.String("listen", "127.0.0.1:4322", "address to listen on; port 0 takes a free one")
-	workspace := f.String("workspace", ".", "folder with the packs and projects")
+	works := f.String("folder", ".", "folder with styles and kits of your own, in packs/ and kits/")
+	keep := f.Bool("workspaces", os.Getenv("NABU_WORKSPACES") != "off", "keep projects and kits; without it every request has to be complete. Also NABU_WORKSPACES=off")
 	data := f.String("data", local.Data(), "folder for what is saved; also NABU_DATA")
 	idle := f.Duration("idle", 0, "stop after this long without a request; 0 never does")
 	state := f.String("state", "", "file to write the address and token to, for the nabu command")
@@ -34,7 +35,7 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 	healthy := f.Bool("healthy", false, "ask the server at -listen if it is well, and end; for containers")
 	f.Parse(args)
 
-	folder, err := filepath.Abs(*workspace)
+	folder, err := filepath.Abs(*works)
 	if err != nil {
 		return err
 	}
@@ -42,7 +43,7 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 		source = os.DirFS(*from)
 	}
 	if *player != "" {
-		js, err := engine.New(source, folder, nil).Player()
+		js, err := engine.New(source, folder).Player()
 		if err != nil {
 			return err
 		}
@@ -79,11 +80,13 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 			return err
 		}
 	}
-	db, err := store.Open(ctx, os.Getenv("NABU_DATABASE"), *data)
-	if err != nil {
-		return err
+	var db *store.Store
+	if *keep {
+		if db, err = store.Open(ctx, os.Getenv("NABU_DATABASE"), *data); err != nil {
+			return err
+		}
+		defer db.Close()
 	}
-	defer db.Close()
 	l, err := net.Listen("tcp", *listen)
 	if err != nil {
 		return err
@@ -106,7 +109,9 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 		for _, x := range with.Extensions {
 			fmt.Printf("With %s %s\n", x.ID, x.Version)
 		}
-		if os.Getenv("NABU_DATABASE") != "" {
+		if db == nil {
+			fmt.Println("It keeps nothing but finished files, for an hour")
+		} else if os.Getenv("NABU_DATABASE") != "" {
 			fmt.Println("Projects are kept in PostgreSQL")
 		} else {
 			fmt.Println("Projects are kept in", filepath.Join(*data, "nabu.db"))

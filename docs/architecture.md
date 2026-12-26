@@ -28,6 +28,8 @@ The contract between the first two is `packages/engine/src/style.ts`. Packs and 
 
 **Others use a short list.** A program that puts scenes in its own pages imports `packages/engine/src/public.ts` and nothing else of the engine. `npm run library` makes it a package. Tests hold both. See `docs/decisions/0012-what-others-use.md`.
 
+**The engine keeps nothing.** In the server it gets complete requests: a style, its kits as data, the scene and what it uses. Workspaces are a layer on top that turns names into such a request (`internal/server/workspaces.go` is the only way to the store). A test holds that the engine doesn't know them. See `docs/decisions/0015-engine-and-workspaces.md`.
+
 ## Room for interaction
 
 A viewer can choose any part, arrow or group, move values, turn a space and jump to any step by name. Another program can build questions on top of this. The foundations:

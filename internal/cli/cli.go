@@ -29,6 +29,8 @@ const help = `nabu: explain things with pictures, step by step, from a scene in 
   nabu check <file>                 what is wrong with a scene; -fix writes back small changes that clear it
   nabu render <file>                a picture; -all for every step, -tall for upright screens, -format outline for words
 
+  nabu make <kind> <file>...        a material, slides or a video from files, without saving anything; -of says which file to make it of
+
   nabu kits                         the kits there are: parts and colours that go on a style, as data
   nabu install <kit>                add one, from a file, an https address or the ones that come with Nabu; -update replaces it
   nabu kit <kit>                    print one; -save <file> or -patch <file> change it, with -base; -revisions lists its versions
@@ -49,8 +51,10 @@ const help = `nabu: explain things with pictures, step by step, from a scene in 
 
 <file> can be - for standard input. check and render also take a saved document: -in <project> <id>. The style is -style, or "pack" in the nearest project.json.
 A style can have kits on it: clean,software,business. A kit alone uses the style it was made with.
+style, check, render and make take kits that are not installed with -kit <file>. check and render take what a deck shows with -use <file>.
 Every command takes -json for the answer of the API as it is, and -h for its options.
 Without NABU_URL, a server for this folder starts by itself, and stops after ten minutes without work.
+NABU_WORKSPACE says in which workspace of the server to work. Without it, the default one.
 
 Exit codes: 0 fine, 1 the scene has problems, 2 the command is wrong, 3 something failed.
 `
@@ -82,7 +86,7 @@ func Run(ctx context.Context, version string, args []string, in io.Reader, out, 
 		return fine
 	}
 	do := map[string]func([]string) (int, error){
-		"styles": c.styles, "style": c.style, "schema": c.schema, "kits": c.kits, "extensions": c.extensions, "install": c.install, "kit": c.kit, "check": c.check, "render": c.render, "mcp": c.mcp, "serve": c.serve,
+		"styles": c.styles, "style": c.style, "schema": c.schema, "kits": c.kits, "extensions": c.extensions, "install": c.install, "kit": c.kit, "check": c.check, "render": c.render, "make": c.make, "mcp": c.mcp, "serve": c.serve,
 		"projects": c.projects, "project": c.project, "save": c.save, "patch": c.patch, "get": c.get, "remove": c.remove, "export": c.export, "fetch": c.fetchLater, "view": c.view,
 		"version": func([]string) (int, error) { fmt.Fprintln(out, "nabu", version); return fine, nil },
 	}[args[0]]
@@ -188,10 +192,11 @@ func (c *command) styles(args []string) (int, error) {
 }
 
 func (c *command) style(args []string) (int, error) {
-	kind, lang := "", ""
+	kind, lang, kits := "", "", []json.RawMessage{}
 	rest, err := c.flags("style", args, 1, "<style>", func(f *flag.FlagSet) {
 		f.StringVar(&kind, "for", "", "scene, board, deck or kit, or a kind that an extension brings: how to write one, and an example")
 		f.StringVar(&lang, "lang", "", "language of the names of its parts, such as es")
+		c.files(f, "kit", &kits, "file of a kit that is not installed, which the style names; more than once for more")
 	})
 	if err != nil {
 		return 0, err
@@ -200,7 +205,7 @@ func (c *command) style(args []string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	raw, err := ask.Style(c.ctx, rest[0], kind, lang)
+	raw, err := ask.Describe(c.ctx, api.StyleRequest{Style: rest[0], For: kind, Lang: lang, Kits: kits})
 	if err != nil {
 		return 0, err
 	}
@@ -280,6 +285,21 @@ func (c *command) schema(args []string) (int, error) {
 	return fine, err
 }
 
+// files is an option that takes a file with JSON, and can be there more than once.
+func (c *command) files(f *flag.FlagSet, name string, into *[]json.RawMessage, about string) {
+	f.Func(name, about, func(path string) error {
+		b, err := c.file(path)
+		*into = append(*into, b)
+		return err
+	})
+}
+
+// with are the options for what belongs to a scene and is not saved.
+func (c *command) with(f *flag.FlagSet, w *api.Which) {
+	c.files(f, "kit", &w.Kits, "file of a kit that is not installed, which the style names; more than once for more")
+	c.files(f, "use", &w.Uses, "file of a document that this one uses, such as a scene of a deck; more than once for more")
+}
+
 // file reads a file with JSON.
 func (c *command) file(path string) (json.RawMessage, error) {
 	var b []byte
@@ -345,10 +365,11 @@ func (c *command) scene(path, style string) (json.RawMessage, string, error) {
 }
 
 func (c *command) check(args []string) (int, error) {
-	style, in, fix := "", "", false
+	style, in, fix, with := "", "", false, api.Which{}
 	rest, err := c.flags("check", args, 1, "<file or id>", func(f *flag.FlagSet) {
 		f.StringVar(&style, "style", "", "style to check it in")
 		f.StringVar(&in, "in", "", "project that the document is in, or that a file is meant for")
+		c.with(f, &with)
 		f.BoolVar(&fix, "fix", false, "write the file again with the changes that work; - writes it to standard output")
 	})
 	if err != nil {
@@ -358,6 +379,7 @@ func (c *command) check(args []string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	which.Kits, which.Uses = with.Kits, with.Uses
 	if fix && which.Document != "" {
 		return 0, usage{errors.New("-fix changes a file. For a saved document, use the fix that -json shows with nabu patch")}
 	}
@@ -442,11 +464,12 @@ func list(w io.Writer, all []api.Problem) {
 }
 
 func (c *command) render(args []string) (int, error) {
-	q, style, in, to, lang := api.RenderRequest{}, "", "", "", ""
+	q, style, in, to, lang, with := api.RenderRequest{}, "", "", "", "", api.Which{}
 	rest, err := c.flags("render", args, 1, "<file or id>", func(f *flag.FlagSet) {
 		f.StringVar(&style, "style", "", "style to draw it in")
 		f.StringVar(&lang, "lang", "", "language of the names of parts, such as es; a project has its own")
 		f.StringVar(&in, "in", "", "project that the document is in, or that a file is meant for")
+		c.with(f, &with)
 		f.StringVar(&q.Format, "format", "png", "png, svg or outline")
 		f.IntVar(&q.Step, "step", 0, "step to draw, from 1; 0 is the last")
 		f.BoolVar(&q.All, "all", false, "every step on one sheet")
@@ -462,7 +485,7 @@ func (c *command) render(args []string) (int, error) {
 	if q.Which, err = c.which(rest[0], style, in); err != nil {
 		return 0, err
 	}
-	q.Lang = lang
+	q.Lang, q.Kits, q.Uses = lang, with.Kits, with.Uses
 	ask, err := local.Connect(c.ctx)
 	if err != nil {
 		return 0, err

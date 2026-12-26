@@ -473,30 +473,29 @@ func (c *command) remove(args []string) (int, error) {
 	return fine, nil
 }
 
+// making are the options that every way of making files has.
+func making(f *flag.FlagSet, q *api.ExportRequest) {
+	f.Func("of", "document, or several with commas; a material without it has everything", func(all string) error { q.Documents = strings.Split(all, ","); return nil })
+	f.BoolVar(&q.Notes, "notes", false, "keep the speaker's notes, which anybody with the files can read")
+	f.BoolVar(&q.Anyway, "anyway", false, "also if something has problems")
+	f.StringVar(&q.Theme, "theme", "light", "of a video: light or dark")
+	f.BoolVar(&q.Tall, "tall", false, "a video for phones")
+	f.Float64Var(&q.From, "from", 0, "first second of a video")
+	f.Float64Var(&q.To, "to", 0, "last second of a video; 0 is the end")
+	f.IntVar(&q.FPS, "fps", 30, "frames for each second of a video")
+	f.IntVar(&q.Size, "size", 1080, "pixels on the short side of a video")
+}
+
 func (c *command) export(args []string) (int, error) {
-	q, of, to := api.ExportRequest{}, "", ""
+	q, to := api.ExportRequest{}, ""
 	rest, err := c.flags("export", args, 2, "<project> material|slides|video|<one of an extension>", func(f *flag.FlagSet) {
-		f.StringVar(&of, "of", "", "document, or several with commas; a material without it has everything")
+		making(f, &q)
 		f.StringVar(&to, "o", "", "folder to write to (default the name of the project, in this folder)")
-		f.BoolVar(&q.Notes, "notes", false, "keep the speaker's notes, which anybody with the files can read")
-		f.BoolVar(&q.Anyway, "anyway", false, "also if something has problems")
-		f.StringVar(&q.Theme, "theme", "light", "of a video: light or dark")
-		f.BoolVar(&q.Tall, "tall", false, "a video for phones")
-		f.Float64Var(&q.From, "from", 0, "first second of a video")
-		f.Float64Var(&q.To, "to", 0, "last second of a video; 0 is the end")
-		f.IntVar(&q.FPS, "fps", 30, "frames for each second of a video")
-		f.IntVar(&q.Size, "size", 1080, "pixels on the short side of a video")
 	})
 	if err != nil {
 		return 0, err
 	}
 	q.Kind = rest[1]
-	if of != "" {
-		q.Documents = strings.Split(of, ",")
-	}
-	if to == "" {
-		to = rest[0]
-	}
 	ask, err := local.Connect(c.ctx)
 	if err != nil {
 		return 0, err
@@ -505,6 +504,50 @@ func (c *command) export(args []string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	return c.finish(ask, e, cmp.Or(to, rest[0]))
+}
+
+// make is export for files that are not saved in a project.
+func (c *command) make(args []string) (int, error) {
+	q, to := api.FilesRequest{}, ""
+	rest, err := c.flags("make", args, -2, "material|slides|video|<one of an extension> <file>...", func(f *flag.FlagSet) {
+		making(f, &q.ExportRequest)
+		f.StringVar(&q.Style, "style", "", "style to draw them in")
+		f.StringVar(&q.Lang, "lang", "", "language of the names of parts, such as es")
+		f.StringVar(&q.Title, "title", "", "title of a material")
+		c.files(f, "kit", &q.Kits, "file of a kit that is not installed, which the style names; more than once for more")
+		f.StringVar(&to, "o", ".", "folder to write to")
+	})
+	if err != nil {
+		return 0, err
+	}
+	q.Kind = rest[0]
+	for _, path := range rest[1:] {
+		b, style, err := c.scene(path, q.Style)
+		if err != nil {
+			return 0, err
+		}
+		q.Contents, q.Style = append(q.Contents, b), style
+	}
+	if q.Documents == nil && len(q.Contents) == 1 {
+		var about struct{ ID string }
+		json.Unmarshal(q.Contents[0], &about)
+		q.Documents = []string{about.ID}
+	}
+	ask, err := local.Connect(c.ctx)
+	if err != nil {
+		return 0, err
+	}
+	e, err := ask.Make(c.ctx, q)
+	if err != nil {
+		return 0, err
+	}
+	return c.finish(ask, e, to)
+}
+
+// finish waits for an export, and brings its files here.
+func (c *command) finish(ask *api.Client, e api.Export, to string) (int, error) {
+	var err error
 	for wait, last := 100*time.Millisecond, time.Now(); e.Status == "waiting" || e.Status == "working"; {
 		select {
 		case <-c.ctx.Done():

@@ -1,4 +1,4 @@
-// Package store keeps projects and every version of their documents, in SQLite or PostgreSQL.
+// Package store keeps workspaces: projects, kits and every version of them, in SQLite or PostgreSQL.
 package store
 
 import (
@@ -47,6 +47,93 @@ var migrations = []string{
 		id TEXT NOT NULL REFERENCES kits(id) ON DELETE CASCADE, revision INTEGER NOT NULL, body TEXT NOT NULL, updated TEXT NOT NULL,
 		PRIMARY KEY (id, revision)
 	);`,
+	// Workspaces. What there was goes to the default one. New tables, because SQLite can't change a key; children go first, so that nothing cascades.
+	`ALTER TABLE projects RENAME TO old_projects;
+	ALTER TABLE documents RENAME TO old_documents;
+	ALTER TABLE revisions RENAME TO old_revisions;
+	ALTER TABLE kits RENAME TO old_kits;
+	ALTER TABLE kit_revisions RENAME TO old_kit_revisions;
+	CREATE TABLE projects (
+		workspace TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, style TEXT NOT NULL, lang TEXT NOT NULL, words TEXT NOT NULL, updated TEXT NOT NULL,
+		PRIMARY KEY (workspace, id)
+	);
+	CREATE TABLE documents (
+		workspace TEXT NOT NULL, project TEXT NOT NULL, id TEXT NOT NULL,
+		kind TEXT NOT NULL, about TEXT NOT NULL, problems INTEGER NOT NULL, revision INTEGER NOT NULL, removed INTEGER NOT NULL, updated TEXT NOT NULL,
+		PRIMARY KEY (workspace, project, id), FOREIGN KEY (workspace, project) REFERENCES projects(workspace, id) ON DELETE CASCADE
+	);
+	CREATE TABLE revisions (
+		workspace TEXT NOT NULL, project TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL, updated TEXT NOT NULL,
+		PRIMARY KEY (workspace, project, id, revision), FOREIGN KEY (workspace, project, id) REFERENCES documents(workspace, project, id) ON DELETE CASCADE
+	);
+	CREATE TABLE kits (
+		workspace TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, about TEXT NOT NULL, base TEXT NOT NULL,
+		problems INTEGER NOT NULL, revision INTEGER NOT NULL, removed INTEGER NOT NULL, updated TEXT NOT NULL,
+		PRIMARY KEY (workspace, id)
+	);
+	CREATE TABLE kit_revisions (
+		workspace TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL, updated TEXT NOT NULL,
+		PRIMARY KEY (workspace, id, revision), FOREIGN KEY (workspace, id) REFERENCES kits(workspace, id) ON DELETE CASCADE
+	);
+	INSERT INTO projects SELECT 'default', id, title, style, lang, words, updated FROM old_projects;
+	INSERT INTO documents SELECT 'default', project, id, kind, about, problems, revision, removed, updated FROM old_documents;
+	INSERT INTO revisions SELECT 'default', project, id, revision, body, updated FROM old_revisions;
+	INSERT INTO kits SELECT 'default', id, title, about, base, problems, revision, removed, updated FROM old_kits;
+	INSERT INTO kit_revisions SELECT 'default', id, revision, body, updated FROM old_kit_revisions;
+	DROP TABLE old_revisions;
+	DROP TABLE old_documents;
+	DROP TABLE old_projects;
+	DROP TABLE old_kit_revisions;
+	DROP TABLE old_kits;`,
+}
+
+// Default is the workspace of whoever names none.
+const Default = "default"
+
+// Workspace is a closed room in the store. Everything that is read or changed goes through one, so nobody can forget to say which.
+type Workspace struct {
+	*Store
+	id string
+}
+
+func (s *Store) In(id string) *Workspace { return &Workspace{s, id} }
+
+// Workspaces lists the ones with something in them. Nobody makes one: it is there when something is saved in it.
+func (s *Store) Workspaces(ctx context.Context) ([]api.Workspace, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT workspace, SUM(project), SUM(kit) FROM (
+		SELECT workspace, 1 AS project, 0 AS kit FROM projects UNION ALL SELECT workspace, 0, 1 - removed FROM kits) AS everything GROUP BY workspace ORDER BY workspace`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []api.Workspace{}
+	for rows.Next() {
+		var w api.Workspace
+		if err := rows.Scan(&w.ID, &w.Projects, &w.Kits); err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, rows.Err()
+}
+
+// Remove takes a workspace away with everything in it. There is no way back.
+func (s *Store) Remove(ctx context.Context, id string) error {
+	return s.in(ctx, func(tx *sql.Tx) error {
+		var gone int64
+		for _, table := range []string{"projects", "kits"} { // the rest goes with them
+			r, err := tx.ExecContext(ctx, s.q(`DELETE FROM `+table+` WHERE workspace = ?`), id)
+			if err != nil {
+				return err
+			}
+			n, _ := r.RowsAffected()
+			gone += n
+		}
+		if gone == 0 {
+			return missing("workspace", id)
+		}
+		return nil
+	})
 }
 
 // Open connects to where, a postgres:// address, or to a SQLite file in folder if it is empty.
@@ -166,8 +253,8 @@ func project(row interface{ Scan(...any) error }) (p api.Project, err error) {
 	return p, err
 }
 
-func (s *Store) Projects(ctx context.Context) ([]api.Project, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+projectColumns+` FROM projects ORDER BY id`)
+func (s *Workspace) Projects(ctx context.Context) ([]api.Project, error) {
+	rows, err := s.db.QueryContext(ctx, s.q(`SELECT `+projectColumns+` FROM projects WHERE workspace = ? ORDER BY id`), s.id)
 	if err != nil {
 		return nil, err
 	}
@@ -183,8 +270,8 @@ func (s *Store) Projects(ctx context.Context) ([]api.Project, error) {
 	return out, rows.Err()
 }
 
-func (s *Store) Project(ctx context.Context, id string) (api.Project, error) {
-	p, err := project(s.db.QueryRowContext(ctx, s.q(`SELECT `+projectColumns+` FROM projects WHERE id = ?`), id))
+func (s *Workspace) Project(ctx context.Context, id string) (api.Project, error) {
+	p, err := project(s.db.QueryRowContext(ctx, s.q(`SELECT `+projectColumns+` FROM projects WHERE workspace = ? AND id = ?`), s.id, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		err = missing("project", id)
 	}
@@ -192,17 +279,17 @@ func (s *Store) Project(ctx context.Context, id string) (api.Project, error) {
 }
 
 // PutProject makes a project, or changes what it says about itself.
-func (s *Store) PutProject(ctx context.Context, p api.Project) (api.Project, error) {
+func (s *Workspace) PutProject(ctx context.Context, p api.Project) (api.Project, error) {
 	p.Updated = now()
-	_, err := s.db.ExecContext(ctx, s.q(`INSERT INTO projects (`+projectColumns+`) VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT (id) DO UPDATE SET title = excluded.title, style = excluded.style, lang = excluded.lang, words = excluded.words, updated = excluded.updated`),
-		p.ID, p.Title, p.Style, p.Lang, string(p.Words), p.Updated)
+	_, err := s.db.ExecContext(ctx, s.q(`INSERT INTO projects (workspace, `+projectColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (workspace, id) DO UPDATE SET title = excluded.title, style = excluded.style, lang = excluded.lang, words = excluded.words, updated = excluded.updated`),
+		s.id, p.ID, p.Title, p.Style, p.Lang, string(p.Words), p.Updated)
 	return p, err
 }
 
 // RemoveProject removes a project and all its history. There is no way back.
-func (s *Store) RemoveProject(ctx context.Context, id string) error {
-	r, err := s.db.ExecContext(ctx, s.q(`DELETE FROM projects WHERE id = ?`), id)
+func (s *Workspace) RemoveProject(ctx context.Context, id string) error {
+	r, err := s.db.ExecContext(ctx, s.q(`DELETE FROM projects WHERE workspace = ? AND id = ?`), s.id, id)
 	if err != nil {
 		return err
 	}
@@ -213,8 +300,8 @@ func (s *Store) RemoveProject(ctx context.Context, id string) error {
 }
 
 // Documents lists what a project has, without the contents.
-func (s *Store) Documents(ctx context.Context, project string) ([]api.Document, error) {
-	rows, err := s.db.QueryContext(ctx, s.q(`SELECT id, kind, about, problems, revision, updated FROM documents WHERE project = ? AND removed = 0 ORDER BY id`), project)
+func (s *Workspace) Documents(ctx context.Context, project string) ([]api.Document, error) {
+	rows, err := s.db.QueryContext(ctx, s.q(`SELECT id, kind, about, problems, revision, updated FROM documents WHERE workspace = ? AND project = ? AND removed = 0 ORDER BY id`), s.id, project)
 	if err != nil {
 		return nil, err
 	}
@@ -231,10 +318,10 @@ func (s *Store) Documents(ctx context.Context, project string) ([]api.Document, 
 }
 
 // Document gives one document. Revision 0 is the last one. An old one can be read after the document is removed.
-func (s *Store) Document(ctx context.Context, project, id string, revision int) (d api.Document, err error) {
+func (s *Workspace) Document(ctx context.Context, project, id string, revision int) (d api.Document, err error) {
 	var body string
-	err = s.db.QueryRowContext(ctx, s.q(`SELECT d.id, d.kind, d.about, d.problems, r.revision, r.updated, r.body FROM documents d JOIN revisions r ON r.project = d.project AND r.id = d.id
-		WHERE d.project = ? AND d.id = ? AND ((? = 0 AND r.revision = d.revision AND d.removed = 0) OR r.revision = ?)`), project, id, revision, revision).
+	err = s.db.QueryRowContext(ctx, s.q(`SELECT d.id, d.kind, d.about, d.problems, r.revision, r.updated, r.body FROM documents d JOIN revisions r ON r.workspace = d.workspace AND r.project = d.project AND r.id = d.id
+		WHERE d.workspace = ? AND d.project = ? AND d.id = ? AND ((? = 0 AND r.revision = d.revision AND d.removed = 0) OR r.revision = ?)`), s.id, project, id, revision, revision).
 		Scan(&d.ID, &d.Kind, &d.About, &d.Problems, &d.Revision, &d.Updated, &body)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && body == "" {
 		if revision > 0 {
@@ -247,11 +334,11 @@ func (s *Store) Document(ctx context.Context, project, id string, revision int) 
 }
 
 // Revisions lists the versions of a document, the last one first.
-func (s *Store) Revisions(ctx context.Context, project, id string) ([]api.Revision, error) {
-	return s.revisions(ctx, "document", id, `revisions WHERE project = ? AND id = ?`, project, id)
+func (s *Workspace) Revisions(ctx context.Context, project, id string) ([]api.Revision, error) {
+	return s.revisions(ctx, "document", id, `revisions WHERE workspace = ? AND project = ? AND id = ?`, s.id, project, id)
 }
 
-func (s *Store) revisions(ctx context.Context, what, id, from string, key ...any) ([]api.Revision, error) {
+func (s *Workspace) revisions(ctx context.Context, what, id, from string, key ...any) ([]api.Revision, error) {
 	rows, err := s.db.QueryContext(ctx, s.q(`SELECT revision, updated, CASE WHEN body = '' THEN 1 ELSE 0 END FROM `+from+` ORDER BY revision DESC`), key...)
 	if err != nil {
 		return nil, err
@@ -275,15 +362,15 @@ func (s *Store) revisions(ctx context.Context, what, id, from string, key ...any
 
 // Save adds a version of a document. base is the revision it was made from, and 0 if it is new. If somebody was
 // faster, nothing is saved. No content removes the document, and keeps its history.
-func (s *Store) Save(ctx context.Context, project string, d api.Document, base int) (int, error) {
-	return s.save(ctx, "document", d.ID, base, len(d.Content) == 0, `documents WHERE project = ? AND id = ?`, []any{project, d.ID},
-		`INSERT INTO documents (kind, about, problems, revision, removed, updated, project, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-		`UPDATE documents SET kind = ?, about = ?, problems = ?, revision = ?, removed = ?, updated = ? WHERE project = ? AND id = ?`, []any{d.Kind, d.About, d.Problems},
-		`INSERT INTO revisions (project, id, revision, body, updated) VALUES (?, ?, ?, ?, ?)`, string(d.Content))
+func (s *Workspace) Save(ctx context.Context, project string, d api.Document, base int) (int, error) {
+	return s.save(ctx, "document", d.ID, base, len(d.Content) == 0, `documents WHERE workspace = ? AND project = ? AND id = ?`, []any{s.id, project, d.ID},
+		`INSERT INTO documents (kind, about, problems, revision, removed, updated, workspace, project, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+		`UPDATE documents SET kind = ?, about = ?, problems = ?, revision = ?, removed = ?, updated = ? WHERE workspace = ? AND project = ? AND id = ?`, []any{d.Kind, d.About, d.Problems},
+		`INSERT INTO revisions (workspace, project, id, revision, body, updated) VALUES (?, ?, ?, ?, ?, ?)`, string(d.Content))
 }
 
 // save is the same for everything that has versions. about are the first columns of insert and update; then come revision, removed, updated and the key.
-func (s *Store) save(ctx context.Context, what, id string, base int, gone bool, from string, key []any, insert, update string, about []any, version, body string) (int, error) {
+func (s *Workspace) save(ctx context.Context, what, id string, base int, gone bool, from string, key []any, insert, update string, about []any, version, body string) (int, error) {
 	next := 0
 	err := s.in(ctx, func(tx *sql.Tx) error {
 		var at, removed int
@@ -329,8 +416,8 @@ func (s *Store) save(ctx context.Context, what, id string, base int, gone bool, 
 }
 
 // Kits lists the kits, without the contents.
-func (s *Store) Kits(ctx context.Context) ([]api.Kit, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, title, about, base, problems, revision, updated FROM kits WHERE removed = 0 ORDER BY id`)
+func (s *Workspace) Kits(ctx context.Context) ([]api.Kit, error) {
+	rows, err := s.db.QueryContext(ctx, s.q(`SELECT id, title, about, base, problems, revision, updated FROM kits WHERE workspace = ? AND removed = 0 ORDER BY id`), s.id)
 	if err != nil {
 		return nil, err
 	}
@@ -347,10 +434,10 @@ func (s *Store) Kits(ctx context.Context) ([]api.Kit, error) {
 }
 
 // Kit gives one kit. Revision 0 is the last one. What it says about itself is always from the last one, except its base.
-func (s *Store) Kit(ctx context.Context, id string, revision int) (k api.Kit, err error) {
+func (s *Workspace) Kit(ctx context.Context, id string, revision int) (k api.Kit, err error) {
 	var body string
-	err = s.db.QueryRowContext(ctx, s.q(`SELECT k.id, k.title, k.about, k.problems, r.revision, r.updated, r.body FROM kits k JOIN kit_revisions r ON r.id = k.id
-		WHERE k.id = ? AND ((? = 0 AND r.revision = k.revision AND k.removed = 0) OR r.revision = ?)`), id, revision, revision).
+	err = s.db.QueryRowContext(ctx, s.q(`SELECT k.id, k.title, k.about, k.problems, r.revision, r.updated, r.body FROM kits k JOIN kit_revisions r ON r.workspace = k.workspace AND r.id = k.id
+		WHERE k.workspace = ? AND k.id = ? AND ((? = 0 AND r.revision = k.revision AND k.removed = 0) OR r.revision = ?)`), s.id, id, revision, revision).
 		Scan(&k.ID, &k.Title, &k.About, &k.Problems, &k.Revision, &k.Updated, &body)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && body == "" {
 		if revision > 0 {
@@ -365,16 +452,16 @@ func (s *Store) Kit(ctx context.Context, id string, revision int) (k api.Kit, er
 	return k, json.Unmarshal(k.Content, &struct{ Base *string }{&k.Base})
 }
 
-func (s *Store) KitRevisions(ctx context.Context, id string) ([]api.Revision, error) {
-	return s.revisions(ctx, "kit", id, `kit_revisions WHERE id = ?`, id)
+func (s *Workspace) KitRevisions(ctx context.Context, id string) ([]api.Revision, error) {
+	return s.revisions(ctx, "kit", id, `kit_revisions WHERE workspace = ? AND id = ?`, s.id, id)
 }
 
 // SaveKit adds a version of a kit, by the same rules as Save.
-func (s *Store) SaveKit(ctx context.Context, k api.Kit, base int) (int, error) {
-	return s.save(ctx, "kit", k.ID, base, len(k.Content) == 0, `kits WHERE id = ?`, []any{k.ID},
-		`INSERT INTO kits (title, about, base, problems, revision, removed, updated, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-		`UPDATE kits SET title = ?, about = ?, base = ?, problems = ?, revision = ?, removed = ?, updated = ? WHERE id = ?`, []any{k.Title, k.About, k.Base, k.Problems},
-		`INSERT INTO kit_revisions (id, revision, body, updated) VALUES (?, ?, ?, ?)`, string(k.Content))
+func (s *Workspace) SaveKit(ctx context.Context, k api.Kit, base int) (int, error) {
+	return s.save(ctx, "kit", k.ID, base, len(k.Content) == 0, `kits WHERE workspace = ? AND id = ?`, []any{s.id, k.ID},
+		`INSERT INTO kits (title, about, base, problems, revision, removed, updated, workspace, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+		`UPDATE kits SET title = ?, about = ?, base = ?, problems = ?, revision = ?, removed = ?, updated = ? WHERE workspace = ? AND id = ?`, []any{k.Title, k.About, k.Base, k.Problems},
+		`INSERT INTO kit_revisions (workspace, id, revision, body, updated) VALUES (?, ?, ?, ?, ?)`, string(k.Content))
 }
 
 func conflict(id string, there, base int) error {

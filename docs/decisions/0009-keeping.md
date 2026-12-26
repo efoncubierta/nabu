@@ -1,6 +1,6 @@
 # 0009: Projects are kept in SQLite, or in PostgreSQL if there is one
 
-**Accepted**, 26 December 2026.
+**Accepted**, 26 December 2026. Since [0015](0015-engine-and-workspaces.md), what is kept is in a workspace, keeping can be turned off, and exports last an hour.
 
 **Why.** Agents should be able to save, change a little at a time, and go back. It has to work without setting anything up.
 

@@ -23,10 +23,10 @@ func absent(err error) bool {
 	return errors.As(err, &known) && known.Status == 404
 }
 
-// starters are the kits in files: those of the workspace first, then those of the extensions, and then the ones that come with Nabu.
+// starters are the kits in files: those of the folder it works on first, then those of the extensions, and then the ones that come with Nabu.
 func (s *Server) starters() ([]api.Kit, error) {
 	out := []api.Kit{}
-	for _, root := range append(append([]fs.FS{os.DirFS(s.Workspace)}, s.with.Files()...), s.source) {
+	for _, root := range append(append([]fs.FS{os.DirFS(s.Folder)}, s.with.Files()...), s.source) {
 		files, err := fs.Glob(root, "kits/*.json")
 		if err != nil {
 			return nil, err
@@ -52,7 +52,11 @@ func (s *Server) starters() ([]api.Kit, error) {
 
 // findKit gives a kit that was saved, or else a starter.
 func (s *Server) findKit(ctx context.Context, id string, revision int) (api.Kit, error) {
-	k, err := s.store.Kit(ctx, id, revision)
+	var k api.Kit
+	db, err := s.saved(ctx)
+	if err == nil {
+		k, err = db.Kit(ctx, id, revision)
+	}
 	if err == nil || !absent(err) || revision > 0 {
 		return k, err
 	}
@@ -88,9 +92,11 @@ func (s *Server) kitFor(ctx context.Context, id string, revision int) (api.Kit, 
 }
 
 func (s *Server) allKits(ctx context.Context) ([]api.Kit, error) {
-	out, err := s.store.Kits(ctx)
-	if err != nil {
-		return nil, err
+	out := []api.Kit{}
+	if db, err := s.saved(ctx); err == nil {
+		if out, err = db.Kits(ctx); err != nil {
+			return nil, err
+		}
 	}
 	more, err := s.starters()
 	for _, k := range more {
@@ -123,7 +129,11 @@ func (s *Server) looks(ctx context.Context) ([]api.Style, error) {
 func (s *Server) kit(r *http.Request) (any, error) {
 	id := r.PathValue("kit")
 	if r.URL.Query().Get("revisions") == "true" {
-		return s.store.KitRevisions(r.Context(), id)
+		db, err := s.saved(r.Context())
+		if err != nil {
+			return nil, err
+		}
+		return db.KitRevisions(r.Context(), id)
 	}
 	n, err := number(r, "revision")
 	if err != nil {
@@ -134,17 +144,20 @@ func (s *Server) kit(r *http.Request) (any, error) {
 
 // adopt makes the starters in a look the user's own, so that a new version of Nabu can't change what was made with them.
 func (s *Server) adopt(ctx context.Context, style string) (string, error) {
-	look, err := s.engine.Pin(ctx, style)
+	db, err := s.saved(ctx)
 	if err != nil {
-		return look, err
+		return "", err
 	}
-	for _, name := range strings.Split(look, ",") {
-		if strings.Contains(name, "@") || s.engine.IsStyle(name) {
+	look, err := s.lookFor(ctx, style, "", nil)
+	if err != nil {
+		return "", err
+	}
+	if _, err := s.engine.Pin(look); err != nil {
+		return "", err
+	}
+	for _, k := range look.Kits {
+		if k.Revision > 0 {
 			continue
-		}
-		k, err := s.findKit(ctx, name, 0)
-		if err != nil {
-			return "", err
 		}
 		var small bytes.Buffer
 		if err := json.Compact(&small, k.Content); err != nil {
@@ -152,15 +165,44 @@ func (s *Server) adopt(ctx context.Context, style string) (string, error) {
 		}
 		k.Content = small.Bytes()
 		var known *api.Error
-		if _, err := s.store.SaveKit(ctx, k, 0); err != nil && !(errors.As(err, &known) && known.Status == 409) { // or somebody did it at the same time
+		if _, err := db.SaveKit(ctx, k, 0); err != nil && !(errors.As(err, &known) && known.Status == 409) { // or somebody did it at the same time
 			return "", err
 		}
 	}
-	return s.engine.Pin(ctx, look)
+	if look, err = s.lookFor(ctx, style, "", nil); err != nil {
+		return "", err
+	}
+	return s.engine.Pin(look)
+}
+
+// readKit reads what a kit says about itself.
+func (s *Server) readKit(content json.RawMessage) (k api.Kit, err error) {
+	if err := json.Unmarshal(content, &struct {
+		ID, Title, About, Base *string
+	}{&k.ID, &k.Title, &k.About, &k.Base}); err != nil {
+		return k, bad("not-json", "the content is not a kit: %s", err)
+	}
+	if !projectName.MatchString(k.ID) {
+		return k, bad("bad-name", "a kit's id has small letters, numbers and dashes, such as my-garden, and %q does not", k.ID)
+	}
+	if s.engine.IsStyle(k.ID) {
+		return k, bad("bad-name", "there is a style called %s, so a kit needs another name", k.ID)
+	}
+	if !s.engine.IsStyle(k.Base) {
+		return k, bad("no-such-base", "base is the style that draws the kit, and there is none called %q", k.Base)
+	}
+	var small bytes.Buffer
+	err = json.Compact(&small, content)
+	k.Content = small.Bytes()
+	return k, err
 }
 
 func (s *Server) saveKit(r *http.Request) (any, error) {
 	ctx, id := r.Context(), r.PathValue("kit")
+	db, err := s.saved(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var q api.SaveRequest
 	if err := read(r, &q); err != nil {
 		return nil, err
@@ -185,45 +227,28 @@ func (s *Server) saveKit(r *http.Request) (any, error) {
 	}
 	before := matter{id: id, kind: "kit", content: q.Content}.event("before", "save")
 	before.Revision = q.Base
-	var err error
 	if q.Content, err = s.before(ctx, before); err != nil {
 		return nil, err
 	}
-	k := api.Kit{}
-	if err := json.Unmarshal(q.Content, &struct {
-		ID, Title, About, Base *string
-	}{&k.ID, &k.Title, &k.About, &k.Base}); err != nil {
-		return nil, bad("not-json", "the content is not a kit: %s", err)
+	k, err := s.readKit(q.Content)
+	if err != nil {
+		return nil, err
 	}
 	if k.ID != id {
 		return nil, bad("wrong-id", "the content has the id %q, and it is being saved as %s", k.ID, id)
 	}
-	if !projectName.MatchString(id) {
-		return nil, bad("bad-name", "a kit's name has small letters, numbers and dashes, such as my-garden")
-	}
-	if s.engine.IsStyle(id) {
-		return nil, bad("bad-name", "there is a style called %s, so a kit needs another name", id)
-	}
-	if !s.engine.IsStyle(k.Base) {
-		return nil, bad("no-such-base", "base is the style that draws the kit, and there is none called %q", k.Base)
-	}
-	var small bytes.Buffer
-	if err := json.Compact(&small, q.Content); err != nil {
-		return nil, err
-	}
-	k.Content = small.Bytes()
 	a, err := s.look(ctx, matter{look: engine.Look{Style: k.Base}, id: id, kind: "kit", content: k.Content}, false)
 	if err != nil {
 		return nil, err
 	}
-	if err := undrawable(a.Problems); err != nil {
+	if err := undrawable(id, a.Problems); err != nil {
 		return nil, err
 	}
 	k.Problems = len(a.Problems)
 	n := 0
-	if was, err := s.store.Kit(ctx, id, 0); err == nil && bytes.Equal(was.Content, k.Content) {
+	if was, err := db.Kit(ctx, id, 0); err == nil && bytes.Equal(was.Content, k.Content) {
 		n = was.Revision // nothing changed, so installing a kit again does no harm
-	} else if n, err = s.store.SaveKit(ctx, k, q.Base); err != nil {
+	} else if n, err = db.SaveKit(ctx, k, q.Base); err != nil {
 		return nil, err
 	}
 	after := matter{look: engine.Look{Style: k.Base}, id: id, kind: "kit", content: k.Content}.event("after", "save")
@@ -236,7 +261,11 @@ func (s *Server) saveKit(r *http.Request) (any, error) {
 
 // uses lists the projects that have a kit, at any revision.
 func (s *Server) uses(ctx context.Context, kit string) (out []string, err error) {
-	all, err := s.store.Projects(ctx)
+	db, err := s.saved(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all, err := db.Projects(ctx)
 	for _, p := range all {
 		if slices.ContainsFunc(strings.Split(p.Style, ","), func(name string) bool { return strings.HasPrefix(name, kit+"@") }) {
 			out = append(out, p.ID)
@@ -247,11 +276,15 @@ func (s *Server) uses(ctx context.Context, kit string) (out []string, err error)
 
 func (s *Server) removeKit(r *http.Request) (any, error) {
 	ctx, id := r.Context(), r.PathValue("kit")
+	db, err := s.saved(ctx)
+	if err != nil {
+		return nil, err
+	}
 	base, err := number(r, "base")
 	if err != nil {
 		return nil, err
 	}
-	k, err := s.store.Kit(ctx, id, 0)
+	k, err := db.Kit(ctx, id, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -268,7 +301,7 @@ func (s *Server) removeKit(r *http.Request) (any, error) {
 		return nil, err
 	}
 	k.Content, k.Problems = nil, 0
-	n, err := s.store.SaveKit(ctx, k, base)
+	n, err := db.SaveKit(ctx, k, base)
 	if err != nil {
 		return nil, err
 	}
@@ -291,9 +324,9 @@ func patched(was, change json.RawMessage, base int) (json.RawMessage, error) {
 }
 
 // undrawable is the refusal of what can't be drawn.
-func undrawable(all []api.Problem) error {
+func undrawable(id string, all []api.Problem) error {
 	if slices.ContainsFunc(all, func(p api.Problem) bool { return p.Code == "shape" || p.Code == "meaning" }) {
-		return &api.Error{Status: 422, Code: "cannot-draw", Message: "nothing was saved: it can't be drawn until these are fixed", Problems: all}
+		return &api.Error{Status: 422, Code: "cannot-draw", Message: id + " can't be drawn until these are fixed, so it is not used or saved", Problems: all}
 	}
 	return nil
 }

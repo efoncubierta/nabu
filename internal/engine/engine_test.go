@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,11 +14,11 @@ import (
 	"github.com/efoncubierta/nabu/internal/chrome"
 )
 
-func ready(t *testing.T, workspace string) *Engine {
+func ready(t *testing.T, folder string) *Engine {
 	if _, err := chrome.Find(""); err != nil {
 		t.Skip("needs Google Chrome")
 	}
-	e := New(nabu.Files, workspace, nil)
+	e := New(nabu.Files, folder)
 	t.Cleanup(e.Close)
 	return e
 }
@@ -39,8 +41,8 @@ func TestAStuckPageIsReplaced(t *testing.T) {
 	}
 }
 
-// A style of the workspace is found first, is built with the engine, and can be edited while the server runs.
-func TestAStyleOfTheWorkspace(t *testing.T) {
+// A style of the folder it works on is found first, is built with the engine, and can be edited while the server runs.
+func TestAStyleOfTheFolder(t *testing.T) {
 	folder := t.TempDir()
 	mine := filepath.Join(folder, "packs", "mine")
 	if err := os.CopyFS(mine, os.DirFS("../../packs/sketchbook")); err != nil {
@@ -64,5 +66,20 @@ func TestAStyleOfTheWorkspace(t *testing.T) {
 		if err := e.Ask(t.Context(), Look{Style: bad}, "describe", &out, nil); err == nil {
 			t.Errorf("found a style called %q", bad)
 		}
+	}
+}
+
+// Every request can bring a kit of its own, so pages and their kits must not pile up.
+func TestPagesDoNotPileUp(t *testing.T) {
+	e := ready(t, t.TempDir())
+	for i := range most + 4 {
+		kit := nabuapi.Kit{ID: "k", Base: "clean", Content: json.RawMessage(fmt.Sprintf(`{"id":"k","title":"K%d","about":"","base":"clean","parts":{}}`, i))}
+		var out any
+		if err := e.Ask(t.Context(), Look{Style: "clean,k", Kits: []nabuapi.Kit{kit}}, "describe", &out, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(e.pages) != most {
+		t.Errorf("%d pages are open, not %d", len(e.pages), most)
 	}
 }

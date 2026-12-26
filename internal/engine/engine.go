@@ -4,6 +4,7 @@ package engine
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -26,18 +27,43 @@ import (
 // Limit is how long one question may take. A scene that needs more is stopped.
 const Limit = 30 * time.Second
 
-// Look is what something is drawn with: a style or a kit, and the language of its words. A kit can have a revision: garden@3.
-type Look struct{ Style, Lang string }
+// Look is what something is drawn with: a style and any kits on it, and the language of its words. The engine knows of no
+// place where kits are kept, so every kit that the name says is in Kits. One with a revision is called garden@3.
+type Look struct {
+	Style, Lang string
+	Kits        []nabuapi.Kit
+}
 
-// Kits finds a kit. Revision 0 is the last one.
-type Kits func(ctx context.Context, name string, revision int) (nabuapi.Kit, error)
+// Name is one of the names in a look. Revision is 0 if it says none.
+type Name struct {
+	ID       string
+	Revision int
+}
+
+// Names reads the name of a look, such as clean,software,business@2.
+func Names(look string) (all []Name, err error) {
+	for _, name := range strings.Split(look, ",") {
+		id, rev, pinned := strings.Cut(strings.TrimSpace(name), "@")
+		n := Name{ID: id}
+		if pinned {
+			if n.Revision, err = strconv.Atoi(rev); err != nil || n.Revision < 1 {
+				return nil, &nabuapi.Error{Status: 400, Code: "bad-name", Message: strings.TrimSpace(name) + " is not a kit and its revision, such as garden@3"}
+			}
+		}
+		if slices.ContainsFunc(all, func(o Name) bool { return o.ID == id }) {
+			return nil, &nabuapi.Error{Status: 400, Code: "bad-name", Message: id + " is there twice"}
+		}
+		all = append(all, n)
+	}
+	return all, nil
+}
 
 // Engine answers questions about scenes. It opens Chrome at the first one, and a page for each style.
 type Engine struct {
 	source fs.FS   // Nabu's own files
-	roots  []fs.FS // where styles are looked for, in packs/: the workspace, the extensions, and Nabu
+	roots  []fs.FS // where styles are looked for, in packs/: the folder it works on, the extensions, and Nabu
 	limit  time.Duration
-	kits   Kits
+	room   chan struct{} // for the questions that are being answered at once
 
 	mu     sync.Mutex
 	chrome *chrome.Chrome
@@ -49,14 +75,15 @@ type page struct {
 	tab   *chrome.Tab
 	stamp string
 	used  time.Time
+	users int // who has it or waits for it, under the lock of the engine
 }
 
-// Pages that stay open for the next question. Every revision of a kit in every language has its own.
+// Pages that stay open for the next question, and questions at once. Every kit in every language has its own page.
 const most = 8
 
-// New makes an engine with Nabu's files and a workspace, whose packs/ folder may have more styles, and so may other folders. Without kits there are only styles.
-func New(source fs.FS, workspace string, kits Kits, more ...fs.FS) *Engine {
-	return &Engine{source: source, roots: append(append([]fs.FS{os.DirFS(workspace)}, more...), source), limit: Limit, kits: kits, pages: map[string]*page{}}
+// New makes an engine with Nabu's files and a folder, whose packs/ may have more styles, and so may other folders.
+func New(source fs.FS, folder string, more ...fs.FS) *Engine {
+	return &Engine{source: source, roots: append(append([]fs.FS{os.DirFS(folder)}, more...), source), limit: Limit, room: make(chan struct{}, most), pages: map[string]*page{}}
 }
 
 func (e *Engine) Close() {
@@ -134,52 +161,42 @@ type dressed struct {
 	extra string // the kits, the language and the style's own translations, as JSON
 }
 
-// dress reads the name of a look: a style and the kits on it, such as clean,software,business@2. Without a style, it is the one the first kit was made with.
-func (e *Engine) dress(ctx context.Context, look Look) (d dressed, err error) {
+// dress puts a style and its kits together. Without a style, it is the one the first kit was made with.
+func (e *Engine) dress(look Look) (d dressed, err error) {
+	all, err := Names(look.Style)
+	if err != nil {
+		return d, err
+	}
 	var names []string
-	kits, seen := []json.RawMessage{}, map[string]bool{}
-	for i, name := range strings.Split(look.Style, ",") {
-		name = strings.TrimSpace(name)
-		id, rev, pinned := strings.Cut(name, "@")
-		if seen[id] {
-			return d, &nabuapi.Error{Status: 400, Code: "bad-name", Message: id + " is there twice"}
-		}
-		seen[id] = true
-		if !pinned {
-			f, missing := e.pack(name)
-			if i == 0 && (missing == nil || e.kits == nil) {
-				if missing != nil {
-					return d, missing
-				}
-				d.FS, names = f, append(names, name)
+	kits := []json.RawMessage{}
+	for i, name := range all {
+		if name.Revision == 0 {
+			f, missing := e.pack(name.ID)
+			if i == 0 && missing == nil {
+				d.FS, names = f, append(names, name.ID)
 				continue
 			}
 			if missing == nil {
-				return d, &nabuapi.Error{Status: 400, Code: "bad-name", Message: name + " is a style, and there can only be one, which comes first. The rest are kits"}
+				return d, &nabuapi.Error{Status: 400, Code: "bad-name", Message: name.ID + " is a style, and there can only be one, which comes first. The rest are kits"}
 			}
 		}
-		n := 0
-		if pinned {
-			if n, err = strconv.Atoi(rev); err != nil || n < 1 {
-				return d, &nabuapi.Error{Status: 400, Code: "bad-name", Message: name + " is not a kit and its revision, such as garden@3"}
-			}
+		at := slices.IndexFunc(look.Kits, func(k nabuapi.Kit) bool {
+			return k.ID == name.ID && (name.Revision == 0 || k.Revision == name.Revision)
+		})
+		if at < 0 {
+			_, err := e.pack(name.ID)
+			return d, cmp.Or(err, error(&nabuapi.Error{Status: 404, Code: "no-such-style", Message: fmt.Sprintf("there is no revision %d of %s", name.Revision, name.ID)}))
 		}
-		if e.kits == nil {
-			return d, &nabuapi.Error{Status: 404, Code: "no-such-style", Message: "there are no kits here"}
-		}
-		k, err := e.kits(ctx, id, n)
-		if err != nil {
-			return d, err
-		}
+		k := look.Kits[at]
 		if i == 0 {
 			if d.FS, err = e.pack(k.Base); err != nil {
 				return d, err
 			}
 		}
-		if name = id; k.Revision > 0 {
-			name = fmt.Sprintf("%s@%d", id, k.Revision)
+		if k.Revision > 0 {
+			name.ID = fmt.Sprintf("%s@%d", name.ID, k.Revision)
 		}
-		names, kits = append(names, name), append(kits, k.Content)
+		names, kits = append(names, name.ID), append(kits, k.Content)
 	}
 	extra := map[string]any{"lang": cmp.Or(look.Lang, "en"), "kits": kits}
 	if words, err := fs.ReadFile(d.FS, "words.json"); err == nil {
@@ -190,65 +207,69 @@ func (e *Engine) dress(ctx context.Context, look Look) (d dressed, err error) {
 	return d, err
 }
 
-// Pin gives the name that will always look the same: each kit in it has its revision.
-func (e *Engine) Pin(ctx context.Context, style string) (string, error) {
-	d, err := e.dress(ctx, Look{Style: style})
+// Pin gives the name that will always look the same: each kit in it that was saved has its revision.
+func (e *Engine) Pin(look Look) (string, error) {
+	d, err := e.dress(look)
 	return d.name, err
 }
 
 // IsStyle says if there is a style with this name, which a kit then can't have.
 func (e *Engine) IsStyle(name string) bool { _, err := e.pack(name); return err == nil }
 
-// trim closes the pages that nobody has asked for the longest time.
-func (e *Engine) trim(mine *page) {
+// take gives the page for a look, and forgets those that nobody has asked for the longest time.
+func (e *Engine) take(key string) *page {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	var idle []*page
-	for _, p := range e.pages {
-		if p == mine {
-			continue
-		}
-		select {
-		case p.busy <- struct{}{}:
-			defer func() { <-p.busy }()
-			if p.tab != nil {
-				idle = append(idle, p)
+	p := e.pages[key]
+	if p == nil {
+		p = &page{busy: make(chan struct{}, 1)}
+		e.pages[key] = p
+		var idle []string
+		for k, p := range e.pages {
+			if p.users == 0 && k != key {
+				idle = append(idle, k)
 			}
-		default:
+		}
+		slices.SortFunc(idle, func(a, b string) int { return e.pages[b].used.Compare(e.pages[a].used) })
+		for _, k := range idle[min(len(idle), most-1):] {
+			if p := e.pages[k]; p.tab != nil {
+				p.tab.Stop()
+			}
+			delete(e.pages, k)
 		}
 	}
-	slices.SortFunc(idle, func(a, b *page) int { return b.used.Compare(a.used) })
-	for _, p := range idle[min(len(idle), most-1):] {
-		p.tab.Stop()
-		p.tab = nil
-	}
+	p.users++
+	return p
+}
+
+func (e *Engine) leave(p *page) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	p.used = time.Now()
+	p.users--
 }
 
 // Ask calls a function of apps/host/src/host.ts. Then, if there is one, runs before anybody else can use the page.
 func (e *Engine) Ask(ctx context.Context, look Look, what string, out any, then func(context.Context, *chrome.Tab) error, args ...any) error {
 	ctx, cancel := context.WithTimeoutCause(ctx, e.limit, &nabuapi.Error{Status: 422, Code: "too-slow", Message: fmt.Sprintf("the scene took more than %s to work out", e.limit)})
 	defer cancel()
-	pack, err := e.dress(ctx, look)
+	pack, err := e.dress(look)
 	if err != nil {
 		return err
 	}
-	key := pack.name + " " + look.Lang
-	e.mu.Lock()
-	p := e.pages[key]
-	if p == nil {
-		p = &page{busy: make(chan struct{}, 1)}
-		e.pages[key] = p
-	}
-	e.mu.Unlock()
-	select {
-	case p.busy <- struct{}{}:
-		defer func() { <-p.busy }()
-	case <-ctx.Done():
-		return context.Cause(ctx)
+	// Two people can have a kit with the same name, so a page is known by what is in the kits.
+	p := e.take(fmt.Sprintf("%s %x", pack.name, sha256.Sum256([]byte(pack.extra))))
+	defer e.leave(p)
+	for _, place := range []chan struct{}{p.busy, e.room} {
+		select {
+		case place <- struct{}{}:
+			defer func() { <-place }()
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		}
 	}
 
-	p.used = time.Now()
-	stamp := e.stamp(pack) + pack.extra
+	stamp := e.stamp(pack)
 	if p.tab == nil || p.stamp != stamp {
 		if p.tab != nil {
 			p.tab.Stop()
@@ -258,7 +279,6 @@ func (e *Engine) Ask(ctx context.Context, look Look, what string, out any, then 
 			return err
 		}
 		p.stamp = stamp
-		e.trim(p)
 	}
 	js, err := Call(what, args...)
 	if err != nil {
@@ -313,7 +333,7 @@ func (e *Engine) open(ctx context.Context, pack dressed) (*chrome.Tab, error) {
 
 // Tabs opens pages of their own for a style, for work that takes long. Nobody waits for them. Stop each one after.
 func (e *Engine) Tabs(ctx context.Context, look Look, n int) ([]*chrome.Tab, error) {
-	pack, err := e.dress(ctx, look)
+	pack, err := e.dress(look)
 	if err != nil {
 		return nil, err
 	}
@@ -359,7 +379,7 @@ func (d dressed) ready() string {
 
 // Script is a style as a module, for the player.
 func (e *Engine) Script(ctx context.Context, look Look) (string, map[string][]byte, error) {
-	pack, err := e.dress(ctx, look)
+	pack, err := e.dress(look)
 	if err != nil {
 		return "", nil, err
 	}
@@ -373,7 +393,7 @@ func (e *Engine) Script(ctx context.Context, look Look) (string, map[string][]by
 
 // Talk is a deck with everything it needs, as one script for one page. All three arguments are JSON.
 func (e *Engine) Talk(ctx context.Context, look Look, scenes, words, decks any) (script, faced, namespace string, err error) {
-	pack, err := e.dress(ctx, look)
+	pack, err := e.dress(look)
 	if err != nil {
 		return "", "", "", err
 	}

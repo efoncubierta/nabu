@@ -30,28 +30,30 @@ import (
 
 // Server is the API and, at /mcp, the MCP server.
 type Server struct {
-	Token     string
-	Workspace string
-	Version   string
+	Token   string
+	Folder  string // with styles and kits of its own
+	Version string
 	// Public is true if other computers may ask. Otherwise only requests addressed to this one are answered.
 	Public bool
 
 	engine  *engine.Engine
 	source  fs.FS
-	store   *store.Store
+	store   *store.Store // nil if it keeps nothing. Only saved, in workspaces.go, may read it
 	exports *exports.Exports
 	last    atomic.Int64
 	busy    atomic.Int64
 	with    *extend.Set    // Nabu's own kinds and exports, and those of the extensions
 	telling sync.WaitGroup // extensions that are being told something
+	mu      sync.Mutex
+	fine    map[[32]byte]bool // kits that were sent, and can be drawn
 }
 
-const biggest = 1 << 20 // of a request, in bytes
+const biggest = 8 << 20 // of a request, in bytes. A complete one has every kit and scene
 
-// New makes a server. Exports go to a folder in data. Without extensions, with is extend.New().
-func New(source fs.FS, workspace, data string, db *store.Store, token, version string, with *extend.Set) *Server {
-	s := &Server{Token: token, Workspace: workspace, Version: version, source: source, store: db, with: with}
-	s.engine = engine.New(source, workspace, s.kitFor, with.Files()...)
+// New makes a server. Exports go to a folder in data. Without a store it has no workspaces, and keeps nothing else. Without extensions, with is extend.New().
+func New(source fs.FS, folder, data string, db *store.Store, token, version string, with *extend.Set) *Server {
+	s := &Server{Token: token, Folder: folder, Version: version, source: source, store: db, with: with, fine: map[[32]byte]bool{}}
+	s.engine = engine.New(source, folder, with.Files()...)
 	s.exports = exports.New(s.engine, source, filepath.Join(data, "exports"))
 	s.exports.Check = s.checkWork
 	s.last.Store(time.Now().UnixNano())
@@ -77,13 +79,14 @@ func (s *Server) Idle() time.Duration {
 func (s *Server) Routes() map[string]func(*http.Request) (any, error) {
 	return map[string]func(*http.Request) (any, error){
 		"GET /v1/health": func(*http.Request) (any, error) {
-			return api.Health{Name: "nabu", Version: s.Version, Workspace: s.Workspace}, nil
+			return api.Health{Name: "nabu", Version: s.Version, Folder: s.Folder, Workspaces: s.store != nil}, nil
 		},
 		"GET /v1/openapi.json":                  func(*http.Request) (any, error) { return json.RawMessage(api.Spec), nil },
 		"GET /v1/extensions":                    func(*http.Request) (any, error) { return s.with.List(), nil },
 		"GET /v1/styles":                        s.styles,
 		"GET /v1/styles/{style}":                s.style,
 		"GET /v1/styles/{style}/schemas/{kind}": s.schema,
+		"POST /v1/describe":                     s.describe,
 		"POST /v1/check":                        s.check,
 		"POST /v1/render":                       s.render,
 
@@ -92,7 +95,7 @@ func (s *Server) Routes() map[string]func(*http.Request) (any, error) {
 		"PUT /v1/kits/{kit}":    s.saveKit,
 		"DELETE /v1/kits/{kit}": s.removeKit,
 
-		"GET /v1/projects":                                func(r *http.Request) (any, error) { return s.store.Projects(r.Context()) },
+		"GET /v1/projects":                                s.projects,
 		"GET /v1/projects/{project}":                      s.project,
 		"PUT /v1/projects/{project}":                      s.putProject,
 		"DELETE /v1/projects/{project}":                   s.removeProject,
@@ -100,8 +103,13 @@ func (s *Server) Routes() map[string]func(*http.Request) (any, error) {
 		"PUT /v1/projects/{project}/documents/{id...}":    s.save,
 		"DELETE /v1/projects/{project}/documents/{id...}": s.remove,
 		"POST /v1/projects/{project}/exports":             s.export,
-		"GET /v1/exports/{export}":                        func(r *http.Request) (any, error) { return s.exports.Get(r.PathValue("export")) },
+		"POST /v1/exports":                                s.make,
+		"GET /v1/exports/{export}":                        s.exported,
+		"DELETE /v1/exports/{export}":                     s.removeExport,
 		"GET /v1/exports/{export}/files/{path...}":        s.file,
+
+		"GET /v1/workspaces":                s.workspaces,
+		"DELETE /v1/workspaces/{workspace}": s.removeWorkspace,
 	}
 }
 
@@ -131,14 +139,21 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 	open.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		fail(w, &api.Error{Status: 404, Code: "no-such-request", Message: r.Method + " " + r.URL.Path + " is not part of the API: see /v1/openapi.json"})
+		fail(w, noSuch(r))
 	})
 	// MCP asks the same API, without leaving the process.
 	inside := &api.Client{Base: "http://nabu", HTTP: &http.Client{Transport: direct{open}}}
 	all := http.NewServeMux()
 	all.Handle("/mcp", mcpserver.HTTP(func(context.Context) (*api.Client, error) { return inside, nil }, s.Version))
 	all.Handle("/", open)
-	return s.guard(all)
+	everywhere := http.NewServeMux()
+	everywhere.Handle("/workspaces/{workspace}/", rooms(all))
+	everywhere.Handle("/", all)
+	return s.guard(everywhere)
+}
+
+func noSuch(r *http.Request) error {
+	return &api.Error{Status: 404, Code: "no-such-request", Message: r.Method + " " + r.URL.Path + " is not part of the API: see /v1/openapi.json"}
 }
 
 // direct passes a request to a handler.
@@ -158,7 +173,7 @@ func (d direct) RoundTrip(r *http.Request) (*http.Response, error) {
 func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "GET" && r.URL.Path == "/healthz" { // for whatever keeps the server alive, which has no token
-			if err := s.store.Ping(r.Context()); err != nil {
+			if s.store != nil && s.store.Ping(r.Context()) != nil {
 				fail(w, &api.Error{Status: 503, Code: "no-database", Message: "the database does not answer"})
 				return
 			}
@@ -207,7 +222,7 @@ func fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.As(err, &known):
 	case errors.As(err, &big):
-		known = &api.Error{Status: 413, Code: "too-big", Message: "a request can be 1 MB at most"}
+		known = &api.Error{Status: 413, Code: "too-big", Message: "a request can be 8 MB at most"}
 	default:
 		slog.Error("request failed", "error", err)
 		known = &api.Error{Status: 500, Code: "failed", Message: err.Error()}
@@ -226,13 +241,22 @@ func (s *Server) format(name string) (extend.Kind, error) {
 }
 
 func (s *Server) style(r *http.Request) (any, error) {
-	name, out := r.PathValue("style"), map[string]any{}
-	if err := s.engine.Ask(r.Context(), engine.Look{Style: name, Lang: r.URL.Query().Get("lang")}, "describe", &out, nil); err != nil {
+	q := r.URL.Query()
+	return s.about(r.Context(), api.StyleRequest{Style: r.PathValue("style"), Lang: q.Get("lang"), For: q.Get("for")})
+}
+
+func (s *Server) about(ctx context.Context, q api.StyleRequest) (any, error) {
+	look, err := s.lookFor(ctx, q.Style, q.Lang, q.Kits)
+	if err != nil {
 		return nil, err
 	}
-	out["name"] = name
-	if q := r.URL.Query().Get("for"); q != "" {
-		kind, err := s.format(q)
+	out := map[string]any{}
+	if err := s.engine.Ask(ctx, look, "describe", &out, nil); err != nil {
+		return nil, err
+	}
+	out["name"] = q.Style
+	if q.For != "" {
+		kind, err := s.format(q.For)
 		if err != nil {
 			return nil, err
 		}
@@ -250,7 +274,7 @@ func (s *Server) style(r *http.Request) (any, error) {
 			return nil, err
 		}
 		out["how"] = string(how)
-		if example := s.engine.Example(name, kind.ID); example != nil {
+		if example := s.engine.Example(q.Style, kind.ID); example != nil {
 			out["example"] = example
 		}
 	}
@@ -265,8 +289,12 @@ func (s *Server) schema(r *http.Request) (any, error) {
 	if kind.By != nil {
 		return json.RawMessage(kind.File(".json")), nil
 	}
+	look, err := s.lookFor(r.Context(), r.PathValue("style"), "", nil)
+	if err != nil {
+		return nil, err
+	}
 	var out json.RawMessage
-	return &out, s.engine.Ask(r.Context(), engine.Look{Style: r.PathValue("style")}, "schema", &out, nil, kind.ID)
+	return &out, s.engine.Ask(r.Context(), look, "schema", &out, nil, kind.ID)
 }
 
 func read(r *http.Request, into any) error {
@@ -288,7 +316,8 @@ func (s *Server) which(r *http.Request, q api.Which) (m matter, err error) {
 	if sent == (q.Document != "") {
 		return m, &api.Error{Status: 400, Code: "no-scene", Message: "send a scene, or name a project and a document in it"}
 	}
-	m = matter{look: engine.Look{Style: q.Style, Lang: q.Lang}, content: q.Scene, kind: s.with.KindOf(q.Scene)}
+	ctx := r.Context()
+	m = matter{content: q.Scene, kind: s.with.KindOf(q.Scene)}
 	var about struct{ ID, Base, Lang string }
 	if sent {
 		json.Unmarshal(q.Scene, &about)
@@ -299,29 +328,56 @@ func (s *Server) which(r *http.Request, q api.Which) (m matter, err error) {
 		if q.Style != "" && s.engine.IsStyle(q.Style) { // to see it in another style
 			about.Base = q.Style
 		}
-		m.kind, m.look = "kit", engine.Look{Style: about.Base, Lang: cmp.Or(q.Lang, about.Lang)}
-		return m, nil
+		m.kind = "kit"
+		m.look, err = s.lookFor(ctx, about.Base, cmp.Or(q.Lang, about.Lang), q.Kits)
+		return m, err
 	}
 	if q.Project == "" {
 		if !sent {
 			return m, &api.Error{Status: 400, Code: "no-project", Message: "say which project the document is in"}
 		}
-		return m, nil
+		if m.look, err = s.lookFor(ctx, q.Style, q.Lang, q.Kits); err != nil {
+			return m, err
+		}
+		m.documents, err = s.used(ctx, m.look, q.Uses)
+		return m, err
 	}
-	p, err := s.store.Project(r.Context(), q.Project)
+	db, err := s.saved(ctx)
+	if err != nil {
+		return m, err
+	}
+	p, err := db.Project(ctx, q.Project)
 	if err != nil {
 		return m, err
 	}
 	id, content := m.id, q.Scene
 	if !sent {
-		d, err := s.store.Document(r.Context(), q.Project, q.Document, q.Revision)
+		d, err := db.Document(ctx, q.Project, q.Document, q.Revision)
 		if err != nil {
 			return m, err
 		}
 		id, content = d.ID, d.Content
 	}
 	p.Style, p.Lang = cmp.Or(q.Style, p.Style), cmp.Or(q.Lang, p.Lang)
-	return s.in(r.Context(), p, id, content)
+	look, err := s.lookFor(ctx, p.Style, p.Lang, q.Kits)
+	if err != nil {
+		return m, err
+	}
+	uses, err := s.used(ctx, look, q.Uses)
+	if err != nil {
+		return m, err
+	}
+	return s.in(ctx, p, look, id, content, uses)
+}
+
+// used are the documents that came with a request, for the one that uses them.
+func (s *Server) used(ctx context.Context, look engine.Look, contents []json.RawMessage) (map[string]api.Document, error) {
+	out := map[string]api.Document{}
+	all, err := s.sent(ctx, look, contents)
+	for _, d := range all {
+		out[d.ID] = d
+	}
+	return out, err
 }
 
 func (s *Server) check(r *http.Request) (any, error) {
@@ -357,7 +413,7 @@ func (s *Server) look(ctx context.Context, m matter, fix bool) (a api.CheckRespo
 	if err != nil {
 		return a, err
 	}
-	if undrawable(a.Problems) == nil { // what can't be read is not worth an opinion
+	if undrawable("", a.Problems) == nil { // what can't be read is not worth an opinion
 		_, more, err := s.with.Run(ctx, m.event("after", "check"))
 		if err != nil {
 			return a, err

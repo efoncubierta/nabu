@@ -13,7 +13,7 @@ export NABU_TOKEN=$(docker exec nabu cat /data/token)
 nabu styles
 ```
 
-Or choose the token yourself with `-e NABU_TOKEN=…`. For styles of your own, add `-v "$PWD/packs:/workspace/packs:ro"`.
+Or choose the token yourself with `-e NABU_TOKEN=…`. For styles of your own, add `-v "$PWD/packs:/custom/packs:ro"`.
 
 With PostgreSQL: set `NABU_TOKEN` and `POSTGRES_PASSWORD`, then `docker compose -f deploy/compose.yaml up -d`.
 
@@ -34,12 +34,33 @@ It prints how to connect. `values.yaml` explains every option: ingress, database
 | `NABU_TOKEN` | Who has it can do everything. Without it, one is made in the data folder |
 | `NABU_DATA` | Folder for what is saved. `/data` in the image |
 | `NABU_DATABASE` | `postgres://user:password@host:5432/nabu`. Without it, SQLite in the data folder |
+| `NABU_WORKSPACES` | `off` keeps no projects or kits, and needs no database. Every request has to be complete |
 | `NABU_CONFIG` | File with the [extensions](make-an-extension.md). Without it there are none |
 | `NABU_CHROME_SANDBOX` | `off` in the image: see [decision 0008](../decisions/0008-container.md) |
 
 Extensions in a container: mount their folder and the file, for example in `/extensions`, set `NABU_CONFIG=/extensions/nabu.json`, and run the service of each one beside it. In the chart, that is `extraVolumes`, `extraVolumeMounts` and `extraEnv`. A mistake in the file stops the server at the start, and the log says which.
 
 The server speaks HTTP. If anybody reaches it over a network, put something with TLS in front. `/healthz` answers without a token.
+
+## For a program around Nabu
+
+The program knows its users, and Nabu doesn't. The token opens everything, so it stays in the program and never goes to a browser. There are two ways, and one program can use both.
+
+**Send everything.** `POST /v1/check`, `/v1/render` and `/v1/exports` take the kits and the documents in the request, and nothing is saved:
+
+```bash
+curl -s "$NABU_URL/v1/check" -H "Authorization: Bearer $NABU_TOKEN" -d '{"style": "clean,garden", "scene": {…}, "kits": [{"id": "garden", …}]}'
+```
+
+**Give each customer a workspace.** Choose an id, such as a UUID that you keep beside the account, and put it before the address. Nothing has to be made first:
+
+```bash
+curl -s "$NABU_URL/workspaces/0b2f7c1e-8f43-4c55-9d5e-6d2f0c1a7b11/v1/projects" -H "Authorization: Bearer $NABU_TOKEN"
+```
+
+- MCP is at `/workspaces/<id>/mcp`. The command takes `NABU_WORKSPACE=<id>`.
+- `GET /v1/workspaces` lists them, and `DELETE /v1/workspaces/<id>` removes one with everything in it, for good. Neither works from inside one.
+- Files are kept for an hour, so take them when they are done.
 
 ## Back up
 

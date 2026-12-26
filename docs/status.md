@@ -5,7 +5,8 @@
 ## Built
 
 - **The engine**: scenes, maths boards, 3D, slides, video; wide and tall, light and dark; a checker, and places found automatically.
-- **One API**, with a command and an MCP server on top. Projects and kits are kept with their versions, in SQLite or PostgreSQL.
+- **One API**, with a command and an MCP server on top. A request can bring everything it needs, so nothing has to be saved.
+- **Workspaces**: projects and kits with their versions, in SQLite or PostgreSQL. Each one is a closed room, and all of them can be turned off. [How](runbooks/run-a-server.md#for-a-program-around-nabu).
 - **The player**, to show materials in any web page.
 - **Two styles**: Clean, which the kits and the examples start from, and Sketchbook, a pencil.
 - **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software and Business come with Nabu, 52 drawings in six languages.
@@ -18,9 +19,9 @@
 
 The engine comes first: whatever is built with Nabu waits for it.
 
-1. **Try the design system**: an agent that has only read it makes a kit, and we look at the drawings.
-2. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
-3. **The second stage of extensions**: in place of ours, where things are kept, who may come in, the checker and the search for places; and requests and tools of their own. Each one when something real needs it.
+1. **The rest of [0015](decisions/0015-engine-and-workspaces.md)**: a trial of extensions inside Nabu, then a page that shows the kits and backgrounds as data, then a version in every document.
+2. **Try the design system**: an agent that has only read it makes a kit, and we look at the drawings.
+3. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
 4. **The first release**: a licence, a package and an image.
 
 ## Known, and not done
@@ -30,6 +31,7 @@ The engine comes first: whatever is built with Nabu waits for it.
 - In the dark theme of Clean, thin details on a filled shape are pale on a light colour. They can be seen, but only just.
 - A kit that somebody installed or changed hides a newer one from an extension, until `nabu install <kit> -update`.
 - An export of an extension has no options of its own in a request, only in the settings.
+- An extension is not told the workspace, so it must not remember things by their names.
 - `extraEnv` in the chart has not been tried in a cluster.
 - Nothing says that an installed kit has a newer version at its address.
 - The two styles share only one arrow, so a scene that changes style may need others.

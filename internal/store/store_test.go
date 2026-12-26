@@ -38,11 +38,11 @@ func TestStore(t *testing.T) {
 			}
 			defer both[0].Close()
 			defer both[1].Close()
-			s := both[0]
+			s := both[0].In("one")
 			if _, err := s.PutProject(ctx, api.Project{ID: "p", Title: "P", Style: "s", Lang: "en"}); err != nil {
 				t.Fatal(err)
 			}
-			defer s.RemoveProject(context.Background(), "p")
+			defer both[0].Remove(context.Background(), "one")
 			doc := func(text string) api.Document {
 				return api.Document{ID: "a/b", Kind: "scene", Content: json.RawMessage(text)}
 			}
@@ -53,7 +53,7 @@ func TestStore(t *testing.T) {
 			var won atomic.Int32
 			for i := range 12 {
 				wg.Go(func() {
-					_, err := both[i%2].Save(ctx, "p", doc(`{"n":2}`), 1)
+					_, err := both[i%2].In("one").Save(ctx, "p", doc(`{"n":2}`), 1)
 					var known *api.Error
 					if err == nil {
 						won.Add(1)
@@ -100,6 +100,75 @@ func TestStore(t *testing.T) {
 			if all, err := s.Kits(ctx); err != nil || len(all) != 1 || all[0].Revision != 2 {
 				t.Error(all, err)
 			}
+			if err := both[0].Remove(ctx, "one"); err != nil {
+				t.Error(err)
+			}
+			if _, err := s.Kit(ctx, "k", 1); err == nil {
+				t.Error("a workspace went and its kit stayed")
+			}
 		})
+	}
+}
+
+// What was saved before there were workspaces is in the default one, with its history.
+func TestOldWorkIsInTheDefaultWorkspace(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { old(t, "") })
+	t.Run("PostgreSQL", func(t *testing.T) {
+		where := os.Getenv("NABU_TEST_DATABASE")
+		if where == "" {
+			t.Skip("needs NABU_TEST_DATABASE")
+		}
+		s, err := Open(t.Context(), where, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		if _, err := s.db.Exec(`CREATE SCHEMA old_work`); err != nil {
+			t.Fatal(err)
+		}
+		defer s.db.Exec(`DROP SCHEMA old_work CASCADE`)
+		old(t, where+"&search_path=old_work")
+	})
+}
+
+func old(t *testing.T, where string) {
+	folder, ctx := t.TempDir(), t.Context()
+	now := migrations
+	migrations = now[:2]
+	old, err := Open(ctx, where, folder)
+	migrations = now
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, one := range []string{
+		`INSERT INTO projects VALUES ('p', 'P', 'clean', 'en', '', '')`, `INSERT INTO documents VALUES ('p', 'd', 'scene', '', 0, 2, 0, '')`,
+		`INSERT INTO revisions VALUES ('p', 'd', 1, '{"n":1}', '')`, `INSERT INTO revisions VALUES ('p', 'd', 2, '{"n":2}', '')`,
+		`INSERT INTO kits VALUES ('k', 'K', '', 'clean', 0, 1, 0, '')`, `INSERT INTO kit_revisions VALUES ('k', 1, '{"base":"clean"}', '')`,
+	} {
+		if _, err := old.db.ExecContext(ctx, one); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+	s, err := Open(ctx, where, folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	d := s.In(Default)
+	if x, err := d.Document(ctx, "p", "d", 1); err != nil || string(x.Content) != `{"n":1}` {
+		t.Error(string(x.Content), err)
+	}
+	if x, err := d.Document(ctx, "p", "d", 0); err != nil || x.Revision != 2 {
+		t.Error(x, err)
+	}
+	if k, err := d.Kit(ctx, "k", 0); err != nil || k.Revision != 1 {
+		t.Error(k, err)
+	}
+	if err := d.RemoveProject(ctx, "p"); err != nil {
+		t.Error(err)
+	}
+	if _, err := d.Document(ctx, "p", "d", 1); err == nil {
+		t.Error("a project went and its history stayed")
 	}
 }

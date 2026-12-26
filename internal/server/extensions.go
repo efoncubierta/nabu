@@ -55,9 +55,15 @@ func docs(all []api.Document) (out []extend.Doc) {
 }
 
 // in makes a matter of something in a project. A document that is missing is for the checker to tell.
-func (s *Server) in(ctx context.Context, p api.Project, id string, content json.RawMessage) (matter, error) {
-	m := matter{look: lookOf(p), project: p, id: id, kind: s.with.KindOf(content), content: content, documents: map[string]api.Document{}}
-	return m, s.gather(ctx, p.ID, s.needs(m.kind, content), m.documents)
+// What came with the request goes before what is saved.
+func (s *Server) in(ctx context.Context, p api.Project, look engine.Look, id string, content json.RawMessage, sent map[string]api.Document) (matter, error) {
+	m := matter{look: look, project: p, id: id, kind: s.with.KindOf(content), content: content, documents: map[string]api.Document{}}
+	need := s.needs(m.kind, content)
+	for id, d := range sent {
+		m.documents[id] = d
+		need = append(need, s.needs(d.Kind, d.Content)...)
+	}
+	return m, s.gather(ctx, p.ID, need, m.documents)
 }
 
 func (s *Server) needs(kind string, content json.RawMessage) []string {
@@ -66,11 +72,15 @@ func (s *Server) needs(kind string, content json.RawMessage) []string {
 }
 
 func (s *Server) gather(ctx context.Context, project string, ids []string, into map[string]api.Document) error {
+	db, err := s.saved(ctx)
+	if err != nil {
+		return err
+	}
 	for _, id := range ids {
 		if _, there := into[id]; there {
 			continue
 		}
-		d, err := s.store.Document(ctx, project, id, 0)
+		d, err := db.Document(ctx, project, id, 0)
 		if absent(err) {
 			continue
 		}
@@ -114,7 +124,7 @@ func (s *Server) styleFor(ctx context.Context, look engine.Look, with []string) 
 	if !slices.Contains(with, "style") {
 		return nil, nil
 	}
-	name, err := s.engine.Pin(ctx, look.Style)
+	name, err := s.engine.Pin(look)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +179,7 @@ func (s *Server) checkWork(ctx context.Context, w exports.Work, d api.Document) 
 			all[x.ID] = x
 		}
 	}
-	a, err := s.look(ctx, matter{look: lookOf(w.Project), project: w.Project, id: d.ID, kind: d.Kind, content: d.Content, documents: all}, false)
+	a, err := s.look(ctx, matter{look: w.Look, project: w.Project, id: d.ID, kind: d.Kind, content: d.Content, documents: all}, false)
 	return a.Problems, err
 }
 
