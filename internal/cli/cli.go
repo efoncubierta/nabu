@@ -47,7 +47,7 @@ const help = `nabu: explain things with pictures, step by step, from a scene in 
   nabu version
 
 <file> can be - for standard input. check and render also take a saved document: -in <project> <id>. The style is -style, or "pack" in the nearest project.json.
-A style can have kits on it: sketchbook,software,business. A kit alone uses the style it was made with.
+A style can have kits on it: clean,software,business. A kit alone uses the style it was made with.
 Every command takes -json for the answer of the API as it is, and -h for its options.
 Without NABU_URL, a server for this folder starts by itself, and stops after ten minutes without work.
 

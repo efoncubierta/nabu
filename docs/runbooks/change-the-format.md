@@ -8,4 +8,4 @@
 4. If agents need to know about it, add a line to `api/guides`.
 5. Old scenes must still work. A new field is optional.
 
-**It worked if** the tests pass and `nabu schema sketchbook scene` shows the field.
+**It worked if** the tests pass and `nabu schema clean scene` shows the field.

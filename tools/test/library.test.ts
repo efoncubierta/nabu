@@ -22,7 +22,7 @@ test('the library draws what the source draws', async () => {
 
 test('nobody can import what is not on the list', () => {
   assert.throws(() => run(`import 'nabu/engine/scene.js';`), /ERR_PACKAGE_PATH_NOT_EXPORTED/);
-  assert.match(run(`import data from 'nabu/kits/software.json' with { type: 'json' }; console.log(data.base)`), /sketchbook/);
+  assert.match(run(`import data from 'nabu/kits/software.json' with { type: 'json' }; console.log(data.base)`), /clean/);
 });
 
 test('a material can be read by another program, which loads nothing until it asks', () => {

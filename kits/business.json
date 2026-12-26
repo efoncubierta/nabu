@@ -2,7 +2,7 @@
  "id": "business",
  "title": "Business",
  "about": "Who does what in a company: people, orders, money and plans.",
- "base": "sketchbook",
+ "base": "clean",
  "by": "Nabu",
  "colours": {
   "people": {"light": "#f0a08c", "dark": "#f3aa98", "use": "People, alone or together."},

@@ -26,11 +26,11 @@ For an MCP client, the command is `nabu` with the argument `mcp`, run in your pr
 Save scenes in a project, and make files from it:
 
 ```bash
-nabu project water -style sketchbook
-nabu save water scene.json        # every save is a revision; nabu patch changes a little
-nabu export water material        # files that any web page can show, without a server
-nabu view water
-nabu export water video -of water/the-water-cycle
+nabu project how -style clean
+nabu save how scene.json          # every save is a revision; nabu patch changes a little
+nabu export how material          # files that any web page can show, without a server
+nabu view how
+nabu export how video -of one-description
 ```
 
 [The player](packages/player/README.md) puts a material in your own site, with two HTML elements. Projects are kept in SQLite, or in PostgreSQL if you have one.
@@ -58,8 +58,8 @@ node bin/nabu.js dev        # every project's catalogue, at http://localhost:432
 node bin/nabu.js build      # the catalogues as files, in dist/<project>/site
 node bin/nabu.js json       # scenes and decks as JSON, to save in a server
 node bin/nabu.js test       # contrast, tokens, parts, arrows, scenes, and that the layers stay apart
-node bin/nabu.js image -scene water/the-water-cycle            # PNG, light and dark; -h lists every option
-node bin/nabu.js video -scene water/the-water-cycle -to 30     # MP4
+node bin/nabu.js image -project how-it-works -scene one-description          # PNG, light and dark; -h lists every option
+node bin/nabu.js video -project how-it-works -scene one-description -to 20   # MP4
 ```
 
 It works on the folder you run it from: that folder's `projects/` and `packs/`, and it writes to its `dist/`. If the folder is itself a project, with a `project.json`, it works on that one.
@@ -93,9 +93,9 @@ A board is a scene too, so it gets the same player, checker and exporter. It is 
 
 ## Making slides
 
-A deck is a file in a project's `decks/` folder. Start from `projects/little-science/decks/where-rain-comes-from.ts`.
+A deck is a file in a project's `decks/` folder. Start from `projects/how-it-works/decks/what-nabu-does.json`.
 
-- **A slide plays a scene or shows words.** `{ scene: 'numbers/bath', from: 2, to: 3 }` plays those steps, one per click. `{ layout: 'title', title: '…', part: 'sun' }` uses a layout: `title`, `section`, `statement`, `points`, `code`, `compare` or `close`. Every style has the same seven, so a deck can change style if its parts exist there.
+- **A slide plays a scene or shows words.** `{ scene: 'one-description', from: 2, to: 3 }` plays those steps, one per click. `{ layout: 'title', title: '…', part: 'result' }` uses a layout: `title`, `section`, `statement`, `points`, `code`, `compare` or `close`. Every style has the same seven, so a deck can change style if its parts exist there.
 - **`code`** shows all the code first. Then each of its `marks`, such as `{ lines: [3, 4], say: 'Make room first.' }`, lights up some lines and says something about them. Nine lines of 42 letters fit, so that it also works on a phone.
 - **`compare`** has two `sides`, each with a `name`, a `text` and up to three `parts`. The second arrives with a click. Add `verdict: 'yes'` and `'no'` if you have an opinion, or leave them out and let people vote.
 - **Sliders** come with the scene. If a scene has `dials`, its slide gets the same slider, and so does the speaker's window: drag in either one and the other follows. The next click brings the scene's own values back.
@@ -145,12 +145,12 @@ el.addEventListener('turn', e => console.log(e.detail));   // { value: 'T', to: 
 Make a folder with a `project.json` and a `scenes/` folder, anywhere:
 
 ```json
-{ "title": "Little Science", "pack": "sketchbook", "lang": "en", "words": { "play": "Play" } }
+{ "title": "How it works", "pack": "clean", "lang": "en", "words": { "play": "Play" } }
 ```
 
 `pack` is a name from `packs/`, in your folder or in Nabu, or a path from the project that starts with a dot. `words` translates the player's words (`WORDS` in `packages/engine/src/player.ts` lists them) and is optional.
 
-A scene in JSON is checked against the format when it is loaded. `nabu schema <style> scene` prints that. A scene in TypeScript gets its types from its pack: `import { defineScene } from 'nabu/packs/sketchbook/src/types.ts'`. Imports from `nabu/` work in any folder, with nothing installed there.
+A scene in JSON is checked against the format when it is loaded. `nabu schema <style> scene` prints that. A scene in TypeScript gets its types from its pack: `import { defineScene } from 'nabu/packs/clean/src/types.ts'`. Imports from `nabu/` work in any folder, with nothing installed there.
 
 ## Making a kit or a style
 

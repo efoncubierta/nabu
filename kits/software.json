@@ -2,7 +2,7 @@
  "id": "software",
  "title": "Software",
  "about": "Programs, the machines they run on and the people who use them.",
- "base": "sketchbook",
+ "base": "clean",
  "by": "Nabu",
  "colours": {
   "client": {"light": "#6aa9f4", "dark": "#6aa9f4", "use": "What people see and touch."},

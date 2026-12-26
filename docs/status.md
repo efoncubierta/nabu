@@ -7,7 +7,7 @@
 - **The engine**: scenes, maths boards, 3D, slides, video; wide and tall, light and dark; a checker, and places found automatically.
 - **One API**, with a command and an MCP server on top. Projects and kits are kept with their versions, in SQLite or PostgreSQL.
 - **The player**, to show materials in any web page.
-- **Two styles**: Clean, for work, and Sketchbook, a pencil.
+- **Two styles**: Clean, which the kits and the examples start from, and Sketchbook, a pencil.
 - **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software and Business come with Nabu, 52 drawings in six languages.
 - **A library**, for programs that put scenes in pages of their own: `npm run library`. Not published.
 - **A design system for kits and styles**, drawn by Nabu with its own kits: [design](../design/README.md).

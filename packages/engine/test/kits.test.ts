@@ -15,7 +15,7 @@ const others = LANGS.filter(l => l !== 'en'), find = (k: any) => kitProblems(k, 
 const pond = (change: (k: any) => void = () => {}): any => { const k = json('packs/sketchbook/examples/kit.json'); change(k); return k; }, first = (k: any): any => Object.values(k.parts)[0];
 
 for (const file of readdirSync(path(root, 'kits'))) test(`the starter ${file} has nothing wrong, and speaks every language`, () => {
-  const k: OwnKit = json('kits', file); assert.equal(`${k.id}.json`, file); assert.deepEqual(find(k), []);
+  const k: OwnKit = json('kits', file); assert.equal(`${k.id}.json`, file); assert.deepEqual(find(k), []); assert.equal(k.base, 'clean');
   for (const pack of readdirSync(path(root, 'packs'))) assert.deepEqual(misfit(k, readFileSync(path(root, 'packs', pack, 'tokens.json'), 'utf8')), [], `it can't go on ${pack}`);
   assert.deepEqual(Object.keys(k.words ?? {}).sort(), [...others].sort());
   for (const l of others) { const t = k.words![l]; assert.ok(t.title && t.about, l); for (const what of ['parts', 'colours', 'sections'] as const) assert.deepEqual(Object.keys(t[what] ?? {}).sort(), Object.keys(k[what] ?? {}).sort(), `${l} ${what}`); }

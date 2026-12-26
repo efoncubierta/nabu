@@ -13,7 +13,7 @@
 - **`nabu install` takes a kit** from a file, from an https address or from the ones that come with Nabu. A second one with the same id needs `-update`, and projects keep the revision they had. A kit may say who made it, its licence and where it lives.
 - **The command fetches the address, and the server never does.** A server that opens any address it is given can be used to look inside its own network.
 - **Three kits come with Nabu**: Everyday, Software and Business. Each is small and about one thing. Kits for one trade or one product live with whoever makes them.
-- **There are two styles.** Clean is an even line and flat colour, for work. Sketchbook is a pencil. Every kit that comes with Nabu has to go on both, and a test looks.
+- **There are two styles.** Clean is an even line and flat colour. The kits that come with Nabu and the examples start from it, and the owner chose it for that after seeing it. Sketchbook is a pencil, for whoever asks for it. No style is taken in silence: whoever names neither a style nor a kit gets the list. Every kit that comes with Nabu has to go on both, and a test looks.
 
 **Weighed.** *A list of kits in a field of its own*: tidier, but every request, table, command and tool would need it, and an old project would have to be migrated. *A shop of kits*: somebody has to run it and look after what is in it. An address is enough until there are many. *A name with the kit always in front, as in `software.server`*: never a clash, and longer for everybody in every scene. *Refusing two kits that share a name*: two strangers who both drew a phone would make their kits useless together.
 

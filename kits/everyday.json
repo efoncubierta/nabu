@@ -2,7 +2,7 @@
  "id": "everyday",
  "title": "Everyday",
  "about": "Things, places and living beings that everybody knows, to explain anything.",
- "base": "sketchbook",
+ "base": "clean",
  "by": "Nabu",
  "colours": {
   "person": {"light": "#f2a58e", "dark": "#f4af9b", "use": "People, and what they do."},
