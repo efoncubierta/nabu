@@ -9,7 +9,7 @@ import { kit as raw } from '../packs/clean/src/kit.js';
 import { kit as pencil } from '../packs/sketchbook/src/kit.js';
 
 const root = join(import.meta.dirname, '..'), text = (f: string) => readFileSync(join(root, f), 'utf8');
-export const kits: OwnKit[] = ['everyday', 'software', 'business'].map(k => JSON.parse(text(`kits/${k}.json`))), kit = together(kits)!;
+export const kits: OwnKit[] = ['everyday', 'software', 'business', 'home-energy'].map(k => JSON.parse(text(`kits/${k}.json`))), kit = together(kits)!;
 const scene: AnyScene = JSON.parse(text('projects/how-it-works/scenes/one-description.json'));
 const parts = kit.parts!, base = structuredClone(parts), style = raw.style;
 
@@ -73,9 +73,9 @@ export function files(): Record<string, string> {
     add('TwoStyles', 'Scenes', 420, 'One kit, and any pen', 'Two styles', `<div class="nk-two"><section class="nk-paper"><h2>Clean</h2>${row(some.map(id => figure(part(id), esc(base[id].name))))}</section><section class="nk-paper" style="${other.map(c => `--${c.name}:${c.value.light}`).join(';')}"><h2>Sketchbook</h2>${row(sketched)}</section></div>`);
     const sizes = [170, 96, 48];
     add('Sizes', 'Drawing a part', 345, 'Large on a slide, small in a scene on a phone', 'Sizes', `<div class="nk-sizes">${['dog', 'apple', 'book', 'car'].map(id => `<div>${sizes.map(w => `<span style="width:${w}px">${part(id)}</span>`).join('')}</div>`).join('')}</div>`);
-    for (const [id, s] of Object.entries(kit.sections!)) { const inside = Object.entries(base).filter(([, p]) => p.section === id);
-      add(`Parts${id[0].toUpperCase()}${id.slice(1)}`, 'Parts', 55 + Math.ceil(inside.length / 3) * 179, `${inside.length} parts`, s.title, both(row(inside.map(([k, p]) => figure(part(k), `<b style="color:var(--${p.role}-text)">${esc(p.name)}</b><br><code>${k}</code>`)))));
-      out[`components/Parts${id[0].toUpperCase()}${id.slice(1)}/README.md`] = `# ${s.title}\n\n${s.about}\n\n| Part | Id | Colour | When to use it |\n|---|---|---|---|\n${inside.map(([k, p]) => `| ${p.name} | \`${k}\` | \`${p.role}\` | ${p.use} |`).join('\n')}\n`; }
+    for (const [id, s] of Object.entries(kit.sections!)) { const name = `Parts${id.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join('')}`, inside = Object.entries(base).filter(([, p]) => p.section === id);
+      add(name, 'Parts', 55 + Math.ceil(inside.length / 3) * 179, `${inside.length} parts`, s.title, both(row(inside.map(([k, p]) => figure(part(k), `<b style="color:var(--${p.role}-text)">${esc(p.name)}</b><br><code>${k}</code>`)))));
+      out[`components/${name}/README.md`] = `# ${s.title}\n\n${s.about}\n\n| Part | Id | Colour | When to use it |\n|---|---|---|---|\n${inside.map(([k, p]) => `| ${p.name} | \`${k}\` | \`${p.role}\` | ${p.use} |`).join('\n')}\n`; }
   } finally { undo(); }
   out['components/Cover/preview.html'] = text('design/cover.html');
   for (const f of globSync('design/components/*.md', { cwd: root })) out[`components/${basename(f, '.md')}/README.md`] = text(f);

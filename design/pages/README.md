@@ -7,7 +7,7 @@ Nabu turns a description into diagrams, boards, slides and video. What they look
 - A **part** is one small drawing with a name and a meaning, such as a server.
 - A **scene** puts parts in their places and shows them in steps. It never says how they look.
 
-Every picture here is drawn by Nabu, with the style called Clean and the three kits that come with it: Everyday, Software and Business. They are the example, and not the rule: another style has other colours and another pen. What holds for all of them is in [what we keep to](principles.md).
+Every picture here is drawn by Nabu, with the style called Clean and the four kits that come with it: Everyday, Software, Business and Home energy. They are the example, and not the rule: another style has other colours and another pen. What holds for all of them is in [what we keep to](principles.md).
 
 ## To make a kit
 

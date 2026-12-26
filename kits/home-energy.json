@@ -1,0 +1,280 @@
+{
+ "nabu": 1,
+ "id": "home-energy",
+ "title": "Home energy",
+ "about": "Where the electricity of a home comes from, where it goes, and what can be saved.",
+ "base": "clean",
+ "by": "Nabu",
+ "colours": {
+  "source": {"light": "#f5c84a", "dark": "#f6cf5e", "use": "Where electricity comes from."},
+  "storage": {"light": "#8f7fe0", "dark": "#a396ea", "use": "What keeps energy for later."},
+  "demand": {"light": "#7cbcf0", "dark": "#8cc6f4", "use": "What uses electricity."},
+  "warmth": {"light": "#e8714f", "dark": "#ee8264", "use": "What makes or carries heat."},
+  "saving": {"light": "#3fa37f", "dark": "#52b591", "use": "What makes a home need less energy."},
+  "measure": {"light": "#a7b0bf", "dark": "#b3bccb", "use": "What counts the energy that passes."}
+ },
+ "parts": {
+  "sunlight": {
+   "name": "Sunlight",
+   "role": "source",
+   "use": "What the panels need. More at noon and in summer, and none at night.",
+   "level": "sky",
+   "shapes": [
+    {"kind": "circle", "at": [0, 0], "r": 28, "fill": "source"},
+    {"kind": "line", "points": [[0, -38], [0, -52]]},
+    {"kind": "line", "points": [[0, 38], [0, 50]]},
+    {"kind": "line", "points": [[38, 0], [54, 0]], "mirror": true},
+    {"kind": "line", "points": [[27, -27], [38, -38]], "mirror": true},
+    {"kind": "line", "points": [[27, 27], [38, 38]], "mirror": true}
+   ]
+  },
+  "solar-panel": {
+   "name": "Solar panels",
+   "role": "source",
+   "use": "Electricity made from sunlight, on the roof or in the garden. Only by day.",
+   "shapes": [
+    {"kind": "shape", "points": [[-10, 20], [10, 20], [16, 50], [-16, 50]], "fill": "page"},
+    {"kind": "shape", "points": [[-48, -52], [48, -52], [74, 32], [-74, 32]], "fill": "source"},
+    {"kind": "line", "points": [[-16, -52], [-25, 32]], "thin": true, "mirror": true},
+    {"kind": "line", "points": [[-57, -24], [57, -24]], "thin": true},
+    {"kind": "line", "points": [[-65, 4], [65, 4]], "thin": true}
+   ]
+  },
+  "grid": {
+   "name": "Power grid",
+   "role": "source",
+   "use": "Electricity that comes to the house by cable from far away. It can also take what is left over.",
+   "shapes": [
+    {"kind": "line", "points": [[-58, 0], [-66, 4], [-74, 5]], "smooth": true, "thin": true, "mirror": true},
+    {"kind": "line", "points": [[-42, -22], [-58, -16], [-74, -15]], "smooth": true, "thin": true, "mirror": true},
+    {"kind": "shape", "points": [[-10, -16], [-60, -10], [-12, -4]], "fill": "source", "mirror": true},
+    {"kind": "shape", "points": [[-6, -38], [-44, -32], [-8, -27]], "fill": "source", "mirror": true},
+    {"kind": "line", "points": [[-58, -10], [-58, 0]], "mirror": true},
+    {"kind": "line", "points": [[-42, -32], [-42, -22]], "mirror": true},
+    {"kind": "line", "points": [[-32, 50], [-12, -4], [0, -52]], "mirror": true},
+    {"kind": "line", "points": [[-32, 50], [19, 16]], "thin": true, "mirror": true},
+    {"kind": "line", "points": [[-19, 16], [12, -4]], "thin": true, "mirror": true},
+    {"kind": "line", "points": [[-12, -4], [8, -27]], "thin": true, "mirror": true},
+    {"kind": "line", "points": [[-19, 16], [19, 16]], "thin": true}
+   ]
+  },
+  "meter": {
+   "name": "Meter",
+   "role": "measure",
+   "use": "Counts the electricity that comes in from the grid, and what goes back. The bill starts here.",
+   "shapes": [
+    {"kind": "box", "at": [-17, 42], "size": [14, 16], "fill": "page"},
+    {"kind": "box", "at": [17, 42], "size": [14, 16], "fill": "page"},
+    {"kind": "box", "at": [0, -6], "size": [92, 92], "round": 12, "fill": "measure"},
+    {"kind": "box", "at": [0, -27], "size": [68, 26], "round": 4, "fill": "page"},
+    {"kind": "line", "points": [[-17, -40], [-17, -14]], "thin": true},
+    {"kind": "line", "points": [[0, -40], [0, -14]], "thin": true},
+    {"kind": "line", "points": [[17, -40], [17, -14]], "thin": true},
+    {"kind": "shape", "points": [[4.8, -4.1], [-14.2, 16.8], [-1.9, 16.8], [-6.6, 33.9], [14.2, 11.1], [1.9, 11.1]], "fill": "source"}
+   ]
+  },
+  "battery": {
+   "name": "Battery",
+   "role": "storage",
+   "use": "Keeps electricity of the day for the evening. It gives back what it was given, and makes none.",
+   "shapes": [
+    {"kind": "box", "at": [0, -43], "size": [32, 18], "round": 4, "fill": "storage"},
+    {"kind": "box", "at": [0, 5], "size": [76, 90], "round": 10, "fill": "page"},
+    {"kind": "box", "at": [0, 35], "size": [56, 14], "round": 3, "fill": "storage"},
+    {"kind": "box", "at": [0, 15], "size": [56, 14], "round": 3, "fill": "storage"},
+    {"kind": "box", "at": [0, -5], "size": [56, 14], "round": 3, "fill": "storage"}
+   ]
+  },
+  "heat-pump": {
+   "name": "Heat pump",
+   "role": "warmth",
+   "use": "Heats the house by moving warmth in from the air outside. It uses electricity, and gives more heat than it uses.",
+   "shapes": [
+    {"kind": "box", "at": [-46, 44], "size": [20, 12], "fill": "page", "mirror": true},
+    {"kind": "box", "at": [0, 7], "size": [148, 70], "round": 8, "fill": "warmth"},
+    {"kind": "circle", "at": [-24, 7], "r": 29, "fill": "page"},
+    {"kind": "shape", "points": [[-24, 7], [-36, -14], [-20, -18]], "smooth": true, "fill": "warmth"},
+    {"kind": "shape", "points": [[-24, 7], [0, 8], [-5, 24]], "smooth": true, "fill": "warmth"},
+    {"kind": "shape", "points": [[-24, 7], [-37, 28], [-48, 16]], "smooth": true, "fill": "warmth"},
+    {"kind": "line", "points": [[24, -10], [60, -10]]},
+    {"kind": "line", "points": [[24, 7], [60, 7]]},
+    {"kind": "line", "points": [[24, 24], [60, 24]]},
+    {"kind": "line", "points": [[-30, -34], [-36, -40], [-24, -46], [-30, -52]], "smooth": true, "mirror": true},
+    {"kind": "line", "points": [[0, -34], [-6, -40], [6, -46], [0, -52]], "smooth": true}
+   ]
+  },
+  "hot-water": {
+   "name": "Hot water",
+   "role": "warmth",
+   "use": "The tank of water for showers and taps. It can be heated when there is electricity to spare.",
+   "shapes": [
+    {"kind": "box", "at": [-52, 44], "size": [12, 12], "fill": "page"},
+    {"kind": "box", "at": [-6, 44], "size": [12, 12], "fill": "page"},
+    {"kind": "line", "points": [[-29, -32], [-29, -46], [50, -46], [50, -34]]},
+    {"kind": "box", "at": [-29, 3], "size": [82, 78], "round": 18, "fill": "warmth"},
+    {"kind": "shape", "points": [[-29, -24], [-13, 6], [-18, 20], [-29, 25], [-40, 20], [-45, 6]], "smooth": true, "fill": "page"},
+    {"kind": "shape", "points": [[42, -34], [58, -34], [72, -16], [28, -16]], "fill": "page"},
+    {"kind": "line", "points": [[36, -6], [33, 16]]},
+    {"kind": "line", "points": [[50, -6], [50, 24]]},
+    {"kind": "line", "points": [[64, -6], [67, 16]]}
+   ]
+  },
+  "electric-car": {
+   "name": "Electric car",
+   "role": "demand",
+   "use": "A car that charges at home. It takes a lot, and it can often wait until there is sun.",
+   "shapes": [
+    {"kind": "line", "points": [[50, 14], [64, 18], [68, 4], [64, -12]], "smooth": true},
+    {"kind": "line", "points": [[60, -30], [60, -40]]},
+    {"kind": "line", "points": [[68, -30], [68, -40]]},
+    {"kind": "box", "at": [64, -22], "size": [20, 18], "fill": "page", "round": 4},
+    {"kind": "shape", "points": [[-48, -6], [-30, -40], [16, -40], [36, -6]], "fill": "page"},
+    {"kind": "line", "points": [[-6, -40], [-6, -6]]},
+    {"kind": "shape", "points": [[-74, 34], [-74, 6], [-62, -4], [38, -8], [52, 4], [52, 34]], "fill": "demand"},
+    {"kind": "circle", "at": [-46, 35], "r": 15, "fill": "page"},
+    {"kind": "circle", "at": [26, 35], "r": 15, "fill": "page"},
+    {"kind": "circle", "at": [-46, 35], "r": 4, "fill": "ink"},
+    {"kind": "circle", "at": [26, 35], "r": 4, "fill": "ink"},
+    {"kind": "shape", "points": [[-6, 0], [-20, 16], [-11, 16], [-15, 29], [0, 12], [-9, 12]], "fill": "source"}
+   ]
+  },
+  "appliance": {
+   "name": "Appliances",
+   "role": "demand",
+   "use": "Machines of the house, such as the washing machine, the oven or the fridge. Some can wait for the sun.",
+   "shapes": [
+    {"kind": "box", "at": [0, -1], "size": [92, 102], "round": 6, "fill": "demand"},
+    {"kind": "box", "at": [-21, -36], "size": [34, 16], "round": 3, "fill": "page"},
+    {"kind": "circle", "at": [28, -36], "r": 7, "fill": "page"},
+    {"kind": "line", "points": [[-46, -20], [46, -20]], "thin": true},
+    {"kind": "circle", "at": [0, 15], "r": 29, "fill": "page"},
+    {"kind": "circle", "at": [0, 15], "r": 20, "fill": "demand"},
+    {"kind": "line", "points": [[-19, 14], [-7, 9], [6, 17], [19, 12]], "smooth": true, "thin": true}
+   ]
+  },
+  "lighting": {
+   "name": "Lights",
+   "role": "demand",
+   "use": "The lamps of the house. Each needs little, but in the evening, when there is no sun.",
+   "shapes": [
+    {"kind": "box", "at": [0, 18], "size": [8, 56], "fill": "page"},
+    {"kind": "shape", "points": [[-28, 50], [-22, 40], [22, 40], [28, 50]], "fill": "page"},
+    {"kind": "shape", "points": [[-22, -52], [22, -52], [42, -4], [-42, -4]], "fill": "demand"},
+    {"kind": "line", "points": [[22, -4], [22, 12]]},
+    {"kind": "circle", "at": [22, 14], "r": 3.5, "fill": "page"},
+    {"kind": "line", "points": [[-50, 8], [-62, 22]], "mirror": true},
+    {"kind": "line", "points": [[-54, -8], [-72, -4]], "mirror": true}
+   ]
+  },
+  "insulation": {
+   "name": "Insulation",
+   "role": "saving",
+   "use": "A warm coat for the house: roof, walls and windows that keep the heat in, so that less is needed.",
+   "shapes": [
+    {"kind": "box", "at": [0, 18], "size": [92, 64], "fill": "page"},
+    {"kind": "shape", "points": [[0, -52], [66, -10], [-66, -10]], "fill": "page"},
+    {"kind": "box", "at": [0, -24], "size": [18, 16], "round": 2, "fill": "page"},
+    {"kind": "shape", "points": [[16, 16], [36, 14], [40, 42], [18, 44]], "fill": "saving"},
+    {"kind": "line", "points": [[21, 43], [21, 50]]},
+    {"kind": "line", "points": [[29, 43], [29, 50]]},
+    {"kind": "line", "points": [[37, 42], [37, 49]]},
+    {"kind": "shape", "points": [[-54, 2], [0, 8], [54, 2], [56, 20], [0, 28], [-56, 20]], "smooth": true, "fill": "saving"},
+    {"kind": "line", "points": [[-32, 6], [-34, 24]], "thin": true},
+    {"kind": "line", "points": [[-8, 9], [-8, 27]], "thin": true},
+    {"kind": "line", "points": [[16, 8], [18, 26]], "thin": true}
+   ]
+  }
+ },
+ "words": {
+  "es": {
+   "title": "Energía en casa",
+   "about": "De dónde viene la electricidad de una casa, a dónde va y qué se puede ahorrar.",
+   "colours": {"source": "De dónde viene la electricidad.", "storage": "Lo que guarda energía para después.", "demand": "Lo que gasta electricidad.", "warmth": "Lo que da o lleva calor.", "saving": "Lo que hace que una casa necesite menos energía.", "measure": "Lo que cuenta la energía que pasa."},
+   "parts": {
+    "sunlight": {"name": "Sol", "use": "Lo que necesitan las placas. Más a mediodía y en verano, y nada de noche."},
+    "solar-panel": {"name": "Placas solares", "use": "Electricidad hecha con la luz del sol, en el tejado o en el jardín. Solo de día."},
+    "grid": {"name": "Red eléctrica", "use": "Electricidad que llega a la casa por cable desde lejos. También puede llevarse lo que sobra."},
+    "meter": {"name": "Contador", "use": "Cuenta la electricidad que entra de la red y la que vuelve. La factura empieza aquí."},
+    "battery": {"name": "Batería", "use": "Guarda la electricidad del día para la noche. Devuelve lo que recibió, y no produce nada."},
+    "heat-pump": {"name": "Bomba de calor", "use": "Calienta la casa trayendo el calor del aire de fuera. Gasta electricidad, y da más calor de lo que gasta."},
+    "hot-water": {"name": "Agua caliente", "use": "El depósito de agua para duchas y grifos. Se puede calentar cuando sobra electricidad."},
+    "electric-car": {"name": "Coche eléctrico", "use": "Un coche que se carga en casa. Pide mucho, y a menudo puede esperar a que haya sol."},
+    "appliance": {"name": "Aparatos", "use": "Las máquinas de la casa, como la lavadora, el horno o la nevera. Algunas pueden esperar al sol."},
+    "lighting": {"name": "Luces", "use": "Las lámparas de la casa. Cada una pide poco, pero de noche, cuando no hay sol."},
+    "insulation": {"name": "Aislamiento", "use": "Un abrigo para la casa: tejado, paredes y ventanas que guardan el calor, y así hace falta menos."}
+   }
+  },
+  "fr": {
+   "title": "Énergie à la maison",
+   "about": "D'où vient l'électricité d'une maison, où elle va et ce qu'on peut économiser.",
+   "colours": {"source": "D'où vient l'électricité.", "storage": "Ce qui garde l'énergie pour plus tard.", "demand": "Ce qui consomme de l'électricité.", "warmth": "Ce qui donne ou transporte de la chaleur.", "saving": "Ce qui fait qu'une maison a besoin de moins d'énergie.", "measure": "Ce qui compte l'énergie qui passe."},
+   "parts": {
+    "sunlight": {"name": "Soleil", "use": "Ce qu'il faut aux panneaux. Plus à midi et en été, et rien la nuit."},
+    "solar-panel": {"name": "Panneaux solaires", "use": "De l'électricité faite avec la lumière du soleil, sur le toit ou dans le jardin. Seulement le jour."},
+    "grid": {"name": "Réseau électrique", "use": "L'électricité qui arrive de loin par câble. Il peut aussi reprendre ce qui reste."},
+    "meter": {"name": "Compteur", "use": "Il compte l'électricité qui vient du réseau, et celle qui y retourne. La facture commence ici."},
+    "battery": {"name": "Batterie", "use": "Elle garde l'électricité du jour pour le soir. Elle rend ce qu'elle a reçu, et n'en produit pas."},
+    "heat-pump": {"name": "Pompe à chaleur", "use": "Elle chauffe la maison avec la chaleur de l'air du dehors. Elle utilise de l'électricité, et donne plus de chaleur qu'elle n'en utilise."},
+    "hot-water": {"name": "Eau chaude", "use": "Le ballon d'eau pour les douches et les robinets. On peut le chauffer quand il reste de l'électricité."},
+    "electric-car": {"name": "Voiture électrique", "use": "Une voiture qui se charge à la maison. Elle demande beaucoup, et peut souvent attendre le soleil."},
+    "appliance": {"name": "Appareils", "use": "Les machines de la maison, comme le lave-linge, le four ou le réfrigérateur. Certaines peuvent attendre le soleil."},
+    "lighting": {"name": "Lampes", "use": "Les lampes de la maison. Chacune demande peu, mais le soir, quand il n'y a pas de soleil."},
+    "insulation": {"name": "Isolation", "use": "Un manteau chaud pour la maison : toit, murs et fenêtres gardent la chaleur, et il en faut moins."}
+   }
+  },
+  "it": {
+   "title": "Energia in casa",
+   "about": "Da dove viene l'elettricità di una casa, dove va e che cosa si può risparmiare.",
+   "colours": {"source": "Da dove viene l'elettricità.", "storage": "Ciò che conserva energia per dopo.", "demand": "Ciò che consuma elettricità.", "warmth": "Ciò che dà o porta calore.", "saving": "Ciò che fa sì che una casa abbia bisogno di meno energia.", "measure": "Ciò che conta l'energia che passa."},
+   "parts": {
+    "sunlight": {"name": "Sole", "use": "Quello che serve ai pannelli. Di più a mezzogiorno e d'estate, e niente di notte."},
+    "solar-panel": {"name": "Pannelli solari", "use": "Elettricità fatta con la luce del sole, sul tetto o in giardino. Solo di giorno."},
+    "grid": {"name": "Rete elettrica", "use": "Elettricità che arriva da lontano via cavo. Può anche riprendersi quella che avanza."},
+    "meter": {"name": "Contatore", "use": "Conta l'elettricità che entra dalla rete e quella che ci torna. La bolletta comincia qui."},
+    "battery": {"name": "Batteria", "use": "Conserva l'elettricità del giorno per la sera. Restituisce quello che ha ricevuto, e non ne produce."},
+    "heat-pump": {"name": "Pompa di calore", "use": "Scalda la casa con il calore dell'aria di fuori. Usa elettricità, e dà più calore di quanta ne usa."},
+    "hot-water": {"name": "Acqua calda", "use": "Il serbatoio d'acqua per docce e rubinetti. Si può scaldare quando avanza elettricità."},
+    "electric-car": {"name": "Auto elettrica", "use": "Un'auto che si carica a casa. Chiede molto, e spesso può aspettare il sole."},
+    "appliance": {"name": "Elettrodomestici", "use": "Le macchine di casa, come la lavatrice, il forno o il frigorifero. Alcune possono aspettare il sole."},
+    "lighting": {"name": "Luci", "use": "Le lampade di casa. Ognuna chiede poco, ma di sera, quando non c'è sole."},
+    "insulation": {"name": "Isolamento", "use": "Un cappotto per la casa: tetto, muri e finestre che tengono il calore, così ne serve meno."}
+   }
+  },
+  "de": {
+   "title": "Energie zu Hause",
+   "about": "Woher der Strom im Haus kommt, wohin er geht und was man sparen kann.",
+   "colours": {"source": "Woher der Strom kommt.", "storage": "Was Energie für später aufhebt.", "demand": "Was Strom verbraucht.", "warmth": "Was Wärme macht oder trägt.", "saving": "Womit ein Haus weniger braucht.", "measure": "Was die Energie zählt, die durchfließt."},
+   "parts": {
+    "sunlight": {"name": "Sonne", "use": "Was die Module brauchen. Mittags und im Sommer mehr, und nachts nichts."},
+    "solar-panel": {"name": "Solarmodule", "use": "Strom aus Sonnenlicht, auf dem Dach oder im Garten. Nur am Tag."},
+    "grid": {"name": "Stromnetz", "use": "Strom, der über Kabel von weit her ins Haus kommt. Es kann auch aufnehmen, was übrig ist."},
+    "meter": {"name": "Stromzähler", "use": "Zählt den Strom, der aus dem Netz kommt, und was zurückgeht. Hier beginnt die Rechnung."},
+    "battery": {"name": "Batterie", "use": "Hebt den Strom vom Tag für den Abend auf. Sie gibt zurück, was sie bekam, und macht keinen."},
+    "heat-pump": {"name": "Wärmepumpe", "use": "Heizt das Haus mit Wärme aus der Luft draußen. Sie braucht Strom und gibt mehr Wärme, als sie braucht."},
+    "hot-water": {"name": "Warmwasser", "use": "Der Speicher für Dusche und Wasserhahn. Er lässt sich heizen, wenn Strom übrig ist."},
+    "electric-car": {"name": "Elektroauto", "use": "Ein Auto, das zu Hause lädt. Es braucht viel und kann oft warten, bis die Sonne scheint."},
+    "appliance": {"name": "Hausgeräte", "use": "Maschinen im Haus, wie Waschmaschine, Herd oder Kühlschrank. Manche können auf die Sonne warten."},
+    "lighting": {"name": "Licht", "use": "Die Lampen im Haus. Jede braucht wenig, aber am Abend, wenn keine Sonne scheint."},
+    "insulation": {"name": "Dämmung", "use": "Ein warmer Mantel für das Haus: Dach, Wände und Fenster halten die Wärme, und man braucht weniger."}
+   }
+  },
+  "pt": {
+   "title": "Energia em casa",
+   "about": "De onde vem a eletricidade de uma casa, para onde vai e o que se pode poupar.",
+   "colours": {"source": "De onde vem a eletricidade.", "storage": "O que guarda energia para depois.", "demand": "O que gasta eletricidade.", "warmth": "O que dá ou leva calor.", "saving": "O que faz com que uma casa precise de menos energia.", "measure": "O que conta a energia que passa."},
+   "parts": {
+    "sunlight": {"name": "Sol", "use": "O que os painéis precisam. Mais ao meio-dia e no verão, e nada à noite."},
+    "solar-panel": {"name": "Painéis solares", "use": "Eletricidade feita com a luz do sol, no telhado ou no jardim. Só de dia."},
+    "grid": {"name": "Rede elétrica", "use": "Eletricidade que chega de longe por cabo. Também pode levar a que sobra."},
+    "meter": {"name": "Contador", "use": "Conta a eletricidade que entra da rede e a que volta. A conta começa aqui."},
+    "battery": {"name": "Bateria", "use": "Guarda a eletricidade do dia para a noite. Devolve o que recebeu, e não produz nenhuma."},
+    "heat-pump": {"name": "Bomba de calor", "use": "Aquece a casa com o calor do ar de fora. Usa eletricidade, e dá mais calor do que a que usa."},
+    "hot-water": {"name": "Água quente", "use": "O depósito de água para duches e torneiras. Pode aquecer-se quando sobra eletricidade."},
+    "electric-car": {"name": "Carro elétrico", "use": "Um carro que se carrega em casa. Pede muito, e muitas vezes pode esperar pelo sol."},
+    "appliance": {"name": "Aparelhos", "use": "As máquinas da casa, como a máquina de lavar, o forno ou o frigorífico. Algumas podem esperar pelo sol."},
+    "lighting": {"name": "Luzes", "use": "Os candeeiros da casa. Cada um pede pouco, mas à noite, quando não há sol."},
+    "insulation": {"name": "Isolamento", "use": "Um casaco para a casa: telhado, paredes e janelas que guardam o calor, e assim é preciso menos."}
+   }
+  }
+ }
+}

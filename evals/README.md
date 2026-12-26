@@ -63,6 +63,8 @@ A second agent saw only the drawings, with numbers for names. It named all ten, 
 | The scene was right in one style and not in the other | "Check the scene in every style too" |
 | An arrow began on the tail of a p, and nobody said so | It begins below, if it is long enough |
 
+The kit is `kits/home-energy.json` now. We drew the pylon and the car again, took the sun out of the panel and made it a part, and added three languages.
+
 It is one run of one kit. The guidelines that changed because of it have not been tried again.
 
 ## What they still can't do
