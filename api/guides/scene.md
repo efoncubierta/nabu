@@ -1,6 +1,7 @@
 A scene is a diagram of parts and arrows that unfolds in steps.
 
 - **Leave out where things go**: no `at` and no `tall`. Nabu finds places for the wide picture and for the tall one (phones and tablets held upright), and saving writes them down. Give `at: [column, row]` only where a place means something, or to keep parts where they were; then the rest go around them. A part that a step moves needs an `at` to start from.
+- `"nabu": 1` at the top is the version of the format. Write it, so that this still opens when the format changes.
 - **Adding to a scene that has places**: give the new parts none. The old ones stay where they are, though a name may move to make room. To try a change before saving it, get the scene, change it in a file, and check and render that file.
 - Columns go to the right and rows go down. In a view with solid parts, columns go down to the right and rows down to the left. `tall.change: { "<id>": { "nudge": [0, 20], "bend": "y" } }` changes something in the tall version alone. The tall version is narrow and its words are bigger, so if something is in the way there, try a shorter word first: `"tall": { "change": { "<arrow id>": { "label": "answer" } } }`.
 - Arrows go from one part to another, and `label` says what they carry. If one turns a corner, `bend` is "x" (along the row first) or "y". `via: [[2, 0], [2, 3]]` sends it through those cells instead.

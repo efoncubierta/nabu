@@ -197,7 +197,7 @@
       },
       "Check": {
         "type": "object",
-        "properties": {"ok": {"type": "boolean"}, "problems": {"type": "array", "items": {"$ref": "#/components/schemas/Problem"}}, "fix": {"type": "array", "description": "A JSON Patch that was tried. It clears what is marked as fixed and brings nothing new", "items": {"type": "object"}}, "left": {"type": "integer"}, "scene": {"type": "object"}, "placed": {"type": "array", "description": "The parts that had no place and got one", "items": {"type": "string"}}}
+        "properties": {"ok": {"type": "boolean"}, "problems": {"type": "array", "items": {"$ref": "#/components/schemas/Problem"}}, "fix": {"type": "array", "description": "A JSON Patch that was tried. It clears what is marked as fixed and brings nothing new", "items": {"type": "object"}}, "left": {"type": "integer"}, "scene": {"type": "object", "description": "With the fix in it, if that was asked for, or in the newest format, if it was in an older one. A fix is a patch for this one"}, "upgraded": {"type": "integer", "description": "The format it was in, if that is an older one"}, "placed": {"type": "array", "description": "The parts that had no place and got one", "items": {"type": "string"}}}
       },
       "Project": {
         "type": "object",

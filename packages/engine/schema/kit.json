@@ -209,6 +209,14 @@
   "OwnKit": {
    "additionalProperties": false,
    "properties": {
+    "$schema": {
+     "type": "string"
+    },
+    "nabu": {
+     "type": "number",
+     "const": 1,
+     "description": "The format this is written in. Without it, it is 1, the first one"
+    },
     "about": {
      "description": "What it is for, in a sentence or two.",
      "type": "string"
@@ -274,9 +282,6 @@
      },
      "description": "The same texts in other languages, by language code. A project gets the ones of its own language.",
      "type": "object"
-    },
-    "$schema": {
-     "type": "string"
     }
    },
    "required": [

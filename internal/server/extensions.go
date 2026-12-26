@@ -21,6 +21,7 @@ type matter struct {
 	id        string
 	kind      string
 	content   json.RawMessage
+	from      int                     // the format it was sent in, if that is an older one
 	documents map[string]api.Document // that it uses, and that those use
 }
 

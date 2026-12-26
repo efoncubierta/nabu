@@ -21,7 +21,7 @@ For a kind of document, a kind of files, or a rule that Nabu doesn't have, witho
 - `exports`: `id`, `title`, `about`, and `of`, the kinds it is made from. `"with": ["material"]` also gives the files that Nabu makes for a web page: scenes, pictures and style. `style` is possible here too.
 - `replaces`: what it takes the place of, such as `["export/video"]`.
 
-A document of your kind says so: `"kind": "glossary"`. From the format, Nabu understands `$ref`, `type`, `const`, `enum`, `anyOf`, `properties`, `required`, `additionalProperties`, `items`, `minItems` and `maxItems`. Check the rest yourself.
+A document of your kind says so: `"kind": "glossary"`. Nabu's own number for the format, `nabu`, is not for it: if yours may change one day, give it a number of its own. From the format, Nabu understands `$ref`, `type`, `const`, `enum`, `anyOf`, `properties`, `required`, `additionalProperties`, `items`, `minItems` and `maxItems`. Check the rest yourself.
 
 ## The code
 

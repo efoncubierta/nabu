@@ -182,7 +182,7 @@ func (s *Server) shownStyle(w http.ResponseWriter, r *http.Request) {
 			func() (all []api.Document, err error) {
 				for _, kind := range s.with.Names() {
 					var about struct{ ID string }
-					if e := s.engine.Example(style, kind); e != nil && json.Unmarshal(e, &about) == nil {
+					if e := s.engine.Example(ctx, style, kind); e != nil && json.Unmarshal(e, &about) == nil {
 						all = append(all, api.Document{ID: about.ID, Kind: kind})
 						examples[about.ID] = e
 					}

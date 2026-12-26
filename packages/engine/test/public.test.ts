@@ -11,7 +11,7 @@ const kit: any = nabu.connect({ ...raw, films: {} }, { [scene.id]: scene }), fil
 const [first, second] = scene.nodes, names = { [first.id]: '1' };
 
 test('What others may use has not lost anything', () => {
-  assert.deepEqual(Object.keys(nabu).sort(), ['T', 'WORDS', 'clamp', 'clip', 'connect', 'decks', 'dress', 'drawn', 'dye', 'ease', 'esc', 'f1', 'joinKits', 'langOf', 'player', 'rect', 'renamed', 'size', 'slides', 'speaker', 'stillOf', 'svg', 'tokens', 'v', 'wide', 'wordsIn'].sort());
+  assert.deepEqual(Object.keys(nabu).sort(), ['FORMAT', 'T', 'WORDS', 'bare', 'clamp', 'clip', 'connect', 'current', 'decks', 'dress', 'drawn', 'dye', 'ease', 'esc', 'f1', 'joinKits', 'langOf', 'player', 'rect', 'renamed', 'size', 'slides', 'speaker', 'stillOf', 'svg', 'tokens', 'v', 'wide', 'wordsIn'].sort());
 });
 
 test('One drawing of a style has a name for who cannot see it, or none if it says nothing new', () => {

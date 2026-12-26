@@ -23,6 +23,8 @@ import (
 type Store struct {
 	db *sql.DB
 	pg bool
+	// Current brings a document or a kit to the format of today when it is read. What is kept stays as it was saved.
+	Current func(context.Context, json.RawMessage) (json.RawMessage, error)
 }
 
 // Each entry is applied once, in order. Never change one that has been released: add another.
@@ -332,7 +334,10 @@ func (s *Workspace) Document(ctx context.Context, project, id string, revision i
 		}
 		return d, missing("document", id)
 	}
-	d.Content = json.RawMessage(body)
+	if err != nil {
+		return d, err
+	}
+	d.Content, err = s.current(ctx, body)
 	return d, err
 }
 
@@ -418,6 +423,14 @@ func (s *Workspace) save(ctx context.Context, what, id string, base int, gone bo
 	return next, err
 }
 
+// current is where everything that was saved is read.
+func (s *Workspace) current(ctx context.Context, body string) (json.RawMessage, error) {
+	if s.Current == nil {
+		return json.RawMessage(body), nil
+	}
+	return s.Current(ctx, json.RawMessage(body))
+}
+
 // Kits lists the kits, without the contents.
 func (s *Workspace) Kits(ctx context.Context) ([]api.Kit, error) {
 	rows, err := s.db.QueryContext(ctx, s.q(`SELECT id, title, about, base, problems, revision, updated FROM kits WHERE workspace = ? AND removed = 0 ORDER BY id`), s.id)
@@ -451,7 +464,9 @@ func (s *Workspace) Kit(ctx context.Context, id string, revision int) (k api.Kit
 	if err != nil {
 		return k, err
 	}
-	k.Content = json.RawMessage(body)
+	if k.Content, err = s.current(ctx, body); err != nil {
+		return k, err
+	}
 	return k, json.Unmarshal(k.Content, &struct{ Base *string }{&k.Base})
 }
 

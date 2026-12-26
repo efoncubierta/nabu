@@ -90,10 +90,11 @@ type CheckRequest struct {
 type CheckResponse struct {
 	OK       bool            `json:"ok"`
 	Problems []Problem       `json:"problems"`
-	Fix      []Change        `json:"fix,omitempty"`    // a JSON Patch that was tried: it clears what is marked as fixed, and brings nothing new
-	Left     int             `json:"left"`             // how many problems stay after the fix
-	Placed   []string        `json:"placed,omitempty"` // the parts that had no place and got one
-	Scene    json.RawMessage `json:"scene,omitempty"`
+	Fix      []Change        `json:"fix,omitempty"`      // a JSON Patch that was tried: it clears what is marked as fixed, and brings nothing new
+	Left     int             `json:"left"`               // how many problems stay after the fix
+	Placed   []string        `json:"placed,omitempty"`   // the parts that had no place and got one
+	Scene    json.RawMessage `json:"scene,omitempty"`    // with the fix in it, if that was asked for, or in the newest format, if it was in an older one
+	Upgraded int             `json:"upgraded,omitempty"` // the format it was in, if that is an older one
 }
 
 // RenderRequest asks for a picture of a scene, or for what is in it, in words.

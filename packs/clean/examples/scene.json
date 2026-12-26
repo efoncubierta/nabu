@@ -1,4 +1,5 @@
 {
+  "nabu": 1,
   "id": "one-description",
   "alt": "Somebody asks an agent for a picture. The agent writes a description. Nabu checks it, and sends it back if something is wrong. If it is right, Nabu draws it.",
   "nodes": [

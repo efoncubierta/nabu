@@ -1,6 +1,6 @@
 # 0015: An engine that keeps nothing, and workspaces on top
 
-**Accepted**, 26 December 2026, by the owner. Steps 1 to 3 are built. It changes [0009](0009-keeping.md), which stays for the workspaces only, and replaces the services and the hooks of [0014](0014-extensions.md).
+**Accepted**, 26 December 2026, by the owner. All its steps are built. It changes [0009](0009-keeping.md), which stays for the workspaces only, and replaces the services and the hooks of [0014](0014-extensions.md).
 
 **Why.** Two kinds of people use Nabu, and they need opposite things.
 
@@ -48,7 +48,7 @@
 2. Workspaces, as a layer of its own that can be turned off. What is saved today moves to `default`. Built.
 3. A trial: the example and one real extension, inside the page. It worked, and the services of 0014 are gone: see below.
 4. For newcomers: a page that shows the kits, their parts and the examples, and backgrounds as data. Built: see below, and [0016](0016-backgrounds.md).
-5. A version of the format in every document, and a way to bring old ones up to date, before the first release.
+5. A version of the format in every document, and a way to bring old ones up to date, before the first release. Built: see [0019](0019-versions-of-the-format.md).
 
 **The trial.** The example, and an extension of another program with two kinds of document, a rule, two exports and about 1,000 lines of its own.
 

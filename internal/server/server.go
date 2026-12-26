@@ -54,6 +54,12 @@ const biggest = 8 << 20 // of a request, in bytes. A complete one has every kit 
 func New(source fs.FS, folder, data string, db *store.Store, files *exports.Files, token, version string, with *extend.Set) *Server {
 	s := &Server{Token: token, Folder: folder, Version: version, Catalogue: true, source: source, store: db, with: with, fine: map[[32]byte]bool{}}
 	s.engine = engine.New(source, folder, with.Files()...)
+	if db != nil {
+		db.Current = func(ctx context.Context, content json.RawMessage) (json.RawMessage, error) {
+			content, _, err := s.engine.Current(ctx, content)
+			return content, err
+		}
+	}
 	with.Run = s.inside
 	s.exports = exports.New(s.engine, source, filepath.Join(data, "making"), files)
 	s.exports.Check = s.checkWork
@@ -273,7 +279,7 @@ func (s *Server) about(ctx context.Context, q api.StyleRequest) (any, error) {
 			return nil, err
 		}
 		out["how"] = string(how)
-		if example := s.engine.Example(q.Style, kind.ID); example != nil {
+		if example := s.engine.Example(ctx, q.Style, kind.ID); example != nil {
 			out["example"] = example
 		}
 	}
@@ -316,7 +322,12 @@ func (s *Server) which(r *http.Request, q api.Which) (m matter, err error) {
 		return m, &api.Error{Status: 400, Code: "no-scene", Message: "send a scene, or name a project and a document in it"}
 	}
 	ctx := r.Context()
-	m = matter{content: q.Scene, kind: s.with.KindOf(q.Scene)}
+	if sent {
+		if q.Scene, m.from, err = s.engine.Current(ctx, q.Scene); err != nil {
+			return m, err
+		}
+	}
+	m.content, m.kind = q.Scene, s.with.KindOf(q.Scene)
 	var about struct{ ID, Base, Lang string }
 	if sent {
 		json.Unmarshal(q.Scene, &about)
@@ -366,7 +377,10 @@ func (s *Server) which(r *http.Request, q api.Which) (m matter, err error) {
 	if err != nil {
 		return m, err
 	}
-	return s.in(ctx, p, look, id, content, uses)
+	from := m.from
+	m, err = s.in(ctx, p, look, id, content, uses)
+	m.from = from
+	return m, err
 }
 
 // used are the documents that came with a request, for the one that uses them.
@@ -402,9 +416,13 @@ func (s *Server) look(ctx context.Context, m matter, fix bool) (a api.CheckRespo
 			Doc json.RawMessage
 		}
 		err = s.engine.Ask(ctx, m.look, "check", &it, nil, m.content, m.scenes())
-		if a = it.CheckResponse; fix {
+		if a = it.CheckResponse; fix || m.from > 0 {
+			a.Scene = m.content // the fix is a patch for this one, and not for the one in an older format
+		}
+		if fix {
 			a.Scene = it.Doc
 		}
+		a.Upgraded = m.from
 	}
 	if err != nil {
 		return a, err

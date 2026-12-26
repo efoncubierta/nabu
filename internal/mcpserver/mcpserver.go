@@ -125,7 +125,7 @@ func New(connect Connect, version string) *mcp.Server {
 				return c.Describe(ctx, q)
 			})
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "check", Annotations: reads, Description: "Finds everything wrong with a scene or board, wide and tall, at every step. If small moves can clear some of it, `fix` is a JSON Patch that was tried, and `left` is what stays."},
+	mcp.AddTool(s, &mcp.Tool{Name: "check", Annotations: reads, Description: "Finds everything wrong with a scene or board, wide and tall, at every step. If small moves can clear some of it, `fix` is a JSON Patch that was tried, and `left` is what stays. Something written in an older format comes back in the newest one as `scene`, and the patch is for that."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in checkInput) (*mcp.CallToolResult, any, error) {
 			return ask(ctx, connect, func(c *api.Client) (any, error) {
 				w, err := in.which()

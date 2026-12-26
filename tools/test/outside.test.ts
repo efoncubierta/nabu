@@ -22,8 +22,9 @@ test('a project outside this repository builds with a pack from here', async () 
     assert.match(site(project)['kit.js'], /"play":"Ver"/);
     // The same scene as JSON, which is data and says what is wrong with it.
     const tiny = { id: 'json', alt: 'Llueve', nodes: [{ id: 'a', kind: 'rain', at: [0, 0] }], tall: { at: { a: [0, 0] } } }, file = join(folder, 'scenes/json.json');
-    writeFileSync(file, JSON.stringify({ $schema: 'scene.json', ...tiny })); assert.deepEqual((await loadProject(folder)).scenes.json, tiny);
+    writeFileSync(file, JSON.stringify({ $schema: 'scene.json', nabu: 1, ...tiny })); assert.deepEqual((await loadProject(folder)).scenes.json, tiny);
     writeFileSync(file, JSON.stringify({ ...tiny, nodez: [] })); await assert.rejects(loadProject(folder), /json\.json is not a scene:\n.*can't have nodez; did you mean nodes\?/);
+    writeFileSync(file, JSON.stringify({ nabu: 99, ...tiny })); await assert.rejects(loadProject(folder), /json\.json: .*format 99/);
     writeFileSync(file, '{ "id": '); await assert.rejects(loadProject(folder), /json\.json: /); rmSync(file);
     writeFileSync(join(folder, 'scenes/tiny.json'), JSON.stringify({ ...tiny, id: 'tiny' })); await assert.rejects(loadProject(folder), /scenes\/tiny is there twice/); rmSync(join(folder, 'scenes/tiny.json'));
     // The command works on the folder it is run from, and writes there.

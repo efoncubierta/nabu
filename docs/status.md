@@ -8,6 +8,7 @@
 - **Motions**: a step can have things fade, slide, grow or be drawn, and each style does it in its own way. [Why](decisions/0018-motions.md).
 - **One API**, with a command and an MCP server on top. A request can bring everything it needs, so nothing has to be saved.
 - **Workspaces**: projects and kits with their versions, in SQLite or PostgreSQL. Each one is a closed room, and all of them can be turned off. [How](runbooks/run-a-server.md#for-a-program-around-nabu).
+- **Versions of the format**: every document says which one it is written in, and an old one is brought up to date when it is read. [Why](decisions/0019-versions-of-the-format.md).
 - **Finished files** go to a folder, or to a bucket of S3, Google or Azure, which several servers can share. [How](runbooks/finished-files.md).
 - **The catalogue**: `nabu catalogue` opens a page to look at every workspace, with its projects, kits and styles. It only reads. [How](runbooks/run-a-server.md#look-at-what-is-in-it).
 - **The player**, to show materials in any web page.
@@ -22,10 +23,9 @@
 
 The engine comes first: whatever is built with Nabu waits for it.
 
-1. **The last step of [0015](decisions/0015-engine-and-workspaces.md)**: a version in every document, and a way to bring old ones up to date.
-2. **Try the design system**: an agent that has only read it makes a kit, and we look at the drawings.
-3. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
-4. **The first release**: a licence, a package and an image.
+1. **Try the design system**: an agent that has only read it makes a kit, and we look at the drawings.
+2. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
+3. **The first release**: a licence, a package and an image.
 
 ## Known, and not done
 
@@ -42,6 +42,7 @@ The engine comes first: whatever is built with Nabu waits for it.
 - The design system doesn't show boards of maths or the seven layouts of a slide.
 - Boards and slides have no `motion`: their items appear in one way each.
 - In a tall film, a background with a pattern or a tint ends where the drawing does, and plain paper goes on above and below.
+- The format is still at 1, so bringing something up to date was only tried with a format 2 made up in the tests.
 - Your own pictures in a scene: not started.
 
 ## To be decided by the owner

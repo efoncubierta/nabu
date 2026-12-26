@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { read, root } from '../../../tools/lib.ts';
 import { open } from '../../../tools/open.ts';
 import { loadProject } from '../../../tools/project.ts';
+import { FORMAT } from '../src/version.ts';
 import { FORMATS, schema } from '../../../tools/schemas.ts';
 import { apply } from '../src/problems.ts';
 import { shape } from '../src/shape.ts';
@@ -14,6 +15,7 @@ const project = await loadProject(join(root, 'projects/little-science')), { kit 
 
 test('the schemas follow the types', { skip: !existsSync(join(root, 'node_modules/.bin/ts-json-schema-generator')) && 'needs npm install' }, () => {
   for (const [name, type] of Object.entries(FORMATS)) assert.equal(read(`packages/engine/schema/${name}.json`), schema(type), `run npm run schemas: ${name} changed`);
+  assert.equal(JSON.parse(read('packages/engine/schema/format.json')), FORMAT, 'run npm run schemas');
 });
 
 test('every scene and deck there is follows its format, and so do the examples', () => {

@@ -312,6 +312,14 @@
   "Board": {
    "additionalProperties": false,
    "properties": {
+    "$schema": {
+     "type": "string"
+    },
+    "nabu": {
+     "type": "number",
+     "const": 1,
+     "description": "The format this is written in. Without it, it is 1, the first one"
+    },
     "alt": {
      "type": "string"
     },
@@ -414,9 +422,6 @@
      "$ref": "#/definitions/Values"
     },
     "view": {
-     "type": "string"
-    },
-    "$schema": {
      "type": "string"
     }
    },

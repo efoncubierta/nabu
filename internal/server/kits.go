@@ -24,7 +24,7 @@ func absent(err error) bool {
 }
 
 // starters are the kits in files: those of the folder it works on first, then those of the extensions, and then the ones that come with Nabu.
-func (s *Server) starters() ([]api.Kit, error) {
+func (s *Server) starters(ctx context.Context) ([]api.Kit, error) {
 	out := []api.Kit{}
 	for _, root := range append(append([]fs.FS{os.DirFS(s.Folder)}, s.with.Files()...), s.source) {
 		files, err := fs.Glob(root, "kits/*.json")
@@ -39,6 +39,9 @@ func (s *Server) starters() ([]api.Kit, error) {
 			b, err := fs.ReadFile(root, f)
 			if err != nil {
 				return nil, err
+			}
+			if now, _, err := s.engine.Current(ctx, b); err == nil { // one that is too new is refused when somebody uses it, and not all the others with it
+				b = now
 			}
 			k := api.Kit{Starter: true}
 			if json.Unmarshal(b, &k) == nil && k.ID == id {
@@ -60,12 +63,14 @@ func (s *Server) findKit(ctx context.Context, id string, revision int) (api.Kit,
 	if err == nil || !absent(err) || revision > 0 {
 		return k, err
 	}
-	all, bad := s.starters()
+	all, bad := s.starters(ctx)
 	if bad != nil {
 		return k, bad
 	}
 	if i := slices.IndexFunc(all, func(k api.Kit) bool { return k.ID == id }); i >= 0 {
-		return all[i], nil
+		k = all[i]
+		k.Content, _, err = s.engine.Current(ctx, k.Content)
+		return k, err
 	}
 	return k, err
 }
@@ -98,7 +103,7 @@ func (s *Server) allKits(ctx context.Context) ([]api.Kit, error) {
 			return nil, err
 		}
 	}
-	more, err := s.starters()
+	more, err := s.starters(ctx)
 	for _, k := range more {
 		if !slices.ContainsFunc(out, func(o api.Kit) bool { return o.ID == k.ID }) {
 			k.Content = nil
@@ -175,26 +180,29 @@ func (s *Server) adopt(ctx context.Context, style string) (string, error) {
 	return s.engine.Pin(look)
 }
 
-// readKit reads what a kit says about itself.
-func (s *Server) readKit(content json.RawMessage) (k api.Kit, err error) {
+// readKit reads what a kit says about itself, in the newest format, and says which one it was in if that is older.
+func (s *Server) readKit(ctx context.Context, content json.RawMessage) (k api.Kit, from int, err error) {
+	if content, from, err = s.engine.Current(ctx, content); err != nil {
+		return k, 0, err
+	}
 	if err := json.Unmarshal(content, &struct {
 		ID, Title, About, Base *string
 	}{&k.ID, &k.Title, &k.About, &k.Base}); err != nil {
-		return k, bad("not-json", "the content is not a kit: %s", err)
+		return k, 0, bad("not-json", "the content is not a kit: %s", err)
 	}
 	if !projectName.MatchString(k.ID) {
-		return k, bad("bad-name", "a kit's id has small letters, numbers and dashes, such as my-garden, and %q does not", k.ID)
+		return k, 0, bad("bad-name", "a kit's id has small letters, numbers and dashes, such as my-garden, and %q does not", k.ID)
 	}
 	if s.engine.IsStyle(k.ID) {
-		return k, bad("bad-name", "there is a style called %s, so a kit needs another name", k.ID)
+		return k, 0, bad("bad-name", "there is a style called %s, so a kit needs another name", k.ID)
 	}
 	if !s.engine.IsStyle(k.Base) {
-		return k, bad("no-such-base", "base is the style that draws the kit, and there is none called %q", k.Base)
+		return k, 0, bad("no-such-base", "base is the style that draws the kit, and there is none called %q", k.Base)
 	}
 	var small bytes.Buffer
 	err = json.Compact(&small, content)
 	k.Content = small.Bytes()
-	return k, err
+	return k, from, err
 }
 
 func (s *Server) saveKit(r *http.Request) (any, error) {
@@ -225,7 +233,7 @@ func (s *Server) saveKit(r *http.Request) (any, error) {
 	if !json.Valid(q.Content) {
 		return nil, bad("not-json", "the content is not JSON")
 	}
-	k, err := s.readKit(q.Content)
+	k, from, err := s.readKit(ctx, q.Content)
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +247,7 @@ func (s *Server) saveKit(r *http.Request) (any, error) {
 	if err := undrawable(id, a.Problems); err != nil {
 		return nil, err
 	}
-	k.Problems = len(a.Problems)
+	k.Problems, a.Upgraded = len(a.Problems), from
 	n := 0
 	if was, err := db.Kit(ctx, id, 0); err == nil && bytes.Equal(was.Content, k.Content) {
 		n = was.Revision // nothing changed, so installing a kit again does no harm

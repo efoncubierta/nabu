@@ -52,7 +52,7 @@ func (s *Server) lookOf(ctx context.Context, p api.Project) (engine.Look, error)
 
 // sentKit reads a kit in a request, by the same rules as one that is saved. The same one comes again and again, so what was fine is remembered.
 func (s *Server) sentKit(ctx context.Context, content json.RawMessage) (api.Kit, error) {
-	k, err := s.readKit(content)
+	k, _, err := s.readKit(ctx, content)
 	if err != nil {
 		return k, err
 	}
@@ -79,17 +79,20 @@ func (s *Server) sentKit(ctx context.Context, content json.RawMessage) (api.Kit,
 	return k, nil
 }
 
-// document reads what is to be saved, or was sent in place of something saved.
-func (s *Server) read(content json.RawMessage) (d api.Document, err error) {
+// read is for what is to be saved, or was sent in place of something saved. It comes back in the newest format, and with the one it was in if that is older.
+func (s *Server) read(ctx context.Context, content json.RawMessage) (d api.Document, from int, err error) {
+	if content, from, err = s.engine.Current(ctx, content); err != nil {
+		return d, 0, err
+	}
 	var about struct{ ID, Title, Alt string }
 	if err := json.Unmarshal(content, &about); err != nil {
-		return d, bad("not-json", "the content is not a scene, a board or a deck: %s", err)
+		return d, 0, bad("not-json", "the content is not a scene, a board or a deck: %s", err)
 	}
 	d = api.Document{ID: about.ID, Kind: s.with.KindOf(content), About: cmp.Or(about.Alt, about.Title), Content: content}
 	if utf8.RuneCountInString(d.About) > 160 {
 		d.About = string([]rune(d.About)[:159]) + "…"
 	}
-	return d, nil
+	return d, from, nil
 }
 
 // sent reads documents in a request. They are used as if they were saved, so the same is asked of them: that they can be
@@ -97,7 +100,7 @@ func (s *Server) read(content json.RawMessage) (d api.Document, err error) {
 func (s *Server) sent(ctx context.Context, look engine.Look, contents []json.RawMessage) ([]api.Document, error) {
 	all, seen, scenes := []api.Document{}, map[string]bool{}, map[string]json.RawMessage{}
 	for _, content := range contents {
-		d, err := s.read(content)
+		d, _, err := s.read(ctx, content)
 		if err != nil {
 			return nil, err
 		}

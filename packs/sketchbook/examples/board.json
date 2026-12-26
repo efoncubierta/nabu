@@ -1,4 +1,5 @@
 {
+  "nabu": 1,
   "id": "numbers/bath",
   "alt": "Minutes across, litres each minute up. The tap gives ten litres each minute, a flat line. The ground under it for three minutes is thirty litres. With the tap half closed it is only fifteen. Wait twice as long and the ground is lower and longer, and it is thirty again.",
   "background": "squares",

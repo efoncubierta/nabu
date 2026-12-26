@@ -7,6 +7,7 @@ import { type Words } from '../packages/engine/src/player.ts';
 import { type AnyScene } from '../packages/engine/src/index.ts';
 import { type Schema, shape } from '../packages/engine/src/shape.ts';
 import { tokens } from '../packages/engine/src/tokens.ts';
+import { bare, current } from '../packages/engine/src/version.ts';
 import { read, root, workspace } from './lib.ts';
 
 export type Piece = { name: string; group: string; width: number; height: number; subtitle: string; about: string };
@@ -34,7 +35,8 @@ function packFolder(project: string, pack: string): string {
 /** A scene, board or deck kept as JSON, the same file that the API takes. Nothing in it runs, so what is wrong is said here. */
 function fromJson<A>(file: string, kind: string): A {
   let doc; try { doc = JSON.parse(text(file)); } catch (e) { throw new Error(`${file}: ${(e as Error).message}`); }
-  const { $schema, ...it } = doc, format = kind === 'decks' ? 'deck' : 'items' in it ? 'board' : 'scene';
+  try { doc = current(doc); } catch (e) { throw new Error(`${file}: ${(e as Error).message}`); }
+  const it = bare(doc).rest as any, format = kind === 'decks' ? 'deck' : 'items' in it ? 'board' : 'scene';
   const wrong = shape(JSON.parse(read(`packages/engine/schema/${format}.json`)) as Schema, it);
   if (wrong.length) throw new Error(`${file} is not a ${format}:\n${wrong.map(p => `  ${p.message}`).join('\n')}`);
   return it as A;

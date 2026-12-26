@@ -226,14 +226,14 @@ func (s *Server) save(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := s.read(q.Content)
+	d, from, err := s.read(ctx, q.Content)
 	if err != nil {
 		return nil, err
 	}
 	if d.ID != id {
 		return nil, bad("wrong-id", "the content has the id %q, and it is being saved as %s", d.ID, id)
 	}
-	m, err := s.in(ctx, p, look, id, q.Content, nil)
+	m, err := s.in(ctx, p, look, id, d.Content, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +241,7 @@ func (s *Server) save(r *http.Request) (any, error) {
 		return nil, bad("wrong-kind", "a kit is not kept in a project. Save it as a kit, and give it to the project in its style")
 	}
 	var small bytes.Buffer
-	if err := json.Compact(&small, q.Content); err != nil {
+	if err := json.Compact(&small, d.Content); err != nil {
 		return nil, err
 	}
 	m.content = small.Bytes()
@@ -261,7 +261,7 @@ func (s *Server) save(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.Placed = done.Placed
+	a.Placed, a.Upgraded = done.Placed, from
 	if err := undrawable(id, a.Problems); err != nil {
 		return nil, err
 	}

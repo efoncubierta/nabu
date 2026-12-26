@@ -40,6 +40,14 @@
    "additionalProperties": false,
    "description": "Part and Arrow are the kinds a style pack offers. A pack narrows them, so an editor can suggest them.",
    "properties": {
+    "$schema": {
+     "type": "string"
+    },
+    "nabu": {
+     "type": "number",
+     "const": 1,
+     "description": "The format this is written in. Without it, it is 1, the first one"
+    },
     "alt": {
      "description": "What the picture says, for people who can't see it.",
      "type": "string"
@@ -131,9 +139,6 @@
     },
     "view": {
      "description": "One of the views of the style. Its first one by default.",
-     "type": "string"
-    },
-    "$schema": {
      "type": "string"
     }
    },

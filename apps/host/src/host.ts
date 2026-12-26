@@ -9,13 +9,13 @@ import { type OwnKit, dress, dye, join, kitProblems, lookalikes, misfit, told } 
 import { T, esc, rect, svg } from '../../../packages/engine/src/draw.ts';
 import type { View } from '../../../packages/engine/src/style.ts';
 import { tokens } from '../../../packages/engine/src/tokens.ts';
+import { type Kind, bare, kindOf } from '../../../packages/engine/src/version.ts';
 import { type Translation, langOf } from '../../../packages/engine/src/words.ts';
 
 /**
  * What the server asks of the engine. It runs in a page of headless Chrome, with one style, one language and any kits.
  * Everything that comes in and goes out is JSON.
  */
-export type Kind = 'scene' | 'board' | 'deck' | 'kit';
 /** What a page draws with, besides its style. words are the style's own translations. */
 export interface With { kits?: OwnKit[]; lang?: string; words?: Record<string, Translation> | null }
 export interface Look { lang?: string; step?: number; tall?: boolean; caption?: boolean; theme?: 'light' | 'dark'; }
@@ -32,8 +32,6 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   // The colours of a kit that is only being looked at.
   const trial = document.createElement('style'); document.head.append(trial);
 
-  /** A scene has nodes, a board has items, a deck has slides, and a kit has a base. */
-  const kindOf = (d: Doc): Kind => { const has = (k: string) => d && typeof d === 'object' && k in d; return has('base') ? 'kit' : has('items') ? 'board' : has('slides') ? 'deck' : 'scene'; };
   const roles = [...new Set([...Object.values(style.parts).map(p => p[1]), ...style.roles ?? []])];
 
   /** A kit may count on colours that only the style it was made with has. */
@@ -71,14 +69,14 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   function settle(d: Doc): Doc {
     if (kindOf(d) !== 'scene' || !loose(d as any as Loose)) return d;
     const key = JSON.stringify(d), known = settled.get(key); if (known) return known;
-    const { $schema, ...s } = d, ours = !s.nodes.some((n: Doc) => n.at) && !s.tall?.at; let out: Doc = kit.placed(s);
+    const { head, rest: s } = bare(d), ours = !s.nodes.some((n: Doc) => n.at) && !s.tall?.at; let out: Doc = kit.placed(s);
     if (ours) {
       let { doc, left } = kit.repair(out);
       // Whoever didn't ask for a view gets the main one of the style, unless another one is clearer.
       if (left && !s.view) for (const view of Object.keys(style.views).slice(1)) if (s.background === undefined || s.background === 'plain' || style.views[view].backgrounds.includes(s.background)) { const other = kit.repair(kit.placed({ ...s, view })); if (other.left < left) ({ doc, left } = other); }
       out = doc;
     }
-    if ($schema) out = { $schema, ...out };
+    out = { ...head, ...out };
     if (settled.size > 20) settled.delete(settled.keys().next().value!);
     settled.set(key, out); return out;
   }
@@ -90,7 +88,7 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
     return out;
   }
   const homeless = (d: Doc): string[] => kindOf(d) === 'scene' ? d.nodes.filter((n: Doc) => !n.at || !d.tall?.at?.[n.id]).map((n: Doc) => n.id) : [];
-  const strip = (d: Doc): AnyScene => { const { $schema, ...rest } = settle(d); return rest as AnyScene; };
+  const strip = (d: Doc): AnyScene => { return bare(settle(d)).rest as any as AnyScene; };
   /** Everything wrong with a scene, and a fix that has been tried. The format first: nothing else makes sense until that is right. */
   function check(d: Doc, scenes?: Scenes): { problems: Problem[]; fix: Change[]; left: number; doc: Doc; placed?: string[] } {
     const alone = (problems: Problem[]) => ({ problems, fix: [], left: problems.length, doc: d }), wrong = shape(formats[kindOf(d)], d); if (wrong.length) return alone(wrong);
@@ -98,7 +96,7 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
     if (kindOf(d) === 'kit') return alone(kitProblems(d as OwnKit, style, source));
     if (kindOf(d) === 'deck') return alone(talk(scenes).findings(strip(d) as any).map(({ message: m, fits }) => { const [, n] = m.match(/^slide (\d+): /) ?? []; return { code: fits ? 'slide' : 'meaning', path: n ? `/slides/${+n - 1}` : '', message: m }; }));
     // Some mistakes only show when a sum is worked out.
-    try { const { $schema } = d, out = kit.repair(strip(d)), same = mixed(d); return { ...out, problems: [...out.problems, ...same], left: out.left + same.length, fix: [...changes(d, settle(d)), ...out.fix], doc: $schema ? { $schema, ...out.doc } : out.doc, placed: homeless(d) }; } catch (e) { return alone([{ code: 'meaning', path: '', message: (e as Error).message }]); }
+    try { const { head } = bare(d), out = kit.repair(strip(d)), same = mixed(d); return { ...out, problems: [...out.problems, ...same], left: out.left + same.length, fix: [...changes(d, settle(d)), ...out.fix], doc: { ...head, ...out.doc }, placed: homeless(d) }; } catch (e) { return alone([{ code: 'meaning', path: '', message: (e as Error).message }]); }
   }
   /** Colours from two kits, or two sections of one, that a viewer would mix up. */
   function mixed(d: Doc): Problem[] {

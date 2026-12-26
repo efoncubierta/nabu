@@ -55,6 +55,7 @@ Nabu makes diagrams, animations, slides and video from one description: one engi
 - The engine keeps nothing and never looks anything up: what it needs comes in the request. What is saved is reached only through `saved` in `internal/server/workspaces.go`, so that no workspace can see another.
 - A browser never gets the token. The catalogue has a key of its own, and only asks what is in `readable`, in `internal/server/catalogue.go`: nothing that changes or makes anything goes there.
 - Everything Nabu can do is a request to the API. `internal/cli` and `internal/mcpserver` hold no rules.
+- A document that was saved has to keep opening. A change that old ones don't fit needs an entry in `UPGRADES`, in `packages/engine/src/version.ts`: see `docs/runbooks/change-the-format.md`.
 - A material that was made has to keep working. If its files change, change `Format` and what the player reads, together.
 - `cmd/nabu` stays light: never import the engine, Chrome, esbuild or the root package there.
 - `packages/engine/src/public.ts` is what other programs may use. Nothing leaves it, or changes its meaning, without a decision.

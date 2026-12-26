@@ -1,6 +1,7 @@
 A kit is parts, colours and backgrounds of your own, to put on a style. It is data: you say which shapes a part has, and the style draws them with its own pen. A project can have several: `clean,software,my-kit`.
 
 - `base` is the style it was made with, and the one it gets if nobody names another. The style's own parts stay, and yours are added. One of yours with the same id takes the place of the style's. If two kits share an id, the first keeps it and the other gets its kit's name in front: `business-card`.
+- `"nabu": 1` at the top is the version of the format. Write it, so that this still opens when the format changes.
 - For a kit that goes on every style, use only its own colours, `page` and `ink`, and look at it with `-style` and each one. `by`, `licence` and `home` say whose it is, what others may do with it and where it lives.
 - **A part is a small drawing** from back to front, inside x -74 to 74 and y -52 to 50. 0, 0 is the middle, y goes down, and the part stands on y 50. Use all the room: beside other parts, a small drawing looks lost.
 - Shapes: `shape` (a closed outline through points), `circle` (one radius, or two for an oval), `box` (by its middle and size) and `line` (open, `thin` for details). `smooth: true` makes a curve of the points. `mirror: true` draws the shape again on the other side of x 0: half a leaf is enough.

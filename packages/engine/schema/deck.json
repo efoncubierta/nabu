@@ -120,6 +120,14 @@
   "Deck<string>": {
    "additionalProperties": false,
    "properties": {
+    "$schema": {
+     "type": "string"
+    },
+    "nabu": {
+     "type": "number",
+     "const": 1,
+     "description": "The format this is written in. Without it, it is 1, the first one"
+    },
     "id": {
      "type": "string"
     },
@@ -146,9 +154,6 @@
      "type": "array"
     },
     "title": {
-     "type": "string"
-    },
-    "$schema": {
      "type": "string"
     }
    },

@@ -1,6 +1,7 @@
 A deck is a talk: slides that play a scene of the project one step at a time, or show words in one of the style's layouts.
 
 - `{ "scene": "water/the-water-cycle" }` plays a scene. `from` and `to` choose its steps. The scene has to be saved in the same project first.
+- `"nabu": 1` at the top is the version of the format. Write it, so that this still opens when the format changes.
 - Layouts with words: `title`, `section`, `statement`, `points` (up to a few short ones, which arrive one at a time) and `close`. `part` draws one part of the style beside them.
 - `code` shows code, and then one mark at a time with what to say about it. `compare` puts two options side by side.
 - A stop is a moment where the talk waits: every step of a scene, every point, every mark, every option. `notes` is one text for the slide, or a list with one for each stop.

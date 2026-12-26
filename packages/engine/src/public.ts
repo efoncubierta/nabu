@@ -20,6 +20,9 @@ export { type Deck, type Show, type Slide, decks } from './deck.ts';
 export { T, clamp, ease, esc, f1, rect, svg, v } from './draw.ts';
 export { size, wide } from './boxes.ts';
 
+/** Documents that were kept. current brings one up to date, and bare takes off what is about its file, before it is drawn. */
+export { FORMAT, bare, current } from './version.ts';
+
 /** Telling what is wrong, and in which language. */
 export type { Problem } from './problems.ts';
 export { langOf, wordsIn } from './words.ts';

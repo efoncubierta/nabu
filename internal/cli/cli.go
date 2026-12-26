@@ -400,7 +400,7 @@ func (c *command) check(args []string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if fix && len(a.Fix) > 0 {
+	if fix && (len(a.Fix) > 0 || a.Upgraded > 0) {
 		var b bytes.Buffer
 		if err := json.Indent(&b, a.Scene, "", "  "); err != nil {
 			return 0, err
@@ -414,6 +414,13 @@ func (c *command) check(args []string) (int, error) {
 		if err != nil {
 			return 0, err
 		}
+	}
+	if a.Upgraded > 0 && !c.json && !(fix && rest[0] == "-") {
+		how := "it works, and nabu check -fix writes it in the newest one"
+		if fix {
+			how = "the file has the newest one now"
+		}
+		fmt.Fprintf(c.out, "it was written in format %d; %s\n", a.Upgraded, how)
 	}
 	if len(a.Placed) > 0 && !c.json && !(fix && rest[0] == "-") {
 		how := "nabu check -fix writes them down, and saving does too"

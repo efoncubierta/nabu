@@ -142,13 +142,16 @@ func (e *Engine) Styles() ([]nabuapi.Style, error) {
 }
 
 // Example is a finished scene or board in a style, if it has one.
-func (e *Engine) Example(style, kind string) json.RawMessage {
+func (e *Engine) Example(ctx context.Context, style, kind string) json.RawMessage {
 	pack, err := e.pack(style)
 	if err != nil {
 		return nil
 	}
 	b, err := fs.ReadFile(pack, "examples/"+kind+".json")
 	if err != nil {
+		return nil
+	}
+	if b, _, err = e.Current(ctx, b); err != nil {
 		return nil
 	}
 	return b
