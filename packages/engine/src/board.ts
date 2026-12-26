@@ -5,7 +5,7 @@ import { type P3, behind, corners, heightAt, look, patches, survey } from './spa
 import type { DialState, Thing, Viewer } from './player.ts';
 import type { FrameOptions } from './scene.ts';
 import { type Code, type Finding, said } from './problems.ts';
-import type { Style } from './style.ts';
+import type { Motion, Style } from './style.ts';
 
 /**
  * Boards: maths described as data. Equations, axes, curves, vectors and grids, tied to a few
@@ -59,6 +59,8 @@ export interface BoardStep {
   set?: Record<string, Num>;
   /** New equations, by id. Terms with the same id move to their new place. */
   write?: Record<string, Maths>;
+  /** How what this step shows or hides does it. Leave it out for most: lines are drawn, bars grow and equations fade, because of what they are. With draw and grow, what lies on axes still comes along its own way. */
+  motion?: Motion;
   hold?: number;
 }
 /** A value that viewers can move with a slider. Pictures and video never show it. */
@@ -85,9 +87,11 @@ export interface Board {
   tall: Record<string, { at?: At; size?: At | number; /** Moves its label there, instead of the nudge of the wide version. */ nudge?: At }>;
 }
 
-type Plan = { end: number; beats: { from: number; rest: number; name?: string; say: string[] }[]; on: Record<string, Track>; dim: Record<string, Track>; values: Record<string, Track>; writes: { id: string; t: number; to: Maths }[] };
+type Plan = { end: number; beats: { from: number; rest: number; name?: string; say: string[] }[]; on: Record<string, Track>; dim: Record<string, Track>; values: Record<string, Track>; writes: { id: string; t: number; to: Maths }[]; motions: { id: string; t: number; motion?: Motion }[] };
 /** How much is left of something behind a hill. */
 const GHOST = .3;
+/** What comes along its own way, for each motion that lets it. Everything else is brought in whole by the style. */
+const LINES = ['axes', 'curve', 'line', 'path', 'arc', 'vector', 'area'], ALONG: Record<Motion, string[]> = { draw: LINES, grow: [...LINES, 'bars', 'surface'], fade: [], slide: [] };
 const ORDER = { axes: 0, space: 0, line: 2.5, path: 2.5, surface: 1.6, grid: 1, area: 1.5, bars: 2, curve: 2, arc: 2, vector: 3, dot: 4, equation: 5 };
 
 export function board(style: Style) {
@@ -156,7 +160,7 @@ export function board(style: Style) {
   function plan(s: Board): Plan {
     const old = plans.get(s); if (old) return old;
     const wrong = validate(s); if (wrong.length) throw new Error(`Scene ${s.id}: ${wrong.join('; ')}`);
-    const p: Plan = { end: 0, beats: [], on: {}, dim: {}, values: {}, writes: [] }, first = new Map<string, 'show' | 'hide'>();
+    const p: Plan = { end: 0, beats: [], on: {}, dim: {}, values: {}, writes: [], motions: [] }, first = new Map<string, 'show' | 'hide'>();
     for (const q of s.steps) { for (const id of q.show ?? []) if (!first.has(id)) first.set(id, 'show'); for (const id of q.hide ?? []) if (!first.has(id)) first.set(id, 'hide'); }
     const vis: Record<string, boolean> = {};
     for (const { id } of s.items) { vis[id] = first.get(id) !== 'show'; p.on[id] = { start: vis[id] ? 1 : 0, keys: [] }; p.dim[id] = { start: 0, keys: [] }; }
@@ -165,9 +169,10 @@ export function board(style: Style) {
     s.steps.forEach((q, i) => {
       const from = t; let at = from + (i ? .2 : .3);
       const gone = (q.hide ?? []).filter(id => vis[id]), fresh = (q.show ?? []).filter(id => !vis[id]);
-      for (const id of gone) { vis[id] = false; p.on[id].keys.push({ t: at, dur: M.fall, to: 0 }); } if (gone.length) at += M.fall;
-      const long = (id: string) => ['curve', 'grid', 'bars', 'area', 'surface', 'path'].includes(s.items.find(x => x.id === id)!.kind) ? M.change : M.grow;
-      for (const id of fresh) { vis[id] = true; p.on[id].keys.push({ t: at, dur: long(id), to: 1 }); at += long(id) * .8; }
+      const fall = q.motion === 'draw' ? M.grow : M.fall, how = (id: string) => p.motions.push({ id, t: at, motion: q.motion });
+      for (const id of gone) { vis[id] = false; how(id); p.on[id].keys.push({ t: at, dur: fall, to: 0 }); } if (gone.length) at += fall;
+      const long = (id: string) => { const { kind } = s.items.find(x => x.id === id)!; return ['curve', 'grid', 'bars', 'area', 'surface', 'path'].includes(kind) && (!q.motion || ALONG[q.motion].includes(kind)) ? M.change : M.grow; };
+      for (const id of fresh) { vis[id] = true; how(id); p.on[id].keys.push({ t: at, dur: long(id), to: 1 }); at += long(id) * .8; }
       const old = scope(s.functions, now), set = Object.entries(q.set ?? {}).map(([k, n]) => [k, num(n, old)] as const).filter(([k, n]) => now[k] !== n), write = Object.entries(q.write ?? {});
       for (const [k, n] of set) { now[k] = n; p.values[k].keys.push({ t: at, dur: M.change, to: n }); }
       for (const [id, to] of write) p.writes.push({ id, t: at, to });
@@ -181,9 +186,10 @@ export function board(style: Style) {
     p.end = t; plans.set(s, p); return p;
   }
 
-  type State = { on: Record<string, number>; dim: Record<string, number>; v: Scope; eq: Record<string, { a: Maths; b: Maths; k: number }> };
+  type State = { on: Record<string, number>; dim: Record<string, number>; v: Scope; eq: Record<string, { a: Maths; b: Maths; k: number }>; motion: Record<string, Motion | undefined> };
   function stateAt(s: Board, t: number, moved: Record<string, number> = {}): State {
-    const p = plan(s), all = (r: Record<string, Track>) => Object.fromEntries(Object.entries(r).map(([k, x]) => [k, track(x, t)])), st: State = { on: all(p.on), dim: all(p.dim), v: scope(s.functions, { ...all(p.values), ...within(s, moved) }), eq: {} };
+    const p = plan(s), all = (r: Record<string, Track>) => Object.fromEntries(Object.entries(r).map(([k, x]) => [k, track(x, t)])), st: State = { on: all(p.on), dim: all(p.dim), v: scope(s.functions, { ...all(p.values), ...within(s, moved) }), eq: {}, motion: {} };
+    for (const m of p.motions) if (t > m.t) st.motion[m.id] = m.motion;
     for (const i of s.items) if (i.kind === 'equation') st.eq[i.id] = { a: i.is, b: i.is, k: 1 };
     for (const w of p.writes) if (t > w.t) st.eq[w.id] = { a: st.eq[w.id].b, b: w.to, k: ease((t - w.t) / M.change) };
     return st;
@@ -233,19 +239,21 @@ export function board(style: Style) {
       return [[i.id, { i, tilt, ...look([i.x, i.y, i.z], at, z, { turn: num(i.turn ?? 30, v), tilt, lens: num(i.lens ?? .1, v) }) }] as const];
     }));
     const three = (p: Spot) => p.map(n => num(n, v)) as P3;
-    // Ground comes up out of the floor.
-    const grounds = s.items.flatMap(i => { const f = i.kind === 'surface' && st.on[i.id] > 0 && spaces.get(i.on); return f ? [{ id: i.id, on: i.on, ...land(i as Surface, f.i, v, st.on[i.id]) }] : []; });
-    const hidden = (on: string, p: P3) => grounds.some(g => g.on === on && behind(g, spaces.get(on)!, p));
+    /** The motion of something that is on its way, if the style has to bring it in whole. */
+    const whole = (i: Item): Motion | undefined => { const m = st.motion[i.id]; return m && style.arrive && st.on[i.id] < 1 && !ALONG[m].includes(i.kind) ? m : undefined; };
+    // Ground comes up out of the floor. If it comes whole, it hides things little by little.
+    const grounds = s.items.flatMap(i => { const f = i.kind === 'surface' && st.on[i.id] > 0 && spaces.get(i.on); return f ? [{ id: i.id, on: i.on, there: whole(i) ? st.on[i.id] : 1, ...land(i as Surface, f.i, v, whole(i) ? 1 : st.on[i.id]) }] : []; });
+    const hidden = (on: string, p: P3) => Math.max(0, ...grounds.map(g => g.on === on && behind(g, spaces.get(on)!, p) ? g.there : 0));
     /** How much of a ball is behind a hill, from 0 to 1, so that it fades as it goes. */
-    const lost = (on: string, p: P3) => { const { x } = spaces.get(on)!.i, r = (x[1] - x[0]) * .04; return [0, .25, .5, .75, 1].filter(k => hidden(on, [p[0], p[1], p[2] + r * k])).length / 5; };
+    const lost = (on: string, p: P3) => { const { x } = spaces.get(on)!.i, r = (x[1] - x[0]) * .04; return [0, .25, .5, .75, 1].reduce((n, k) => n + hidden(on, [p[0], p[1], p[2] + r * k]), 0) / 5; };
     /** The floor, or the ground if there is some below a point. */
-    const under = (on: string, [x, y, z]: P3, floor: number) => Math.max(floor, ...grounds.flatMap(g => { const h = g.on === on ? heightAt(g, x, y) : undefined; return h !== undefined && h <= z + (g.x[1] - g.x[0]) * .02 ? [Math.min(h, z)] : []; }));
+    const under = (on: string, [x, y, z]: P3, floor: number) => Math.max(floor, ...grounds.flatMap(g => { const h = g.on === on ? heightAt(g, x, y) : undefined; return h !== undefined && h <= z + (g.x[1] - g.x[0]) * .02 ? [mixed(floor, Math.min(h, z), g.there)] : []; }));
     /** A line in a space, with the pieces behind a hill drawn faintly. */
     const through = (on: string, pts: P3[], draw: (l: P[]) => string) => {
       const page = pts.map(p => spaces.get(on)!.see(p).at); if (!grounds.some(g => g.on === on)) return draw(page);
-      const lost = pts.map(p => hidden(on, p)), runs: [boolean, P[]][] = []; let from = 0;
+      const lost = pts.map(p => hidden(on, p)), runs: [number, P[]][] = []; let from = 0;
       for (let k = 1; k <= pts.length; k++) if (k === pts.length || lost[k] !== lost[from]) { runs.push([lost[from], page.slice(from, Math.min(k + 1, pts.length))]); from = k; }
-      return runs.sort((a, b) => Number(b[0]) - Number(a[0])).filter(r => r[1].length > 1).map(([l, r]) => faded(l ? GHOST : 1, 0)(draw(r))).join('');
+      return runs.sort((a, b) => b[0] - a[0]).filter(r => r[1].length > 1).map(([l, r]) => faded(l ? mixed(1, GHOST, l) : 1, 0)(draw(r))).join('');
     };
     const bend = (id: string | undefined, [x, y]: P): P => { const g = s.items.find(i => i.id === id) as Grid | undefined; if (!g?.matrix) return [x, y]; const [[a, b], [c, d]] = g.matrix.map(r => r.map(n => num(n, v))); return [a * x + b * y, c * x + d * y]; };
     /** An equation or a label. middle is where on the page its middle, left or right end goes. */
@@ -272,7 +280,7 @@ export function board(style: Style) {
     const band = (ls: P[][]) => `<path d="${ls.map(l => dPath(l)).join('')}" fill="none" stroke="none" stroke-width="${tall ? 44 : 32}" pointer-events="stroke"/>`, block = (p: P[]) => `<path d="${dPath(p, null, true)}" fill="none" pointer-events="all"/>`;
 
     for (const i of s.items) {
-      const on = st.on[i.id]; if (on <= 0) continue;
+      const here = st.on[i.id], motion = whole(i), on = motion ? 1 : here, before = boxes.length; if (here <= 0) continue;
       const late = clamp(on * 2 - 1), soft = faded(on, 0), px = Z.label * 1.35;
       let art = '', area = '', order = ORDER[i.kind];
       const line = (what: string, ls: P[][]) => { for (const l of ls) boxes.push({ what, owner: i.id, kind: 'path', points: even(l, 6) }); area += band(ls); };
@@ -396,6 +404,10 @@ export function board(style: Style) {
           art += soft(B.dot(p, i.role)); const box: P[] = [[p[0] - r, p[1] - r], [p[0] + r, p[1] - r], [p[0] + r, p[1] + r], [p[0] - r, p[1] + r]];
           boxes.push({ what: `the dot ${i.id}`, owner: i.id, kind: 'solid', points: box }); area += block(box.map(q => [p[0] + (q[0] - p[0]) * 2, p[1] + (q[1] - p[1]) * 2])); name(i, p, [.7, -.7]);
         }
+      }
+      if (motion) {
+        const f = 'on' in i && frames.get(i.on), own = boxes.slice(before).flatMap(b => b.points), pts: P[] = own.length ? own : f ? [[f.x0, f.y0], [f.x1, f.y1]] : [[0, 0]], xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys);
+        art = style.arrive!(art, { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }, here, motion);
       }
       drawn.push([order, button(i, art, area)]);
     }

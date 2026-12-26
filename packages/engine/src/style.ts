@@ -37,6 +37,9 @@ export interface Board {
 /** How something appears, and leaves the same way back: fade where it is, slide in from the side, grow from small, or be drawn line by line. */
 export type Motion = 'fade' | 'slide' | 'grow' | 'draw';
 
+/** Where something is on the page: its left top corner and its size. */
+export interface Place { x: number; y: number; w: number; h: number }
+
 export interface View {
   /** True if parts stand on a floor and can hide what is behind them. False if the page is the floor. */
   solid: boolean;
@@ -72,7 +75,7 @@ export interface CodeLook extends Look {
 }
 /** lines is how many there are. aside is true if something will be said about them. */
 export type DrawCode = (o: { lines: number; aside: boolean; tall: boolean; sign?: string }) => CodeLook;
-export interface Side { name: Block; text: Block; /** The box, its parts and its verdict. */ art: string }
+export interface Side { name: Block; text: Block; /** The box, its parts and its verdict. */ art: string; /** Where the art is. Without it, a motion goes by the words. */ place?: Place }
 export type DrawCompare = (o: { sides: { parts: string[]; verdict?: 'yes' | 'no' }[]; tall: boolean; sign?: string }) => { art: string; title: Block; sides: Side[] };
 
 /** A part that is data, ready to be drawn: see kits.ts. */
@@ -104,6 +107,8 @@ export interface Style {
   boundary(corners: P[], depth?: number): string;
   /** The line from the words of a note to the part. */
   leader(from: P, to: P): string;
+  /** Brings in what is not a part, such as a curve, an equation or words on a slide. art is all of it, finished, and place is where it is. here goes from 0 to 1, and at 1 the art comes back as it was. Without this, a motion changes nothing on boards and slides. */
+  arrive?(art: string, place: Place, here: number, motion: Motion): string;
   /** The first view is the default. */
   views: Record<string, View>;
   /** Seconds. The same values as the motion tokens. */

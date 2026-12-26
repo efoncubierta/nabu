@@ -31,6 +31,8 @@ export const shift = (p: P[], fn: (i: number, n: number) => number): P[] => p.ma
 export const dPath = (p: P[], pr?: ((q: P) => P) | null, close?: boolean): string => 'M' + p.map(q => { const s = pr ? pr(q) : q; return f1(s[0]) + ' ' + f1(s[1]); }).join('L') + (close ? 'Z' : '');
 
 /* ---------- svg ---------- */
+/** Only what is left of x, as if the rest had yet to be written. The name of the edge says where it is, so two pictures on one page can't mix theirs up. */
+export const upTo = (art: string, x: number): string => { const n = f1(x), id = `up-to-${String(n).replace('.', '_')}`; return `<clipPath id="${id}"><path d="M-4000 -4000H${n}V4000H-4000Z"/></clipPath><g clip-path="url(#${id})">${art}</g>`; };
 export type TextOptions = { /** Font token, without font-. */ f?: string; s?: number; w?: number; c?: string; a?: string; halo?: string };
 export const svg = (w: number, h: number, label: string, body: string): string => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}">${body}</svg>`;
 export const T = (x: number, y: number, s: string, o: TextOptions = {}): string =>

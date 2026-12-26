@@ -5,7 +5,7 @@
 ## Built
 
 - **The engine**: scenes, maths boards, 3D, slides, video; wide and tall, light and dark; a checker, and places found automatically.
-- **Motions**: a step can have things fade, slide, grow or be drawn, and each style does it in its own way. [Why](decisions/0018-motions.md).
+- **Motions**: a step of a scene or a board, and a slide, can have things fade, slide, grow or be drawn, and each style does it in its own way. [Why](decisions/0018-motions.md), and [how boards and slides do it](decisions/0020-motions-on-boards-and-slides.md).
 - **One API**, with a command and an MCP server on top. A request can bring everything it needs, so nothing has to be saved.
 - **Workspaces**: projects and kits with their versions, in SQLite or PostgreSQL. Each one is a closed room, and all of them can be turned off. [How](runbooks/run-a-server.md#for-a-program-around-nabu).
 - **Versions of the format**: every document says which one it is written in, and an old one is brought up to date when it is read. [Why](decisions/0019-versions-of-the-format.md).
@@ -39,7 +39,7 @@ The engine comes first: whatever is built with Nabu waits for it.
 - Nothing says that an installed kit has a newer version at its address.
 - The two styles share only one arrow, so a scene that changes style may need others.
 - The design system doesn't show boards of maths or the seven layouts of a slide.
-- Boards and slides have no `motion`: their items appear in one way each.
+- One slide follows another without a motion, and what is drawn beside the words of a slide is there from the start.
 - In a tall film, a background with a pattern or a tint ends where the drawing does, and plain paper goes on above and below.
 - The format is still at 1, so bringing something up to date was only tried with a format 2 made up in the tests.
 - An agent made a good kit from the design system alone. What it stumbled on is [put right](../evals/README.md), and has not been tried again.

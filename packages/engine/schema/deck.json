@@ -53,6 +53,9 @@
      },
      "type": "array"
     },
+    "motion": {
+     "$ref": "#/definitions/Motion"
+    },
     "notes": {
      "anyOf": [
       {
@@ -84,6 +87,9 @@
     "layout": {
      "const": "compare",
      "type": "string"
+    },
+    "motion": {
+     "$ref": "#/definitions/Motion"
     },
     "notes": {
      "anyOf": [
@@ -167,6 +173,16 @@
   "DeckFile": {
    "$ref": "#/definitions/Deck%3Cstring%3E"
   },
+  "Motion": {
+   "description": "How something appears, and leaves the same way back: fade where it is, slide in from the side, grow from small, or be drawn line by line.",
+   "enum": [
+    "fade",
+    "slide",
+    "grow",
+    "draw"
+   ],
+   "type": "string"
+  },
   "Option<string>": {
    "additionalProperties": false,
    "properties": {
@@ -239,6 +255,9 @@
       "close"
      ],
      "type": "string"
+    },
+    "motion": {
+     "$ref": "#/definitions/Motion"
     },
     "notes": {
      "anyOf": [

@@ -137,6 +137,50 @@ test('the checker catches mistakes in a deck', () => {
   says({ layout: 'title', title: 'Donaudampfschifffahrtsgesellschaftskapitän' }, /is too long for the title/);
 });
 
+test('every style brings in what is not a part in the same four motions, and ends with it as it is', () => {
+  const box = { x: 100, y: 200, w: 300, h: 80 }, art = '<path d="M100 200L400 280"/>';
+  for (const [name, { style }] of Object.entries({ clean, sketchbook }) as [string, any][]) {
+    for (const m of MOTIONS) { assert.equal(style.arrive(art, box, 1, m), art, `${name}: ${m} leaves something behind`); assert.ok(!/NaN|undefined/.test(style.arrive(art, box, .01, m))); }
+    assert.equal(new Set(MOTIONS.map(m => style.arrive(art, box, .5, m))).size, 4, `${name}: two motions look the same`);
+  }
+});
+
+test('a step of a board says how its things come and go, and the picture it ends in is the same', async () => {
+  const it = (id: string, kind: string, on: string, more: object) => ({ id, kind, on, role: 'heat', name: id, about: id, ...more });
+  const every = { id: 'every', alt: 'One of each', values: { n: 2 }, tall: { flat: { at: [100, 200] }, deep: { at: [100, 600], size: [400, 300] }, sum: { at: [300, 560] } }, items: [
+    { id: 'flat', kind: 'axes', name: 'Axes', about: 'Both', at: [100, 250], size: [450, 350], x: [0, 10], y: [0, 10], ticks: [5, 5] }, { id: 'deep', kind: 'space', name: 'Space', about: 'Deep', at: [700, 250], size: [450, 350], x: [-2, 2], y: [-2, 2], z: [0, 2], labels: ['x', 'y', 'z'] },
+    { id: 'net', kind: 'grid', on: 'flat', name: 'Grid', about: 'Lines' }, it('under', 'area', 'flat', { y: 'x', label: 'A' }), it('bars', 'bars', 'flat', { names: ['a', 'b'], y: 'i', digits: 0 }), it('curve', 'curve', 'flat', { y: 'x', label: 'f' }), it('line', 'line', 'flat', { from: [0, 1], to: [5, 1] }), it('way', 'path', 'flat', { at: ['5 + cos(t)', '5 + sin(t)'], to: 6 }), it('arc', 'arc', 'flat', { from: 0, to: 1, radius: 3 }), it('arrow', 'vector', 'flat', { to: [4, 7], label: 'v' }), it('dot', 'dot', 'flat', { at: ['n', 8] }),
+    it('hill', 'surface', 'deep', { z: '2 * exp(-x^2 - y^2)' }), it('ball', 'dot', 'deep', { at: [0, 1.5, .2] }), it('wire', 'line', 'deep', { from: [-2, 1, .1], to: [2, 1, .1] }), it('pole', 'vector', 'deep', { to: [0, 0, 2] }), it('walk', 'path', 'deep', { at: ['cos(t)', 'sin(t)', .5], to: 6 }), { id: 'sum', kind: 'equation', name: 'Sum', about: 'Sum', at: [640, 220], is: 'n' }] } as any;
+  const ids = every.items.map((i: any) => i.id); every.steps = [{ show: ids.slice(0, 2) }, { show: ids.slice(2) }, { hide: ids.slice(2) }];
+  const boards = Object.entries({ every, ...(await loadProject(`${root}/projects/little-science`)).scenes }).filter(([, s]: any) => s.items) as [string, any][], kinds = new Set<string>();
+  for (const [id, s] of boards) { s.items.forEach((i: any) => kinds.add(i.kind)); const plain = kit.sceneFilm(s); for (const motion of MOTIONS) {
+    const own = { ...s, steps: s.steps.map((q: object) => ({ ...q, motion })) }, f = kit.sceneFilm(own);
+    assert.deepEqual(kit.checkScene(own), kit.checkScene(s)); for (const tall of [false, true]) f.beats.forEach((b: any, i: number) => assert.equal(f.frame(b.rest, tall), plain.frame(plain.beats[i].rest, tall), `${id}, ${motion}: step ${i + 1} ends in another picture`));
+    for (let t = 0; t < f.end; t += .13) assert.doesNotMatch(f.frame(t, false), /NaN|undefined/);
+  } }
+  assert.equal(kinds.size, 13, [...kinds].join());
+  // Only the step that asks, and only what it shows or hides.
+  const made = (motion?: string, kind: object = {}) => { const b: any = sums(kind); return kit.sceneFilm({ ...b, steps: [{ show: ['axes'] }, { show: ['dot'], motion }, { hide: ['dot'], motion }, { show: ['dot'] }] }); }, plain = made();
+  for (const motion of MOTIONS) { const f = made(motion), differs = (n: number) => [.35, .5, .65].some(t => f.frame(f.beats[n].from + t, false) !== plain.frame(plain.beats[n].from + t, false)); assert.deepEqual([0, 1, 2, 3].map(differs), [false, motion !== 'fade', motion !== 'fade', false], motion); }
+  // What has a way of its own is drawn or grows along it, unless it is asked to fade or slide: then it comes whole.
+  const half = (motion?: string) => { const f = made(motion, { kind: 'curve', at: undefined, y: 'x' }), d = f.frame(f.beats[1].from + .45, false).match(/<path d="M[^"]+"/g)!; return d.join('').length; };
+  assert.equal(half('draw'), half()); assert.equal(half('grow'), half()); assert.ok(half('fade') > half() * 1.2); 
+});
+
+test('a slide says how what arrives does so, or its words if nothing does', () => {
+  const film = (slide: object) => connect({ ...clean, films: {} } as any, {}, {}, { test: talk(slide) } as any).show('test').slides[0].film, mid = (f: any, n: number) => f.frame(f.beats[n].from + .2, false);
+  const slides: Record<string, object> = { points: { layout: 'points', title: 'Two', points: ['First', 'Second'] }, compare: { layout: 'compare', title: 'Two', sides: [{ name: 'One', text: 'It' }, { name: 'Other', text: 'That' }] }, code: { layout: 'code', title: 'Code', code: 'a\nb', marks: [{ lines: 1, say: 'Here' }, { lines: 2, say: 'There' }] }, title: { layout: 'title', title: 'Hello', text: 'You' } };
+  for (const [id, slide] of Object.entries(slides)) { const plain = film(slide); for (const motion of MOTIONS) {
+    const f = film({ ...slide, motion }), last = f.beats.length - 1; for (const tall of [false, true]) f.beats.forEach(b => assert.equal(f.frame(b.rest, tall), plain.frame(b.rest, tall), `${id}, ${motion}`));
+    assert.equal(mid(f, last) !== mid(plain, last), motion !== 'fade' || id === 'title', `${id}, ${motion}: on the way`);
+    if (id === 'code') for (let t = 0; t <= f.end; t += .02) assert.ok(!(/>Here</.test(f.frame(t, false)) && />There</.test(f.frame(t, false))), `both notes at ${t}`);
+  } }
+  assert.match(mid(film({ ...slides.points, motion: 'slide' }), 1), />Two</); // the title of a slide with points was there all the time
+  // A style that doesn't know them goes on as it was.
+  const older: any = { ...clean, style: { ...clean.style, arrive: undefined }, films: {} }, old = (slide: object) => connect(older, {}, {}, { test: talk(slide) } as any).show('test').slides[0].film;
+  assert.equal(mid(old({ ...slides.points, motion: 'grow' }), 1), mid(old(slides.points), 1));
+});
+
 test('a slide can play part of a scene, and points arrive one by one', () => {
   const small = connect({ ...kit, films: { ...kit.films } }, {}, {}, { test: talk({ scene: 'numbers/bath', from: 2, to: 3 }, { slides: [{ scene: 'numbers/bath', from: 2, to: 3 }, { layout: 'points', title: 'Two', points: ['First', 'Second'] }] }) });
   const { slides } = small.show('test'); assert.deepEqual(slides.map((s: any) => s.stops), [[1, 2], [0, 1]]);

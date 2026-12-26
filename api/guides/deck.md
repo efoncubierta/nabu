@@ -9,3 +9,4 @@ A deck is a talk: slides that play a scene of the project one step at a time, or
 - `title` is needed. `sign` is a short line at the foot of slides with words.
 - Titles are short: about 25 letters a line. If one doesn't fit, `check` says how many do.
 - The speaker reads the notes in the speaker view of a slides file, which has a button for it. They are only there if it is exported with notes.
+- `motion` on a slide with words, code or options says how what arrives does it: `fade`, `slide`, `grow` or `draw`. On a slide where nothing arrives, its words do. Without one, points and options fade in. Use one kind in the whole talk, and few times. A slide that plays a scene has the motions of its steps.

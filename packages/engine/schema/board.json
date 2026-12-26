@@ -455,6 +455,10 @@
     "hold": {
      "type": "number"
     },
+    "motion": {
+     "$ref": "#/definitions/Motion",
+     "description": "How what this step shows or hides does it. Leave it out for most: lines are drawn, bars grow and equations fade, because of what they are. With draw and grow, what lies on axes still comes along its own way."
+    },
     "name": {
      "type": "string"
     },
@@ -991,6 +995,16 @@
     }
    ],
    "description": "An equation as data. A string is symbols, with a space where there should be one. Give a term an id, and it moves to its new place when the equation is rewritten."
+  },
+  "Motion": {
+   "description": "How something appears, and leaves the same way back: fade where it is, slide in from the side, grow from small, or be drawn line by line.",
+   "enum": [
+    "fade",
+    "slide",
+    "grow",
+    "draw"
+   ],
+   "type": "string"
   },
   "Num": {
    "description": "A number, or a sum such as '1 / n' or 'cos(turn) * 2' that uses the values of the scene.",

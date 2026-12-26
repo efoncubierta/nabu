@@ -17,4 +17,4 @@
 **What follows.**
 
 - A style that doesn't know a motion uses its own way, so older ones still work.
-- Boards and slides don't have it. A curve is drawn and a number fades, because of what they are.
+- Boards and slides didn't have it at first. They do since [0020](0020-motions-on-boards-and-slides.md).

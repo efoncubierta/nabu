@@ -1,4 +1,4 @@
-import { T, clamp, dPath, f1, svg, v } from 'nabu/engine/draw.ts';
+import { T, clamp, dPath, f1, svg, upTo, v } from 'nabu/engine/draw.ts';
 import { mount } from 'nabu/engine/player.ts';
 import { PARTS, arrow, hand, own, ownPart, sketch } from './art.js';
 import { WIDTHS } from './widths.js';
@@ -88,7 +88,7 @@ const slides = {
     return { art: back(o), title: block(o.tall ? 40 : 64, o.tall ? 110 : 130, o.tall ? 52 : 64, o.tall ? 640 : 1152, o.tall ? 180 : 130, TITLE), sides: o.sides.map(({ parts, verdict: said }, i) => {
       const [x, y, w, h] = at(i), left = x + (said ? 96 : 28), n = parts.length;
       return { art: box(x, y, w, h, 'side' + i) + (said ? verdict(x + 52, y + 50, said === 'yes') : '') + parts.map((p, j) => sketch(p, x + w / 2 + (j - (n - 1) / 2) * w * .86 / Math.max(n, 2.4), o.tall ? y + 152 : y + 200, (o.tall ? [1.25, 1.2, 1.1] : [1.9, 1.5, 1.2])[n - 1])).join(''), name: block(left, y + 61, 34, x + w - 24 - left, y + 61, TITLE),
-        text: o.tall ? block(x + 28, y + 258, 31, w - 56, y + 304) : block(x, y + h + 54, 33, w, 640) };
+        place: { x, y, w, h }, text: o.tall ? block(x + 28, y + 258, 31, w - 56, y + 304) : block(x, y + h + 54, 33, w, 640) };
     }) };
   },
   title: plain, statement: plain, close: plain,
@@ -103,6 +103,14 @@ const style = {
   levels: { sun: 0, cloud: 0, rain: 0, mountain: 1, tree: 1, child: 1, river: 1, sea: 1, soil: 2 },
   arrows: { warms: { name: 'warms', room: 22 }, rises: { name: 'floats up', room: 20, goes: 'up' }, falls: { name: 'falls', room: 18, goes: 'down' }, flows: { name: 'flows', room: 20 } },
   boundary: (c, depth = 0) => `<path d="${dPath(hand([...c, c[0]], 'boundary', 2), null, true)}" fill="${v(depth % 2 ? 'bg' : 'raised')}" stroke="${v('ink')}" stroke-width="${v('line-edge')}" stroke-dasharray="14 9" stroke-linecap="round"/>`,
+  // Cut out, like the parts: pushed in by hand, or standing up from the paper. What is wide turns less.
+  arrive(art, { x, y, w, h }, here, motion) {
+    if (here >= 1) return art;
+    if (motion === 'draw') return upTo(art, x - 8 + (w + 16) * here);
+    const away = 1 - here, n = q => Math.round(q * 1000) / 1000, cx = f1(x + w / 2), cy = f1(y + h / 2), foot = f1(y + h);
+    const moved = motion === 'slide' ? ` transform="translate(${f1(-110 * away)} ${f1(10 * away)}) rotate(${n(-9 * Math.min(1, 140 / Math.max(1, w)) * away)} ${cx} ${cy})"` : motion === 'grow' ? ` transform="translate(${cx} ${foot}) scale(${n(1 - .4 * Math.min(1, 200 / Math.max(1, w)) * away)} ${n(.05 + .95 * here)}) translate(${-cx} ${-foot})"` : '';
+    return `<g${moved} opacity="${Math.round((motion === 'grow' ? Math.min(1, here * 4) : here) * 100) / 100}">${art}</g>`;
+  },
   leader(from, to) { return pen([from, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - 12], to], 'leader', 'line-edge') + `<circle cx="${f1(to[0])}" cy="${f1(to[1])}" r="5" fill="${v('bg')}" stroke="${v('ink')}" stroke-width="${v('line-edge')}"/>`; },
   letters: { name: { font: 'body', weight: 700, width: .6 }, label: { font: 'body', weight: 400, width: .56 }, say: { font: 'body', weight: 700, width: .6 }, note: { font: 'body', weight: 400, width: .56 }, maths: { font: 'body', weight: 400, width: .56, widths: WIDTHS, italic: false } }
 };

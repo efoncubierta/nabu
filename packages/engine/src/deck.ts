@@ -1,17 +1,18 @@
 import { size, letters, wide } from './boxes.ts';
 import { T, clamp, ease, esc, rect, svg } from './draw.ts';
 import type { Film } from './player.ts';
-import type { Block, Style } from './style.ts';
+import type { Block, Motion, Place, Style } from './style.ts';
 
 /**
  * Decks: slides described as data. A slide either plays a scene, one step at a time, or shows words
  * in one of the style's layouts. Both become films, so whatever plays them needs to know only films.
  */
 
+type Arriving = { /** How what arrives on the slide does so: its points, its marks or its options, or its words if it has none of those. Leave it out for most slides. Lines of code only fade, or are drawn. */ motion?: Motion };
 /** What the speaker reads. */
 type Notes = { /** What the speaker reads. One text for the slide, or one for each stop. */ notes?: string | string[] };
 export interface SceneSlide extends Notes { /** The id of a scene. */ scene: string; /** The first and last step to play, counting from 1. */ from?: number; to?: number }
-export interface WordSlide<Part extends string = string> extends Notes {
+export interface WordSlide<Part extends string = string> extends Notes, Arriving {
   layout: 'title' | 'section' | 'statement' | 'points' | 'close';
   /** Lines break by themselves. A line break in the title is kept in the wide version. */
   title: string; text?: string;
@@ -21,7 +22,7 @@ export interface WordSlide<Part extends string = string> extends Notes {
   part?: Part;
 }
 /** Code, and what to say about it: first all of it, then one mark at a time. */
-export interface CodeSlide extends Notes {
+export interface CodeSlide extends Notes, Arriving {
   layout: 'code'; title: string;
   /** Shared indentation is taken away, so it can be indented along with the deck. */
   code: string;
@@ -30,7 +31,7 @@ export interface CodeSlide extends Notes {
 }
 export interface Option<Part extends string = string> { name: string; text: string; /** Up to three. */ parts?: Part[]; /** Which one is right. Leave it out if that is up to the audience. */ verdict?: 'yes' | 'no' }
 /** Two options side by side. The second one arrives with a click. */
-export interface CompareSlide<Part extends string = string> extends Notes { layout: 'compare'; title: string; sides: [Option<Part>, Option<Part>] }
+export interface CompareSlide<Part extends string = string> extends Notes, Arriving { layout: 'compare'; title: string; sides: [Option<Part>, Option<Part>] }
 type Told<Part extends string = string> = WordSlide<Part> | CodeSlide | CompareSlide<Part>;
 export interface Deck<Part extends string = string> { id: string; title: string; /** A short line at the foot of slides with words. */ sign?: string; slides: (SceneSlide | Told<Part>)[] }
 
@@ -55,7 +56,7 @@ export function decks(style: Style, films: Record<string, Film>) {
   const linesOf = (m: { lines: number | [number, number] }): [number, number] => typeof m.lines === 'number' ? [m.lines, m.lines] : m.lines;
 
   /** Something on a slide: a block of words, or a drawing. It is there from one stop to another. */
-  type Piece = { what: string; from?: number; to?: number; art?: string; b?: Block; rows?: string[]; y?: number; colour?: string };
+  type Piece = { what: string; from?: number; to?: number; art?: string; b?: Block; rows?: string[]; y?: number; colour?: string; /** Where its art is. */ place?: Place; /** It belongs where it is, so it never moves. */ still?: boolean };
   const stopsOf = (s: Told): number => s.layout === 'code' ? 1 + (s.marks?.length ?? 0) : s.layout === 'compare' ? s.sides.length : Math.max(1, s.points?.length ?? 0);
 
   /** Everything on a slide, in the order it is drawn. */
@@ -66,18 +67,26 @@ export function decks(style: Style, films: Record<string, Film>) {
       return [{ what: 'the art', art: l.art }, title(l.title), { what: 'the code', b: l.text, rows, y: y0 }, ...(s.marks ?? []).flatMap((m, i): Piece[] => {
         const [a, z] = linesOf(m), one = { from: i + 1, to: i + 1 }, top = y0 + (a - 1) * gap - px * .35 - gap / 2, bottom = top + (z - a + 1) * gap, words = wrap(m.say, l.note);
         const middle = (top + bottom) / 2 + l.note.size * .35, y = l.beside ? Math.min(middle, l.note.floor - (words.length - 1) * l.note.gap) : l.note.at[1];
-        return [{ what: 'the band', ...one, art: l.band(top, bottom) }, { what: `lines ${a} to ${z}`, ...one, b: l.text, rows: rows.slice(a - 1, z), y: y0 + (a - 1) * gap, colour: l.marked }, { what: `what is said about line ${a}`, ...one, b: l.note, rows: words, y }];
+        return [{ what: 'the band', ...one, still: true, place: { x: l.text.at[0] - 20, y: top, w: l.text.room + 40, h: bottom - top }, art: l.band(top, bottom) }, { what: `lines ${a} to ${z}`, ...one, still: true, place: { x: l.text.at[0] - 20, y: top, w: l.text.room + 40, h: bottom - top }, b: l.text, rows: rows.slice(a - 1, z), y: y0 + (a - 1) * gap, colour: l.marked }, { what: `what is said about line ${a}`, ...one, b: l.note, rows: words, y }];
       })];
     }
     if (s.layout === 'compare') {
       const l = style.slides.compare({ sides: s.sides.map(({ parts = [], verdict }) => ({ parts, verdict })), tall, sign });
-      return [{ what: 'the art', art: l.art }, title(l.title), ...l.sides.flatMap((side, i): Piece[] => [{ what: 'the box', from: i, art: side.art }, { what: `the name of option ${i + 1}`, from: i, b: side.name, rows: wrap(s.sides[i].name, side.name), y: side.name.at[1] }, { what: `the text of option ${i + 1}`, from: i, b: side.text, rows: wrap(s.sides[i].text, side.text), y: side.text.at[1] }])];
+      return [{ what: 'the art', art: l.art }, title(l.title), ...l.sides.flatMap((side, i): Piece[] => [{ what: 'the box', from: i, art: side.art, place: side.place }, { what: `the name of option ${i + 1}`, from: i, b: side.name, rows: wrap(s.sides[i].name, side.name), y: side.name.at[1] }, { what: `the text of option ${i + 1}`, from: i, b: side.text, rows: wrap(s.sides[i].text, side.text), y: side.text.at[1] }])];
     }
     const l = style.slides[s.layout]({ part: s.part, count, tall, sign }), out: Piece[] = [{ what: 'the art', art: l.art }, title(l.title)];
     if (s.text) out.push({ what: 'the text', b: l.text, rows: wrap(s.text, l.text), y: l.text.at[1] });
     let y = l.text.at[1];
-    (s.points ?? []).forEach((p, i) => { const rows = wrap(p, l.text); out.push({ what: `point ${i + 1}`, from: i, art: l.mark?.([l.text.at[0], y], i + 1), b: l.text, rows, y }); y += rows.length * l.text.gap + l.text.size * .8; });
+    (s.points ?? []).forEach((p, i) => { const rows = wrap(p, l.text); out.push({ what: `point ${i + 1}`, from: i, art: l.mark?.([l.text.at[0], y], i + 1), b: l.text, rows, y, ...(l.mark && { place: { x: l.text.at[0] - l.text.size * 2.4, y: y - l.text.size, w: l.text.size, h: l.text.size * 1.2 } }) }); y += rows.length * l.text.gap + l.text.size * .8; });
     return out;
+  }
+
+  /** The least room that holds some pieces. */
+  function around(all: Piece[]): Place {
+    const each = all.flatMap(({ b, rows = [], y = 0, place }): Place[] => [...(place ? [place] : []), ...(b && rows.length ? [{ x: b.at[0], y: y - b.size, w: Math.max(...rows.map(r => wide(r, b.size, b.letters))), h: (rows.length - 1) * b.gap + b.size * 1.3 }] : [])]);
+    if (!each.length) return { x: 0, y: 0, w: 0, h: 0 };
+    const x = Math.min(...each.map(p => p.x)), y = Math.min(...each.map(p => p.y));
+    return { x, y, w: Math.max(...each.map(p => p.x + p.w)) - x, h: Math.max(...each.map(p => p.y + p.h)) - y };
   }
 
   /** What is new at each stop, in words. The first also has the title. */
@@ -92,10 +101,16 @@ export function decks(style: Style, films: Record<string, Film>) {
       frame(t, tall) {
         // What stays only for one stop waits until the last one has left, so their words never mix.
         const { W, H } = size(tall), part = (n: number) => clamp((t - n * beat) / style.motion.grow), come = (n: number) => ease(part(n)), after = (n: number) => ease((part(n) - .45) / .55), gone = (n: number) => ease(part(n) / .45);
-        return svg(W, H, alt, rect(0, 0, W, H, 'bg') + pieces(s, tall, count, sign).map(({ from, to, art = '', b, rows = [], y = 0, colour }) => {
+        const { motion } = s, arrive = motion && style.arrive, all = pieces(s, tall, count, sign), some = !all.some(p => p.from !== undefined);
+        // On a slide where nothing arrives, its words do.
+        if (arrive && some) for (const p of all) if (p.b) p.from = 0;
+        return svg(W, H, alt, rect(0, 0, W, H, 'bg') + all.map(piece => {
+          const { from, to, art = '', b, rows = [], y = 0, colour, still } = piece;
           const on = (from === undefined ? 1 : to === undefined ? come(from) : after(from)) * (to === undefined ? 1 : 1 - gone(to + 1)); if (on <= 0) return '';
-          const all = art + (b ? rows.map((r, i) => T(b.at[0], y + i * b.gap, esc(r), { f: b.letters.font, s: b.size, w: b.letters.weight, c: colour ?? b.colour })).join('') : '');
-          return on < 1 ? `<g opacity="${Math.round(on * 100) / 100}">${all}</g>` : all;
+          const made = art + (b ? rows.map((r, i) => T(b.at[0], y + i * b.gap, esc(r), { f: b.letters.font, s: b.size, w: b.letters.weight, c: colour ?? b.colour })).join('') : '');
+          // What comes at one stop comes as one thing, and the words of a slide each where they are.
+          if (arrive && from !== undefined) return arrive(made, around(still || some ? [piece] : all.filter(p => p.from === from && !p.still)), on, still && motion !== 'draw' ? 'fade' : motion);
+          return on < 1 ? `<g opacity="${Math.round(on * 100) / 100}">${made}</g>` : made;
         }).join(''));
       },
     };

@@ -1,4 +1,4 @@
-import { T, clamp, dPath, f1, svg, v } from 'nabu/engine/draw.ts';
+import { T, clamp, dPath, f1, svg, upTo, v } from 'nabu/engine/draw.ts';
 import { mount } from 'nabu/engine/player.ts';
 import { PARTS, arrow, draw, half, line, own } from './art.js';
 import { BOLD_WIDTHS, WIDTHS } from './widths.js';
@@ -67,7 +67,7 @@ const slides = {
     return { art: back(o), title: head(o, 54), sides: o.sides.map(({ parts, verdict: said }, i) => {
       const [x, y, w, h] = at(i), left = x + (said ? 84 : 28), n = parts.length;
       return { art: panel(x, y, w, h) + (said ? verdict(x + 47, y + 49, said === 'yes') : '') + parts.map((p, j) => draw(p, x + w / 2 + (j - (n - 1) / 2) * w * .86 / Math.max(n, 2.4), o.tall ? y + 152 : y + 200, (o.tall ? [1.25, 1.1, 1] : [1.9, 1.35, 1.1])[n - 1])).join(''), name: block(left, y + 60, 30, x + w - 24 - left, y + 60, BOLD),
-        text: o.tall ? block(x + 28, y + 262, 27, w - 56, y + 306) : { ...block(x, y + h + 54, 28, w, 640), colour: 'muted' } };
+        place: { x, y, w, h }, text: o.tall ? block(x + 28, y + 262, 27, w - 56, y + 306) : { ...block(x, y + h + 54, 28, w, 640), colour: 'muted' } };
     }) };
   },
   title: plain, statement: plain, close: plain,
@@ -81,6 +81,14 @@ const style = {
   parts: PARTS, own, arrow, motion: MOTION, views: { flat }, board, slides,
   arrows: { flows: { name: 'goes to', room: 16 }, answers: { name: 'answers', room: 16 }, needs: { name: 'needs', room: 16 }, becomes: { name: 'becomes', room: 20 } },
   boundary: (c, depth = 0) => { const xs = c.map(p => p[0]), ys = c.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys); return panel(x, y, Math.max(...xs) - x, Math.max(...ys) - y, depth % 2 ? 'bg' : 'raised', 'muted'); },
+  // The same as the parts do. What is wide opens a little less, so that it doesn't rush.
+  arrive(art, { x, y, w, h }, here, motion) {
+    if (here >= 1) return art;
+    if (motion === 'draw') return upTo(art, x - 6 + (w + 12) * here);
+    const away = 1 - here, cx = f1(x + w / 2), cy = f1(y + h / 2), size = Math.round((motion === 'grow' ? 1 - (w > 200 ? .5 : .9) * away : 1) * 1000) / 1000;
+    const moved = motion === 'slide' ? ` transform="translate(${f1(-90 * away)} 0)"` : motion === 'grow' ? ` transform="translate(${cx} ${cy}) scale(${size}) translate(${-cx} ${-cy})"` : '';
+    return `<g${moved} opacity="${Math.round((motion === 'grow' ? Math.min(1, here * 2) : here) * 100) / 100}">${art}</g>`;
+  },
   leader: (from, to) => line([from, to], 'line-edge', 'muted') + `<circle cx="${f1(to[0])}" cy="${f1(to[1])}" r="4" fill="${v('muted')}"/>`,
   letters: { name: BOLD, label: PLAIN, say: BOLD, note: PLAIN, maths: { ...PLAIN, italic: false } }
 };
