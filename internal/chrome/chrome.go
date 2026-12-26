@@ -241,7 +241,8 @@ func (c *Chrome) Closed(ctx context.Context, url string) (*Tab, error) {
 
 func (c *Chrome) blank(ctx context.Context, url string, size Size, own string) (*Tab, error) {
 	// In the background: a page that comes to the front makes Chrome draw the edges in the others in another way.
-	where := obj{"url": "about:blank", "background": true}
+	// Each in a window of its own: Debian's Chromium, the one in our image, never paints a tab that is behind another, and a picture of it never comes.
+	where := obj{"url": "about:blank", "background": true, "newWindow": true}
 	if own != "" {
 		where["browserContextId"] = own
 	}
