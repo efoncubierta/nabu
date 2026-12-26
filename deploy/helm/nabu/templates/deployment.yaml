@@ -1,23 +1,33 @@
 {{- $name := include "nabu.name" . }}
+{{- $many := gt (int .Values.replicas) 1 }}
 {{- $db := or .Values.database.url .Values.database.existingSecret }}
+{{- if and $many (not (and $db .Values.files.url)) }}
+{{- fail "more than one replica needs a database and files.url, because they share both" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ $name }}
   labels: {{- include "nabu.labels" . | nindent 4 }}
 spec:
-  # One, because an export is only known to the server that makes it.
-  replicas: 1
-  strategy: { type: Recreate }
+  replicas: {{ .Values.replicas }}
+  strategy: { type: {{ ternary "RollingUpdate" "Recreate" $many }} } # one with a volume has to let go of it first
   selector:
     matchLabels: {{- include "nabu.selector" . | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "nabu.labels" . | nindent 8 }}
+      labels:
+        {{- include "nabu.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       annotations:
         checksum/secret: {{ list .Values.token .Values.existingTokenSecret .Values.database | toJson | sha256sum }}
     spec:
       automountServiceAccountToken: false
+      {{- with .Values.serviceAccountName }}
+      serviceAccountName: {{ . }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -42,6 +52,9 @@ spec:
             - name: NABU_DATABASE
               valueFrom: { secretKeyRef: { name: {{ .Values.database.existingSecret | default (printf "%s-database" $name) }}, key: url } }
             {{- end }}
+            {{- with .Values.files.url }}
+            - { name: NABU_FILES, value: {{ . | quote }} }
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -64,7 +77,7 @@ spec:
         - name: tmp
           emptyDir: {}
         - name: data
-          {{- if .Values.persistence.enabled }}
+          {{- if and .Values.persistence.enabled (not $many) }}
           persistentVolumeClaim: { claimName: {{ .Values.persistence.existingClaim | default $name }} }
           {{- else }}
           emptyDir: {}

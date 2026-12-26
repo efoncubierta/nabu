@@ -99,7 +99,7 @@ func TestWhatTheKeyOfTheCatalogueOpens(t *testing.T) {
 		t.Errorf("the address of one workspace has it too: %d", a.StatusCode)
 	}
 
-	s := New(nabu.Files, t.TempDir(), t.TempDir(), nil, token, "test", extend.New())
+	s := New(nabu.Files, t.TempDir(), t.TempDir(), nil, storage(t), token, "test", extend.New())
 	defer s.Close()
 	s.Catalogue = false
 	h.Config.Handler = s.Handler()

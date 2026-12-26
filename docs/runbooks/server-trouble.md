@@ -10,6 +10,8 @@
 
 **`the database can't be used`**: check `NABU_DATABASE`, or that the data folder can be written. If it says it was made by a newer version, use that version.
 
+**`finished files can't be kept in …`**: the server tried to write there and could not. The message ends with what the cloud answered. See [finished files](finished-files.md).
+
 **A conflict when saving**: somebody saved after you read it. Read it again with `nabu get`, and make the change on that revision.
 
 **Old answers after a change**: a new build of `nabu-server` gets a new server by itself, and the old one stops after ten idle minutes. If you changed the engine but didn't build, set `NABU_SOURCE` to the checkout.

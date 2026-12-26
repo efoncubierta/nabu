@@ -35,7 +35,7 @@ func extended(t *testing.T, settings any) *api.Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(nabu.Files, t.TempDir(), data, db, token, "test", set)
+	s := New(nabu.Files, t.TempDir(), data, db, storage(t), token, "test", set)
 	h := httptest.NewServer(s.Handler())
 	t.Cleanup(func() { h.Close(); s.Close(); db.Close() })
 	return &api.Client{Base: h.URL, Token: token}

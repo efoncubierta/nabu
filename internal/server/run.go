@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/efoncubierta/nabu/internal/engine"
+	"github.com/efoncubierta/nabu/internal/exports"
 	"github.com/efoncubierta/nabu/internal/extend"
 	"github.com/efoncubierta/nabu/internal/local"
 	"github.com/efoncubierta/nabu/internal/store"
@@ -95,11 +96,16 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 		}
 		defer db.Close()
 	}
+	files, err := exports.OpenFiles(ctx, os.Getenv("NABU_FILES"), *data)
+	if err != nil {
+		return err
+	}
+	defer files.Close()
 	l, err := net.Listen("tcp", *listen)
 	if err != nil {
 		return err
 	}
-	s := New(source, folder, *data, db, token, version, with)
+	s := New(source, folder, *data, db, files, token, version, with)
 	s.Public, s.Catalogue = public, *page
 	defer s.Close()
 	at := "http://" + l.Addr().String()
@@ -123,6 +129,9 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 			fmt.Println("Projects are kept in PostgreSQL")
 		} else {
 			fmt.Println("Projects are kept in", filepath.Join(*data, "nabu.db"))
+		}
+		if os.Getenv("NABU_FILES") != "" {
+			fmt.Println("Finished files are in", files.Where)
 		}
 		if os.Getenv("NABU_TOKEN") == "" && public {
 			fmt.Println("The token to use it is in", filepath.Join(*data, "token"))

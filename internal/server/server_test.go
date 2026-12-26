@@ -18,6 +18,7 @@ import (
 	"github.com/efoncubierta/nabu/api"
 	"github.com/efoncubierta/nabu/internal/chrome"
 	"github.com/efoncubierta/nabu/internal/cli"
+	"github.com/efoncubierta/nabu/internal/exports"
 	"github.com/efoncubierta/nabu/internal/extend"
 	"github.com/efoncubierta/nabu/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -31,7 +32,7 @@ func start(t *testing.T) (*httptest.Server, *api.Client) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(nabu.Files, t.TempDir(), data, db, token, "test", extend.New())
+	s := New(nabu.Files, t.TempDir(), data, db, storage(t), token, "test", extend.New())
 	h := httptest.NewServer(s.Handler())
 	t.Cleanup(func() { h.Close(); s.Close(); db.Close() })
 	return h, &api.Client{Base: h.URL, Token: token}
@@ -56,7 +57,7 @@ func TestOpenAPIDescribesEveryRoute(t *testing.T) {
 			said = append(said, strings.ToUpper(m)+" "+path)
 		}
 	}
-	for route := range New(nabu.Files, "", "", nil, token, "", extend.New()).Routes() {
+	for route := range New(nabu.Files, "", "", nil, nil, token, "", extend.New()).Routes() {
 		real = append(real, strings.ReplaceAll(route, "...", ""))
 	}
 	slices.Sort(said)
@@ -198,4 +199,15 @@ func TestTheEngineKnowsNoWorkspaces(t *testing.T) {
 	if strings.Contains(string(out), "nabu/internal/store") {
 		t.Error("the engine depends on the store")
 	}
+}
+
+// storage is where a server of a test puts its finished files.
+func storage(t *testing.T) *exports.Files {
+	t.Helper()
+	f, err := exports.OpenFiles(t.Context(), "", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { f.Close() })
+	return f
 }

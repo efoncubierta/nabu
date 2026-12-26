@@ -130,7 +130,7 @@ func connect(ctx context.Context) (*api.Client, error) {
 	if err := os.MkdirAll(cache, 0o700); err != nil {
 		return nil, err
 	}
-	name := fmt.Sprintf("%x", sha256.Sum256([]byte(folder+"\x00"+os.Getenv("NABU_SOURCE")+"\x00"+data+"\x00"+os.Getenv("NABU_DATABASE"))))[:16]
+	name := fmt.Sprintf("%x", sha256.Sum256([]byte(folder+"\x00"+os.Getenv("NABU_SOURCE")+"\x00"+data+"\x00"+os.Getenv("NABU_DATABASE")+"\x00"+os.Getenv("NABU_FILES"))))[:16]
 	path, build := filepath.Join(cache, name+".json"), Build(program)
 	alive := func() *api.Client {
 		s, err := load(path)

@@ -33,7 +33,7 @@ func TestACompleteRequestNeedsNoStore(t *testing.T) {
 	if _, err := chrome.Find(""); err != nil {
 		t.Skip("needs Google Chrome")
 	}
-	s := New(nabu.Files, t.TempDir(), t.TempDir(), nil, token, "test", extend.New())
+	s := New(nabu.Files, t.TempDir(), t.TempDir(), nil, storage(t), token, "test", extend.New())
 	h := httptest.NewServer(s.Handler())
 	t.Cleanup(func() { h.Close(); s.Close() })
 	c, ctx := &api.Client{Base: h.URL, Token: token}, t.Context()

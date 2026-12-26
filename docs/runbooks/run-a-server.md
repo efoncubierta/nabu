@@ -34,6 +34,7 @@ It prints how to connect. `values.yaml` explains every option: ingress, database
 | `NABU_TOKEN` | Who has it can do everything. Without it, one is made in the data folder |
 | `NABU_DATA` | Folder for what is saved. `/data` in the image |
 | `NABU_DATABASE` | `postgres://user:password@host:5432/nabu`. Without it, SQLite in the data folder |
+| `NABU_FILES` | Where [finished files](finished-files.md) go: a folder, or a bucket of S3, Google or Azure. Without it, the data folder |
 | `NABU_WORKSPACES` | `off` keeps no projects or kits, and needs no database. Every request has to be complete |
 | `NABU_CATALOGUE` | `off` takes away the page to look at what is in the server |
 | `NABU_CONFIG` | File with the [extensions](make-an-extension.md). Without it there are none |

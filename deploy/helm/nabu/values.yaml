@@ -13,7 +13,18 @@ database:
   url: ""                 # postgres://user:password@host:5432/nabu
   existingSecret: ""      # or the name of a secret of yours, with a key called url
 
-# For the SQLite file and the exports of the last week.
+# Where finished files go: s3://…, gs://… or azblob://…. Empty keeps them on the volume. See docs/runbooks/finished-files.md.
+# Its keys go in extraEnv, from a secret, or the cloud gives them to serviceAccountName.
+files:
+  url: ""
+
+# More than one needs a database and files.url, and then the volume is not used.
+replicas: 1
+
+serviceAccountName: ""
+podLabels: {}
+
+# For the SQLite file, and finished files if they have no bucket.
 persistence:
   enabled: true
   size: 5Gi

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"regexp"
 	"slices"
@@ -19,8 +20,11 @@ import (
 	"github.com/efoncubierta/nabu/internal/extend"
 )
 
-// onDisk is an answer that is a file.
-type onDisk string
+// opened is an answer that is a file.
+type opened struct {
+	io.ReadSeekCloser
+	name string
+}
 
 var (
 	projectName  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
@@ -445,16 +449,19 @@ func (s *Server) begin(ctx context.Context, q api.ExportRequest, p api.Project, 
 
 func (s *Server) exported(r *http.Request) (any, error) {
 	room, _ := roomOf(r.Context())
-	return s.exports.Get(room, r.PathValue("export"))
+	return s.exports.Get(r.Context(), room, r.PathValue("export"))
 }
 
 func (s *Server) removeExport(r *http.Request) (any, error) {
 	room, _ := roomOf(r.Context())
-	return map[string]string{"removed": r.PathValue("export")}, s.exports.Remove(room, r.PathValue("export"))
+	return map[string]string{"removed": r.PathValue("export")}, s.exports.Remove(r.Context(), room, r.PathValue("export"))
 }
 
 func (s *Server) file(r *http.Request) (any, error) {
 	room, _ := roomOf(r.Context())
-	path, err := s.exports.File(room, r.PathValue("export"), r.PathValue("path"))
-	return onDisk(path), err
+	f, err := s.exports.File(r.Context(), room, r.PathValue("export"), r.PathValue("path"))
+	if err != nil {
+		return nil, err
+	}
+	return opened{f, r.PathValue("path")}, nil
 }

@@ -40,7 +40,7 @@ nabu view how
 nabu export how video -of one-description
 ```
 
-[The player](packages/player/README.md) puts a material in your own site, with two HTML elements. Projects are kept in SQLite, or in PostgreSQL if you have one. A program with many customers gives each one [a workspace](docs/runbooks/run-a-server.md#for-a-program-around-nabu), which the others can't see.
+[The player](packages/player/README.md) puts a material in your own site, with two HTML elements. Projects are kept in SQLite, or in PostgreSQL if you have one. Finished files go to a folder or to [a bucket](docs/runbooks/finished-files.md). A program with many customers gives each one [a workspace](docs/runbooks/run-a-server.md#for-a-program-around-nabu), which the others can't see.
 
 **Extensions** add to a server what Nabu doesn't have: kinds of document, exports, rules, kits and styles. Their code is JavaScript, and runs in a closed page inside Nabu: see [how to make one](docs/runbooks/make-an-extension.md).
 

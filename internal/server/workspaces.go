@@ -64,5 +64,5 @@ func (s *Server) removeWorkspace(r *http.Request) (any, error) {
 		return nil, err
 	}
 	id := r.PathValue("workspace")
-	return map[string]string{"removed": id}, errors.Join(s.store.Remove(r.Context(), id), s.exports.RemoveAll(id))
+	return map[string]string{"removed": id}, errors.Join(s.store.Remove(r.Context(), id), s.exports.RemoveAll(r.Context(), id))
 }

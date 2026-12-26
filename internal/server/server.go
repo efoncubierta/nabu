@@ -12,7 +12,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -51,12 +50,12 @@ type Server struct {
 
 const biggest = 8 << 20 // of a request, in bytes. A complete one has every kit and scene
 
-// New makes a server. Exports go to a folder in data. Without a store it has no workspaces, and keeps nothing else. Without extensions, with is extend.New().
-func New(source fs.FS, folder, data string, db *store.Store, token, version string, with *extend.Set) *Server {
+// New makes a server. Exports are made in a folder in data, and go to files when they are finished. Without a store it has no workspaces, and keeps nothing else. Without extensions, with is extend.New().
+func New(source fs.FS, folder, data string, db *store.Store, files *exports.Files, token, version string, with *extend.Set) *Server {
 	s := &Server{Token: token, Folder: folder, Version: version, Catalogue: true, source: source, store: db, with: with, fine: map[[32]byte]bool{}}
 	s.engine = engine.New(source, folder, with.Files()...)
 	with.Run = s.inside
-	s.exports = exports.New(s.engine, source, filepath.Join(data, "exports"))
+	s.exports = exports.New(s.engine, source, filepath.Join(data, "making"), files)
 	s.exports.Check = s.checkWork
 	s.last.Store(time.Now().UnixNano())
 	return s
@@ -125,15 +124,10 @@ func (s *Server) Handler() http.Handler {
 				fail(w, err)
 				return
 			}
-			if f, ok := out.(onDisk); ok {
+			if f, ok := out.(opened); ok {
+				defer f.Close()
 				w.Header().Set("X-Content-Type-Options", "nosniff")
-				b, err := os.Open(string(f))
-				if err != nil {
-					fail(w, err)
-					return
-				}
-				defer b.Close()
-				http.ServeContent(w, r, string(f), time.Time{}, b)
+				http.ServeContent(w, r, f.name, time.Time{}, f)
 				return
 			}
 			reply(w, 200, out)
