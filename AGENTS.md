@@ -54,6 +54,7 @@ Nabu makes diagrams, animations, slides and video from one description: one engi
 - What only one user of Nabu needs is an extension, not a change here: see `docs/runbooks/make-an-extension.md`. The core never names one, and what its code gets and gives only changes with `extend.Format`. It runs in `chrome.Closed`, and nothing may open that page to a network.
 - The engine keeps nothing and never looks anything up: what it needs comes in the request. What is saved is reached only through `saved` in `internal/server/workspaces.go`, so that no workspace can see another.
 - A browser never gets the token. The catalogue has a key of its own, and only asks what is in `readable`, in `internal/server/catalogue.go`: nothing that changes or makes anything goes there.
+- Other programs use Nabu from repositories of their own, which this one never names. A change that they would notice, in `public.ts`, the API, the guides, a kit, a style or a format, goes with its documents in the same commit: `README.md`, `api/guides` and `docs`. Say in the commit what they have to do, and tell the owner, so that it is carried to them.
 - Everything Nabu can do is a request to the API. `internal/cli` and `internal/mcpserver` hold no rules.
 - A document that was saved has to keep opening. A change that old ones don't fit needs an entry in `UPGRADES`, in `packages/engine/src/version.ts`: see `docs/runbooks/change-the-format.md`.
 - A material that was made has to keep working. If its files change, change `Format` and what the player reads, together.
