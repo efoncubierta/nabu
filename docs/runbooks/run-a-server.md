@@ -89,4 +89,14 @@ It opens a page with every workspace, and in each one its projects, kits and sty
 
 SQLite: `sqlite3 nabu.db ".backup copy.db"`, or stop the server and copy the data folder. Copying only `nabu.db` while it runs can miss the last changes. PostgreSQL: `pg_dump`. Exports don't need it.
 
+## Go from SQLite to PostgreSQL
+
+Stop the server, so that nothing is saved in between, and give it an empty database:
+
+```bash
+NABU_DATABASE=postgres://… nabu-server -copy ~/nabu-data
+```
+
+It copies every workspace, with its versions and their dates, compares both sides, and ends. If anything goes wrong, nothing is copied. The folder is only read, so it stays as a copy of that day. Doing it again changes nothing, and a database with other work in it is refused.
+
 **It worked if** `nabu projects` answers and what you saved is still there after a restart.

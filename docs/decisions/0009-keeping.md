@@ -18,5 +18,6 @@
 
 - The tables change with numbered steps that run when the server starts. A released one is never edited.
 - One server at a time makes exports, so the chart runs one. More would need a shared place for files.
+- Going from SQLite to PostgreSQL is `nabu-server -copy`, with every version and date: see [the runbook](../runbooks/run-a-server.md#go-from-sqlite-to-postgresql).
 - SQLite must be on a real disk, not on a network folder.
 - Work kept in git, as JSON or TypeScript, works with the older command. JSON files are what the server takes, so nothing has to be converted. `nabu json` writes them from TypeScript; there is no way back into TypeScript.

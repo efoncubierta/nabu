@@ -181,3 +181,70 @@ func TestTheFolderCanBeRelative(t *testing.T) {
 	}
 	s.Close()
 }
+
+// Going to another database brings every version, leaves the old one alone, and never mixes with other work.
+func TestCopy(t *testing.T) {
+	for name, where := range map[string]string{"SQLite": "", "PostgreSQL": os.Getenv("NABU_TEST_DATABASE")} {
+		t.Run(name, func(t *testing.T) {
+			ctx, folder := t.Context(), t.TempDir()
+			if name == "PostgreSQL" {
+				if where == "" {
+					t.Skip("needs NABU_TEST_DATABASE")
+				}
+				admin, err := Open(ctx, where, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer admin.Close()
+				if _, err := admin.db.Exec(`CREATE SCHEMA copied`); err != nil {
+					t.Fatal(err)
+				}
+				defer admin.db.Exec(`DROP SCHEMA copied CASCADE`)
+				where += "&search_path=copied"
+			}
+			from, err := Open(ctx, "", folder)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer from.Close() // it is open all the time, as when a server uses it
+			for _, one := range []string{
+				`INSERT INTO projects VALUES ('w', 'p', 'Año “nuevo”', 'clean', 'es', '', '2026-01-02T03:04:05Z')`, `INSERT INTO documents VALUES ('w', 'p', 'd', 'scene', '', 3, 2, 1, '2026-01-03T00:00:00Z')`,
+				`INSERT INTO revisions VALUES ('w', 'p', 'd', 1, '{"n":1}', '2026-01-02T00:00:00Z')`, `INSERT INTO revisions VALUES ('w', 'p', 'd', 2, '', '2026-01-03T00:00:00Z')`,
+				`INSERT INTO kits VALUES ('w', 'k', 'K', '', 'clean', 0, 1, 0, '2026-01-01T00:00:00Z')`, `INSERT INTO kit_revisions VALUES ('w', 'k', 1, '{"base":"clean"}', '2026-01-01T00:00:00Z')`,
+			} {
+				if _, err := from.db.Exec(one); err != nil {
+					t.Fatal(err)
+				}
+			}
+			to, err := Open(ctx, where, t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer to.Close()
+			for range 2 { // again, and nothing changes
+				if n, err := to.Copy(ctx, folder); n != 1 || err != nil {
+					t.Fatal(n, err)
+				}
+			}
+			w := to.In("w")
+			if d, err := w.Document(ctx, "p", "d", 1); err != nil || string(d.Content) != `{"n":1}` || d.Updated != "2026-01-02T00:00:00Z" || d.Problems != 3 {
+				t.Error(d, err)
+			}
+			if _, err := w.Document(ctx, "p", "d", 0); err == nil {
+				t.Error("what was removed came back")
+			}
+			if n, err := w.Save(ctx, "p", api.Document{ID: "d", Kind: "scene", Content: json.RawMessage(`{"n":3}`)}, 0); n != 3 || err != nil {
+				t.Error(n, err)
+			}
+			if _, err := to.Copy(ctx, folder); err == nil {
+				t.Error("it was copied over other work")
+			}
+			if d, err := w.Document(ctx, "p", "d", 0); err != nil || string(d.Content) != `{"n":3}` {
+				t.Error(d, err)
+			}
+			if r, err := from.In("w").Revisions(ctx, "p", "d"); err != nil || len(r) != 2 {
+				t.Error("the old one changed", r, err)
+			}
+		})
+	}
+}

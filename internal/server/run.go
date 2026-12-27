@@ -35,6 +35,7 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 	from := f.String("source", os.Getenv("NABU_SOURCE"), "use the engine in this checkout of Nabu, to work on it")
 	player := f.String("player", "", "write the player for web pages to this folder, and end")
 	settings := f.String("config", os.Getenv("NABU_CONFIG"), "file with the settings, such as the extensions; also NABU_CONFIG")
+	copied := f.String("copy", "", "copy what a folder keeps in SQLite to the database in NABU_DATABASE, and end. The folder stays as it is")
 	healthy := f.Bool("healthy", false, "ask the server at -listen if it is well, and end; for containers")
 	f.Parse(args)
 
@@ -66,6 +67,23 @@ func Run(ctx context.Context, source fs.FS, version string, args []string) error
 		if r.StatusCode != 200 {
 			return errors.New("not well: " + r.Status)
 		}
+		return nil
+	}
+	if *copied != "" {
+		where := os.Getenv("NABU_DATABASE")
+		if where == "" {
+			return errors.New("-copy needs to know where to: NABU_DATABASE has the address of the database")
+		}
+		db, err := store.Open(ctx, where, "")
+		if err != nil {
+			return err
+		}
+		defer db.Close()
+		n, err := db.Copy(ctx, *copied)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("The database has everything that was in %s, with its versions. Documents: %d\n", *copied, n)
 		return nil
 	}
 	public, token := !loopback(host), os.Getenv("NABU_TOKEN")
