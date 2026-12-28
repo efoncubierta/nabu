@@ -110,6 +110,8 @@ export interface OwnKit {
 
 /** The box a drawing fits in, and the one for blocks. */
 const ROOM = { x: 74, top: -52, bottom: 50 }, MOST_SHAPES = 60, MOST_TILE = 12, FLOOR = { side: 60, height: 120 };
+/** Enough for a school or a trade, and for what people add to it. */
+const MOST_PARTS = 1000;
 const NAME = /^[a-z][a-z0-9-]{0,39}$/, HEX = /^#[0-9a-f]{6}$/i, LEVELS = { sky: 0, ground: 1, underground: 2 };
 
 /* ---------- from shapes to lines ---------- */
@@ -354,7 +356,7 @@ export function kitProblems(kit: OwnKit, style: Style, source: string): Problem[
     return { half: Math.max(...some.map(a => a.half)), top: Math.min(...some.map(a => a.top)), bottom: Math.max(...some.map(a => a.bottom)), wide: Math.max(...xs) - Math.min(...xs) };
   };
   const list = Object.entries(kit.parts ?? {}), known = [...roles].join(', ');
-  if (list.length > 200) say('meaning', '/parts', `there are ${list.length} parts, and a kit can have 200`);
+  if (list.length > MOST_PARTS) say('meaning', '/parts', `there are ${list.length} parts, and a kit can have ${MOST_PARTS}`);
   for (const [id, p] of list) {
     const path = `/parts/${id}`, role = (r: string, where: string, more = '') => { if (!roles.has(r)) say('meaning', where, `there is no colour role called ${r}. There is: ${more}${known}`); }, before = out.length;
     if (!NAME.test(id)) say('meaning', path, `a part can't be called ${id}: use small letters, numbers and dashes, and start with a letter`);

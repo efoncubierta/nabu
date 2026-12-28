@@ -26,6 +26,10 @@ for (const pack of readdirSync(path(root, 'packs'))) test(`the style ${pack} spe
   for (const l of others) { assert.deepEqual(Object.keys(words[l].parts).sort(), Object.keys(style.parts).sort()); assert.deepEqual(Object.keys(words[l].arrows).sort(), Object.keys(style.arrows).sort()); for (const [id, p] of Object.entries<any>(words[l].parts)) assert.ok(p.name && p.use, `${l} ${id}`); }
 });
 
+test('a kit has room for a whole school, and not for anything', () => {
+  const k = pond(), [id] = Object.keys(k.parts), many = (n: number) => { const parts: any = {}; for (let i = 0; i < n; i++) parts[`${id}-${i}`] = k.parts[id!]; return find({ ...k, parts }).filter((p: any) => p.path === '/parts' && /a kit can have/.test(p.message)); };
+  assert.deepEqual(many(400), []); assert.match(many(1001)[0]!.message, /1001 parts, and a kit can have 1000/);
+});
 test('a kit is drawn from data, in its language, and leaves the style as it was', () => {
   const before = JSON.stringify([style.parts, style.arrows, style.roles]), undo = dress(style, { kit: json('kits/everyday.json'), words: json('packs/sketchbook/words.json'), lang: 'es-MX' });
   assert.equal(style.parts.dog[0], 'Perro'); assert.equal(style.parts.sun[0], 'Sol');
