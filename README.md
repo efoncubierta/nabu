@@ -4,7 +4,7 @@ Describe a scene once, and get a picture, a step-by-step player, a portrait vers
 
 Nabu was the Mesopotamian god of scribes.
 
-> **Not released yet.** There is no licence for now, so all rights are reserved. The name may still change.
+> **Not released yet.** The name may still change. The licence is [Apache 2.0](LICENSE), and the typefaces have their own: see [NOTICE](NOTICE).
 
 ## For agents, and for people in a terminal
 

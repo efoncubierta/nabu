@@ -24,7 +24,7 @@
 The engine comes first: whatever is built with Nabu waits for it.
 
 1. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
-2. **The first release**: a licence, a package and an image.
+2. **The first release**: a package and an image, with the notices of what is compiled into them.
 
 ## Known, and not done
 
@@ -47,5 +47,5 @@ The engine comes first: whatever is built with Nabu waits for it.
 
 ## To be decided by the owner
 
-- The licence, and the name: Nabu may change.
+- The name: Nabu may change.
 - Where the programs, the player and the image are published.

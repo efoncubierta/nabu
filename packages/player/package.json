@@ -2,6 +2,7 @@
   "name": "nabu-player",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Shows Nabu's materials in any web page: two elements and a small API.",
   "type": "module",
   "main": "player.js",

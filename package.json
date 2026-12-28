@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Describe a scene once, and get pictures, a step-by-step player, slides and video.",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=24"
