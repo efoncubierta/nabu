@@ -12,6 +12,7 @@
 - **Finished files** go to a folder, or to a bucket of S3, Google or Azure, which several servers can share. [How](runbooks/finished-files.md).
 - **The catalogue**: `nabu catalogue` opens a page to look at every workspace, with its projects, kits and styles. It only reads. [How](runbooks/run-a-server.md#look-at-what-is-in-it).
 - **Boards a viewer can move**: a slider can take hold of a dot or the tip of a line in the picture, for a point on a number line or a hand that turns, with the mouse, a finger or the keys. See `projects/hands-on`. A slider can also be a switch with two states.
+- **Choosing on a board**: items can be marked `choosable`, so that a page can ask which of some of them a viewer picks.
 - **The player**, to show materials in any web page.
 - **Two styles**: Clean, which the kits and the examples start from, and Sketchbook, a pencil.
 - **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software, Business and Home energy come with Nabu, 63 drawings in six languages. A kit can also bring [backgrounds](decisions/0016-backgrounds.md).

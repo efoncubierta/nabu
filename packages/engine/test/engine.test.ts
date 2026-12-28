@@ -275,6 +275,22 @@ test('a viewer can take hold of a point or a hand and move it, with a pointer or
   says({ ...line, steps: [{ name: 'One', hide: ['point'], say: ['Hm.'] }] }, /no handle to take hold of, because point is never on screen with point/);
 });
 
+test('a board can say which of its items a viewer may choose, and what they hear is the name alone', () => {
+  const pick = (more: object[] = []) => ({ ...sums(), items: [sums().items[0], { ...sums().items[1], id: 'a', name: 'Apple', about: 'The secret is here.' }, { ...sums().items[1], id: 'b', name: 'Pear', about: 'Not this one.', at: [4, 4] }, ...more], steps: [{ name: 'One', say: ['Which one?'] }] });
+  const marked = (...ids: string[]) => { const s: any = pick(); s.items.forEach((i: any) => { if (ids.includes(i.id)) i.choosable = true; }); return s; };
+  const ids = (s: any, viewer: object | null = {}) => { const f = kit.sceneFilm(s); return [...f.frame(f.beats[0].rest, false, viewer ?? undefined).matchAll(/data-id="([^"]+)"/g)].map(m => m[1]); };
+  assert.deepEqual(ids(pick()), ['axes', 'a', 'b'], 'with none marked, everything can be chosen, as before');
+  assert.deepEqual(ids(marked('a', 'b')), ['a', 'b']); assert.deepEqual(ids(marked('b')), ['b']);
+  assert.deepEqual(ids(marked('b'), null), [], 'a plain picture has nothing to choose');
+  const film = kit.sceneFilm(marked('a')), t = film.beats[0].rest, live = film.frame(t, false, {});
+  assert.deepEqual(film.thing('a', t), { id: 'a', what: 'part', name: 'Apple', about: 'The secret is here.' }); assert.equal(film.thing('b', t), undefined, 'what is not marked cannot be chosen'); assert.equal(film.thing('axes', t), undefined);
+  // For a keyboard and a screen reader it is a button with a name, and the page of what it is stays out of the picture until it is chosen.
+  assert.match(live, /<g data-id="a" role="button" tabindex="0" aria-pressed="false" aria-label="Apple">/); assert.doesNotMatch(live, /secret|Pear|aria-label="Axes"/);
+  assert.match(film.frame(t, false, { chosen: 'a' }), /data-id="a" role="button" tabindex="0" aria-pressed="true" aria-label="Apple"/);
+  assert.equal(film.frame(t, false, { chosen: 'b' }).includes('aria-pressed="true"'), false, 'asking for what cannot be chosen chooses nothing');
+  assert.deepEqual(kit.checkScene(marked('a')), []);
+});
+
 test('a switch has two states, and a viewer can only put it in one of them', () => {
   const sw = { kind: 'switch', name: 'Two more', with: 'dot', say: ['Switch it.'] }, scene = (more: object = {}, rest: object = {}) => ({ ...sums({ at: ['n + two', 'n'] }), values: { n: 2, two: 0 }, dials: { two: { ...sw, ...more } }, ...rest });
   const film = kit.sceneFilm(scene()), t = film.beats[0].rest, x = (v?: number) => Number(film.frame(t, false, v === undefined ? undefined : { values: { two: v } }).match(/<circle cx="([\d.]+)"/)![1]);

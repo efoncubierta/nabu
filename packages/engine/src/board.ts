@@ -14,7 +14,10 @@ import type { Motion, Style } from './style.ts';
 
 /** Across and down, in pixels. */
 type At = [x: number, y: number];
-type Shown = { id: string; /** What it is called, for a viewer who chooses it. */ name: string; about: string };
+type Shown = {
+  id: string; /** What it is called, for a viewer who chooses it. It is also its name for a screen reader, so it must not give an answer away. */ name: string; /** What a viewer reads once they choose it, so it must not give an answer away either. */ about: string;
+  /** For a page that asks which of these: true marks what a viewer may choose, with a click, a tap, Enter or Space, and it reports with the same choose event as a part of a scene. Once any item says it, only those items can be chosen. If none does, all of them can. */ choosable?: boolean;
+};
 type Drawn = { /** The id of the axes or the space it is drawn on. */ on: string; role: string; label?: Maths; /** Moves the label from its place beside the end, in pixels. */ nudge?: At };
 
 /** Two sums on axes, three in a space. */
@@ -300,7 +303,7 @@ export function board(style: Style) {
     const heard = (i: Item) => i.kind === 'equation' ? `${i.name}: ${spoken(st.eq[i.id].b, v, MATHS.comma)}` : i.kind === 'bars' && i.digits !== undefined ? `${i.name}: ${i.names.map((n, k) => `${n} ${written(num(i.write ?? i.y, { ...v, i: k + 1 }), i.digits!, i.unit, MATHS.comma)}`).join(', ')}` : i.name;
     const button = (i: Item, art: string, area: string) => {
       const show = faded(1, st.dim[i.id])(art);
-      return viewer ? `<g data-id="${esc(i.id)}" role="button" tabindex="0" aria-pressed="${viewer.chosen === i.id}" aria-label="${esc(heard(i))}">${area}${show}</g>` : show;
+      return viewer && choosable(s, i) ? `<g data-id="${esc(i.id)}" role="button" tabindex="0" aria-pressed="${viewer.chosen === i.id}" aria-label="${esc(heard(i))}">${area}${show}</g>` : show;
     };
     const band = (ls: P[][]) => !viewer ? '' : `<path d="${ls.map(l => dPath(l)).join('')}" fill="none" stroke="none" stroke-width="${tall ? 44 : 32}" pointer-events="stroke"/>`, block = (p: P[]) => !viewer ? '' : `<path d="${dPath(p, null, true)}" fill="none" pointer-events="all"/>`;
 
@@ -452,7 +455,9 @@ export function board(style: Style) {
   /** Zero, or the nearest end of the range. */
   function clamp0([a, b]: [number, number]) { return Math.max(a, Math.min(b, 0)); }
 
-  const thing = (s: Board, t: number, id: string): Thing | undefined => { const i = s.items.find(x => x.id === id); return i && stateAt(s, t).on[id] > 0 ? { id, what: 'part', name: i.name, about: i.about } : undefined; };
+  /** What a viewer may choose: what is marked, or everything if nothing is. */
+  const choosable = (s: Board, i: Item) => s.items.some(x => x.choosable) ? !!i.choosable : true;
+  const thing = (s: Board, t: number, id: string): Thing | undefined => { const i = s.items.find(x => x.id === id); return i && choosable(s, i) && stateAt(s, t).on[id] > 0 ? { id, what: 'part', name: i.name, about: i.about } : undefined; };
   function spotlight(s: Board, id: string) {
     const me = s.items.find(i => i.id === id)!, near = (i: Item) => ('on' in i && i.on === id) || ('on' in me && me.on === i.id) || ('by' in i && i.by === id) || ('by' in me && me.by === i.id);
     return Object.fromEntries(s.items.map(i => [i.id, i.id === id ? 0 : near(i) ? .4 : 1]));
