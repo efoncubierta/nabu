@@ -9,6 +9,8 @@
 
 **Before a commit:** `npm test`, `npm run types` and `npm run test:go`. They can run at the same time. The Go tests about repeatable frames need `npm run build` once.
 
+GitHub runs the three again on each push, and looks for keys that somebody wrote down; on Mondays also for known faults in what Nabu uses. See `.github/workflows/check.yml`. It publishes nothing.
+
 **It worked if** all three pass, and you have looked at what changed: `nabu render <scene> -all`, and `-tall`.
 
 **Beside somebody else.** Two agents in one checkout overwrite each other. Whoever comes second takes a copy:

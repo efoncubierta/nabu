@@ -1,0 +1,39 @@
+# On each push: the types, all the tests, and whether a key was written down. On Mondays also known faults in what we use. It needs no secret, and publishes nothing.
+name: Check
+on:
+  push:
+  schedule: [{ cron: "47 5 * * 1" }]
+  workflow_dispatch:
+concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: tools/leaks.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run types
+      - run: npm test
+      - if: github.event_name != 'push'
+        run: npm audit --audit-level=high
+  programs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version-file: go.mod }
+      - run: npm ci --no-audit --no-fund
+      # The tests about repeatable frames use what this makes.
+      - run: npm run build
+      - run: npm run test:go
+      - if: always() && github.event_name != 'push'
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
