@@ -3,7 +3,7 @@ import { drags, keyed, sliders } from './dials.ts';
 /** What the viewer is doing. A frame depends on it as it does on the time: same viewer, same picture. */
 export interface Viewer { /** The id of the chosen thing. */ chosen?: string; /** Values the viewer has moved, by name. */ values?: Record<string, number>; /** Shows what the viewer sees, with nothing to choose. */ plain?: boolean }
 /** A value the viewer can move, as it is at a moment. on is false while there is nothing on screen to move. A switch is 0 or 1, and has no text. */
-export interface DialState { value: string; name: string; /** A slider, unless it says it is a switch. */ kind?: 'switch'; role?: string; from: number; to: number; step: number; /** Dragging the picture sideways moves it too. */ drag?: true | 'round'; at: number; text: string; on: boolean;
+export interface DialState { value: string; name: string; /** A slider, unless it says it is a switch. */ kind?: 'switch'; role?: string; from: number; to: number; step: number; /** Dragging the picture sideways moves it too. */ drag?: true | 'round'; at: number; text: string; /** Said in place of the number, for a slider that keeps it to itself. Its text is empty. */ quiet?: string; on: boolean;
   /** A point of the picture that the viewer can take hold of and move: where it is, and where it would be at another value, in the units of the picture. */
   handle?: { at: [number, number]; where(to: number): [number, number] } }
 export interface Thing { id: string; what: 'part' | 'arrow' | 'group'; name: string; about: string }
@@ -38,8 +38,10 @@ export interface Control {
   play(): void; pause(): void;
   /** Chooses a part by its id, as a click would, or nothing. */
   choose(id?: string): void;
-  /** Moves a value, or gives the scene its own back. */
+  /** Moves a value, or gives the scene its own back. It works before the viewer has moved anything, so a page can start from another value. */
   turn(value: string, to?: number): void;
+  /** Every value that this scene lets a viewer move, as it is now, whoever moved it. */
+  values(): Record<string, number>;
 }
 
 let uid = 0;
@@ -117,6 +119,7 @@ export function player(el: HTMLElement, film: Film, words: Words = WORDS): Contr
     go: n => go(BEATS[Math.max(1, Math.min(BEATS.length, Math.trunc(n) || 1)) - 1].rest),
     choose: id => { pause(); choose(id); show(); },
     turn: (value, to) => { if (to === undefined || (Number.isFinite(to) && film.dials?.(BEATS[beatAt(t)].rest).some(d => d.on && d.value === value))) move(value, to); },
+    values: () => Object.fromEntries((film.dials?.(t, { values }, tall) ?? []).map(d => [d.value, d.at])),
   };
 }
 

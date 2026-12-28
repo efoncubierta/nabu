@@ -39,7 +39,7 @@ scene.addEventListener('choose', e => { if (e.detail.id === 'sun') scene.go(3); 
 | `step` | Another step came up | `step`, `name`; in slides `slide`, `stop` |
 | `turn` | Somebody moved a value | `value`, `to` |
 
-A scene has `step`, `steps`, `go(step)`, `play()`, `pause()`, `choose(id)` and `turn(value, to)`. Slides have `place`, `go(slide, stop)`, `next()` and `back()`. `load(src)` gives the material itself, to list what it has.
+A scene has `step`, `steps`, `values`, `go(step)`, `play()`, `pause()`, `choose(id)` and `turn(value, to)`. To start from a value of your own, call `turn` once it is `ready`: it reports `turn` too, and shows the sentence of the slider. `values` has every value that a viewer can move, as it is now. Read it when you need the answer: another step, playing and Escape bring the scene's own values back, and `turn` doesn't report that. Slides have `place`, `go(slide, stop)`, `next()` and `back()`. `load(src)` gives the material itself, to list what it has.
 
 They are standard elements, so they work in React, Vue, Svelte or plain HTML. Importing the player on a server does nothing, and it does not fail.
 

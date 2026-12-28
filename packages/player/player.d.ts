@@ -8,7 +8,7 @@ export interface About {
   decks: Record<string, { file: string; title: string; slides: number }>;
 }
 /** What a page can do with a scene. Steps count from 1. */
-export interface Control { step(): number; steps(): number; go(step: number): void; play(): void; pause(): void; choose(id?: string): void; turn(value: string, to?: number): void }
+export interface Control { step(): number; steps(): number; go(step: number): void; play(): void; pause(): void; choose(id?: string): void; turn(value: string, to?: number): void; /** Every value that a viewer can move, as it is now. */ values(): Record<string, number> }
 /** Where a talk is. Both count from 0. */
 export interface Place { slide: number; stop: number; values?: Record<string, number> }
 export interface Run { place(): Place; go(place: Place): void; next(): void; back(): void; turn(value: string, to?: number): void }
@@ -20,7 +20,7 @@ export interface ChooseDetail { /** null when nothing is chosen any more. */ id:
 export interface StepDetail { step?: number; name?: string; slide?: number; stop?: number }
 export interface TurnDetail { value: string; to?: number | null; step?: number; stepName?: string; slide?: number; stop?: number }
 
-export declare class NabuScene extends HTMLElement { readonly step: number; readonly steps: number; go(step: number): void; play(): void; pause(): void; choose(id?: string): void; turn(value: string, to?: number): void }
+export declare class NabuScene extends HTMLElement { readonly step: number; readonly steps: number; readonly values: Record<string, number>; go(step: number): void; play(): void; pause(): void; choose(id?: string): void; turn(value: string, to?: number): void }
 export declare class NabuSlides extends HTMLElement { readonly place: Place | undefined; go(slide: number, stop?: number): void; next(): void; back(): void }
 
 declare global {

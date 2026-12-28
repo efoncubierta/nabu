@@ -2,10 +2,12 @@ import { type Box, type Track, faded, caption as lines, inside, letters, size, s
 import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg } from './draw.ts';
 import { type Functions, type Maths, type Num, type Scope, type Values, between, along, compile, lay, num, reserved, roles, scope, signature, spoken, sums, written } from './maths.ts';
 import { type P3, behind, corners, heightAt, look, patches, survey } from './space.ts';
+import { stepsOf } from './dials.ts';
 import type { DialState, Thing, Viewer } from './player.ts';
 import type { FrameOptions } from './scene.ts';
 import { type Code, type Finding, said } from './problems.ts';
 import type { Motion, Style } from './style.ts';
+import { wordsIn } from './words.ts';
 
 /**
  * Boards: maths described as data. Equations, axes, curves, vectors and grids, tied to a few
@@ -70,9 +72,10 @@ export interface BoardStep {
 export interface Dial {
   /** What the slider is called. */ name: string;
   /** The item it belongs to. The slider works while that is on screen. */ with: string;
-  /** A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, drag and grab, and say what is true in both states. A slider is the default. */ kind?: 'switch';
+  /** A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, quiet, drag and grab, and say what is true in both states. A slider is the default. */ kind?: 'switch';
   /** Where the slider starts and ends, and how much it moves at a time. A switch has none. */ from?: number; to?: number; step?: number;
   digits?: number; unit?: string; role?: string;
+  /** True keeps the number to itself, for a page that asks for a place, such as 'put the point at 37'. It is not written beside the slider, and a screen reader says how many steps from the start it is, such as 'Step 7 of 20'. The turn event still has it. Write it nowhere else on the board. */ quiet?: true;
   /** Dragging sideways on the picture moves it too. 'round' starts again after the end, for a full turn. */ drag?: true | 'round';
   /**
    * The id of a dot, a line or a vector on axes that the viewer can take hold of and move: the dot itself, or the tip of a hand. It goes to the step of the slider that puts it nearest to the pointer, and the arrows, Home and End move it too.
@@ -103,7 +106,8 @@ const GHOST = .3;
 const LINES = ['axes', 'curve', 'line', 'path', 'arc', 'vector', 'area'], ALONG: Record<Motion, string[]> = { draw: LINES, grow: [...LINES, 'bars', 'surface'], fade: [], slide: [] };
 const ORDER = { axes: 0, space: 0, line: 2.5, path: 2.5, surface: 1.6, grid: 1, area: 1.5, bars: 2, curve: 2, arc: 2, vector: 3, dot: 4, equation: 5 };
 
-export function board(style: Style) {
+/** words are what the player says, for what is said in the picture. */
+export function board(style: Style, words: { step: string } = wordsIn(style.lang)) {
   const M = style.motion, B = style.board, { say: SAY, label: LABEL, maths: MATHS } = style.letters, everyRole = new Set([...Object.values(style.parts).map(p => p[1]), ...style.roles ?? []]);
   const viewOf = (s: Board) => style.views[s.view ?? Object.keys(style.views)[0]];
 
@@ -150,7 +154,7 @@ export function board(style: Style) {
       if (!ids.has(d.with)) out.push(`${who} goes with ${d.with}, which is not an item; "with" is the id of what has to be on screen for the slider to work`);
       if (!d.name) out.push(`${who} needs a name`);
       if (d.kind !== undefined && d.kind !== 'switch') out.push(`${who} is a ${d.kind}, and there are only sliders and switches`);
-      if (d.kind === 'switch') { if ([d.from, d.to, d.step, d.digits, d.unit, d.drag, d.grab].some(x => x !== undefined)) out.push(`${who} is a switch, so it has no range, digits, unit, drag or grab`); }
+      if (d.kind === 'switch') { if ([d.from, d.to, d.step, d.digits, d.unit, d.quiet, d.drag, d.grab].some(x => x !== undefined)) out.push(`${who} is a switch, so it has no range, digits, unit, quiet, drag or grab`); }
       else if (!(d.from! < d.to! && d.step! > 0 && d.step! <= d.to! - d.from!)) out.push(`${who} has nowhere to go`);
       if (d.role && !everyRole.has(d.role)) out.push(`${who} has an unknown role ${d.role}`);
       if (d.grab !== undefined) { const g = ids.get(d.grab); if (!g) out.push(`${who} takes hold of ${d.grab}, which is not an item`); else if (!['dot', 'line', 'vector'].includes(g.kind) || ids.get((g as Dot).on)?.kind !== 'axes') out.push(`${who} can only take hold of a dot, a line or a vector on axes`); else if ('by' in g && g.by) out.push(`${who} can't take hold of ${d.grab}, which a grid carries along`); }
@@ -210,6 +214,8 @@ export function board(style: Style) {
   /** What a viewer moved, if it can be moved, and no further than it goes. */
   /** How far a dial goes: a switch is 0 or 1. */
   const range = (d: Dial) => d.kind === 'switch' ? { from: 0, to: 1, step: 1 } : { from: d.from!, to: d.to!, step: d.step! };
+  /** Where a quiet dial is, in words. */
+  const quietly = (d: Dial, at: number) => { const n = stepsOf(range(d), at); return { ...n, text: words.step.replace('{n}', String(n.at)).replace('{all}', String(n.all)) }; };
   const within = (s: Board, moved: Record<string, number> = {}) => Object.fromEntries(Object.entries(moved).flatMap(([k, n]) => { const d = s.dials?.[k]; if (!d) return []; const { from, to } = range(d); return [[k, d.kind === 'switch' ? +(n >= .5) : Math.max(from, Math.min(to, n))]]; }));
   const spotOf = (s: Board, i: Axes | Space | Equation, tall: boolean) => ({ at: i.at, size: i.size, ...(tall ? s.tall[i.id] : {}) });
   /** Where an item of axes goes on the page, and the edges of its frame. */
@@ -227,7 +233,7 @@ export function board(style: Style) {
     const st = stateAt(s, t, moved);
     return Object.entries(s.dials ?? {}).map(([value, d]) => {
       const at = num(value, st.v), spot = d.grab && handleAt(s, st.v, tall, d.grab), handle = spot ? { at: spot, where: (to: number) => handleAt(s, scope(s.functions, { ...st.raw, [value]: to }), tall, d.grab!)! } : undefined;
-      return { value, name: d.name, role: d.role, ...range(d), drag: d.drag, at, text: d.kind === 'switch' ? '' : written(at, d.digits ?? 0, d.unit, MATHS.comma), on: st.on[d.with] > 0, ...(d.kind ? { kind: d.kind } : {}), ...(handle ? { handle } : {}) };
+      return { value, name: d.name, role: d.role, ...range(d), drag: d.drag, at, text: d.kind === 'switch' || d.quiet ? '' : written(at, d.digits ?? 0, d.unit, MATHS.comma), ...(d.quiet ? { quiet: quietly(d, at).text } : {}), on: st.on[d.with] > 0, ...(d.kind ? { kind: d.kind } : {}), ...(handle ? { handle } : {}) };
     });
   };
 
@@ -442,8 +448,8 @@ export function board(style: Style) {
     // A handle is above everything else, so that it is the first thing that a pointer finds.
     if (viewer) for (const [value, d] of Object.entries(s.dials ?? {})) {
       const at = d.grab && st.on[d.with] > 0 && st.on[d.grab] > 0 ? handleAt(s, v, tall, d.grab) : undefined; if (!at) continue;
-      const here = num(value, v), text = written(here, d.digits ?? 0, d.unit, MATHS.comma), r = tall ? 40 : 34;
-      drawn.push([9, `<g data-dial="${esc(value)}" role="slider" tabindex="0" aria-label="${esc(d.name)}" aria-valuemin="${d.from}" aria-valuemax="${d.to}" aria-valuenow="${here}" aria-valuetext="${esc(text)}" style="touch-action:none;cursor:grab"><circle cx="${f1(at[0])}" cy="${f1(at[1])}" r="${r}" fill="none" pointer-events="all"/><circle cx="${f1(at[0])}" cy="${f1(at[1])}" r="18" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4"/></g>`]);
+      const here = num(value, v), q = d.quiet && quietly(d, here), [low, high, now, text] = q ? [0, q.all, q.at, q.text] : [d.from, d.to, here, written(here, d.digits ?? 0, d.unit, MATHS.comma)], r = tall ? 40 : 34;
+      drawn.push([9, `<g data-dial="${esc(value)}" role="slider" tabindex="0" aria-label="${esc(d.name)}" aria-valuemin="${low}" aria-valuemax="${high}" aria-valuenow="${now}" aria-valuetext="${esc(text)}" style="touch-action:none;cursor:grab"><circle cx="${f1(at[0])}" cy="${f1(at[1])}" r="${r}" fill="none" pointer-events="all"/><circle cx="${f1(at[0])}" cy="${f1(at[1])}" r="18" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4"/></g>`]);
     }
     return { art: drawn.sort((a, b) => a[0] - b[0]).map(d => d[1]).join(''), boxes };
   }
@@ -482,12 +488,21 @@ export function board(style: Style) {
   }
   const sceneStill = (s: Board, step?: number, o: FrameOptions = {}) => { const b = plan(s).beats; return sceneFrame(s, b[(step ?? b.length) - 1].rest, { caption: false, trim: true, ...o }); };
 
+  /** What gives away the number of a quiet dial at a moment: a label, an equation or a bar that writes it, wherever the dial goes. */
+  function told(s: Board, t: number, value: string, d: Dial): string[] {
+    if (!(stateAt(s, t).on[d.with] > 0)) return [];
+    const { from, to, step } = range(d), { all } = stepsOf(range(d), from), some = Math.min(all, 8), places = Array.from({ length: some + 1 }, (_, k) => Math.min(to, from + Math.round(all * k / some) * step)).map(at => ({ at, st: stateAt(s, t, { [value]: at }) }));
+    type Live = { value: Num; digits?: number }; const live = (m: Maths): Live[] => typeof m !== 'object' ? [] : Array.isArray(m) ? m.flatMap(live) : 'value' in m ? [m] : (Object.values(m) as (Maths | Maths[][])[]).flatMap(x => live(x as Maths));
+    const tells = ({ value: n, digits = 0 }: Live, more: Values = {}) => typeof n === 'string' && places.every(({ at, st }) => written(num(n, { ...st.v, ...more }), digits) === written(at, digits));
+    return s.items.filter(i => places[0].st.on[i.id] > 0 && (i.kind === 'bars' ? i.digits !== undefined && i.names.some((_, k) => tells({ value: i.write ?? i.y, digits: i.digits }, { i: k + 1 })) : live(i.kind === 'equation' ? places[0].st.eq[i.id].b : 'label' in i && i.label || '').some(l => tells(l)))).map(i => i.id);
+  }
   /** What a reader would trip over, in every step, wide and tall, and wherever a viewer can leave a slider. */
   function findings(s: Board): Finding[] {
     const wrong = validate(s); if (wrong.length) return wrong.map(text => ({ code: 'meaning', text }));
     const found: Finding[] = [];
     for (const [v, d] of Object.entries(s.dials ?? {})) if (!plan(s).beats.some(b => stateAt(s, b.rest).on[d.with] > 0)) found.push({ code: 'slider', text: `the slider for ${v} never works, because ${d.with} is never on screen` });
     for (const [v, d] of Object.entries(s.dials ?? {})) if (d.grab && !plan(s).beats.some(b => { const st = stateAt(s, b.rest); return st.on[d.with] > 0 && st.on[d.grab!] > 0; })) found.push({ code: 'slider', text: `the slider for ${v} has no handle to take hold of, because ${d.grab} is never on screen with ${d.with}` });
+    for (const [v, d] of Object.entries(s.dials ?? {})) if (d.quiet) plan(s).beats.forEach((b, n) => { for (const i of told(s, b.rest, v, d)) found.push({ code: 'slider', text: `${i} writes ${v}, which its slider keeps quiet`, owner: i, step: n + 1 }); });
     for (const tall of [false, true]) plan(s).beats.flatMap((beat, n) => [{ say: beat.say, st: stateAt(s, beat.rest), step: n + 1, with: undefined as string | undefined, round: false }, ...dials(s, beat.rest).filter(d => d.on).flatMap(d => {
       if (d.at < d.from || d.at > d.to || (d.kind === 'switch' && d.at !== 0 && d.at !== 1)) found.push({ code: 'slider', text: `${d.value} is ${d.at}, which its slider can't reach`, step: n + 1 });
       return (d.kind === 'switch' ? [0, 1] : Array.from({ length: 9 }, (_, k) => Math.round((d.from + (d.to - d.from) * k / 8) * 1000) / 1000)).map(to => { return { say: s.dials![d.value].say, st: stateAt(s, beat.rest, { [d.value]: to }), step: n + 1, with: `${d.value} at ${to}`, round: s.items.some(i => i.kind === 'space' && [i.turn, i.tilt, i.lens].some(x => typeof x === 'string' && compile(x).uses.includes(d.value))) }; });

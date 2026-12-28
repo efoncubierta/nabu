@@ -68,6 +68,8 @@ export class NabuScene extends Shown<Control> {
   pause() { this.control?.pause(); }
   choose(id?: string) { this.control?.choose(id); }
   turn(value: string, to?: number) { this.control?.turn(value, to); }
+  /** Every value that a viewer can move, as it is now. */
+  get values(): Record<string, number> { return this.control?.values() ?? {}; }
 }
 
 /** <nabu-slides src="/materials/water" deck="where-rain-comes-from">. It takes a height that fits its width, unless the page gives it one. */

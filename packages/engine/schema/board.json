@@ -601,12 +601,17 @@
     },
     "kind": {
      "const": "switch",
-     "description": "A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, drag and grab, and say what is true in both states. A slider is the default.",
+     "description": "A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, quiet, drag and grab, and say what is true in both states. A slider is the default.",
      "type": "string"
     },
     "name": {
      "description": "What the slider is called.",
      "type": "string"
+    },
+    "quiet": {
+     "const": true,
+     "description": "True keeps the number to itself, for a page that asks for a place, such as 'put the point at 37'. It is not written beside the slider, and a screen reader says how many steps from the start it is, such as 'Step 7 of 20'. The turn event still has it. Write it nowhere else on the board.",
+     "type": "boolean"
     },
     "role": {
      "type": "string"

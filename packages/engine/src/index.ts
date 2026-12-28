@@ -24,7 +24,7 @@ export type AnyScene = Scene | Board;
 
 /** Joins a pack and a project's scenes. The result is everything a page or the exporter needs. Without pieces, the scenes are not in the catalogue. */
 export function connect(kit: Kit, scenes: Record<string, AnyScene>, words: Partial<Words & SlideWords> = {}, talks: Record<string, Deck> = {}, pieces = true): Kit {
-  const diagrams = engine(kit.style), boards = board(kit.style), by = (s: AnyScene): any => 'items' in s ? boards : diagrams;
+  const diagrams = engine(kit.style), said = { ...wordsIn(kit.style.lang), ...words }, boards = board(kit.style, said), by = (s: AnyScene): any => 'items' in s ? boards : diagrams;
   const made = {
     sceneFrame: (s: AnyScene, t: number, o?: FrameOptions): string => by(s).sceneFrame(s, t, o), sceneStill: (s: AnyScene, step?: number, o?: FrameOptions): string => by(s).sceneStill(s, step, o),
     checkScene: (s: AnyScene): string[] => by(s).checkScene(s),
@@ -35,7 +35,6 @@ export function connect(kit: Kit, scenes: Record<string, AnyScene>, words: Parti
     /** The same, with small changes that clear as many as they can. */
     repair: (s: AnyScene) => repair(s, d => gather(d, by(d).findings(d))), sceneFilm: (s: AnyScene): Film => by(s).sceneFilm(s),
   };
-  const said = { ...wordsIn(kit.style.lang), ...words };
   Object.assign(kit, made, { scenes, words: said });
   for (const [id, scene] of Object.entries(scenes)) {
     kit.films[id] = made.sceneFilm(scene); if (!pieces) continue;

@@ -305,6 +305,20 @@ test('a switch has two states, and a viewer can only put it in one of them', () 
   const shown = film.frame(t, false, { values: {} }); assert.doesNotMatch(shown, /data-dial/, 'a switch is not a handle in the picture');
 });
 
+test('a quiet slider tells nobody its number, and still says where it is', async () => {
+  const { 'find-the-place': scene } = (await loadProject(`${root}/projects/hands-on`)).scenes as any, film = kit.sceneFilm(scene), t = film.beats.at(-1).rest, live = (values = {}) => film.frame(t, false, { values }), handle = (s: string) => s.match(/<g data-dial="n"[^>]*>/)![0];
+  assert.deepEqual(kit.checkScene(scene), []);
+  assert.match(handle(live({ n: 41 })), /aria-valuemin="0" aria-valuemax="18" aria-valuenow="9" aria-valuetext="Step 9 of 18"/); assert.doesNotMatch(live({ n: 41 }), />41<|"41"/);
+  const [d] = film.dials(t, { values: { n: 37 } }); assert.deepEqual([d.at, d.text, d.quiet], [37, '', 'Step 7 of 18'], 'the page still gets the number');
+  const other = connect({ ...raw, films: {} }, { a: scene }, { step: '{n} von {all}' }) as any; assert.match(handle(other.films.a.frame(t, false, { values: {} })), /aria-valuetext="\d+ von 18"/, 'in the words of the player');
+  // What gives it away is found, however it is written, and what only depends on it is not.
+  const says = (...more: object[]) => kit.checkScene({ ...scene, items: [...scene.items, ...more], tall: { ...scene.tall, note: { at: [360, 700] } } }).filter((x: string) => /keeps quiet/.test(x)), note = (is: unknown) => ({ id: 'note', kind: 'equation', name: 'Note', about: 'It', at: [640, 620], is });
+  for (const is of [{ value: 'n' }, ['It is ', { id: 'x', is: { over: ['1', { value: 'round(n + 0)' }] } }], { matrix: [[{ value: 'n' }]] }]) assert.match(says(note(is)).join(), /note writes n, which its slider keeps quiet/, JSON.stringify(is));
+  for (const is of ['37', { value: 'n * n' }, { value: 37 }]) assert.deepEqual(says(note(is)), [], JSON.stringify(is));
+  assert.equal(says({ ...scene.items[1], id: 'dot2', at: ['n', 0], label: { value: 'n' } }).length, 1);
+  assert.match(kit.checkScene({ ...scene, dials: { n: { kind: 'switch', quiet: true, name: 'N', with: 'point', say: ['x'] } } }).join(), /is a switch, so it has no/);
+});
+
 test('a slide offers the sliders of its scene, and the speaker sees where they are', () => {
   const scene: any = { ...sums(), id: 'test/slider', steps: [{ name: 'One', show: ['axes'] }, { name: 'Two', show: ['dot'], set: { n: 8 } }], dials: { n: { name: 'N', with: 'dot', from: 1, to: 9, step: 1, say: ['Your turn.'] } } }; scene.items[1].label = { value: 'n' };
   const make = () => connect({ ...raw, films: {} }, { 'test/slider': scene }), show = (slide: object) => connect({ ...make(), films: { ...make().films } }, {}, {}, { test: talk(slide) } as any).show('test'), all = show({ scene: 'test/slider' });

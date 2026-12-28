@@ -45,7 +45,7 @@ export async function material(src: string, more: string[] = []): Promise<Materi
   // A page can only have fonts for the whole document, also when they are used in an element.
   const fonts = about.style.fonts && at(about.style.fonts);
   if (fonts && ![...document.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].some(l => l.href === fonts)) { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = fonts; document.head.append(link); }
-  const kit = connect({ style: raw.style, films: {}, piece() {} }, {}) as Kit & Drawer, words = { ...wordsIn(about.lang), ...about.words };
+  const words = { ...wordsIn(about.lang), ...about.words }, kit = connect({ style: raw.style, films: {}, piece() {} }, {}, words) as Kit & Drawer;
   // A failure may be the network, so it can be tried again.
   const once = <A>(make: (id: string) => Promise<A>) => { const all = new Map<string, Promise<A>>(); return (id: string) => { let it = all.get(id); if (!it) { it = make(id); all.set(id, it); it.catch(() => all.delete(id)); } return it; }; };
   const data = once<AnyScene>(async id => (await get(at(pick(about.scenes, id, 'scene').file))).json()), film = once<Film>(async id => kit.sceneFilm(await data(id)));

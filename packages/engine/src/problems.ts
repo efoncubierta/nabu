@@ -22,7 +22,7 @@ export const CODES = {
   caption: 'A caption does not fit, or something runs into it.',
   small: 'The parts are drawn too small to read.',
   letter: 'The style has no measured width for a letter.',
-  slider: 'A slider cannot reach the value of the scene.',
+  slider: 'A slider cannot reach the value of the scene, or the board writes a value that its slider keeps quiet.',
   language: 'Something has no translation.',
   colour: 'Two colours with different meanings look the same.',
   slide: 'A slide says too much, or something in it does not fit together.',
