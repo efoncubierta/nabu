@@ -40,7 +40,7 @@ const board = {
   axis: (a, b) => crayon([a, b], 'axis', 'ink', v('line-main')) + chevron(a, b, 13, 8, 'ink', v('line-main')),
   tick: ([x, y], upright) => crayon(upright ? [[x, y - 6], [x + 1, y + 7]] : [[x - 7, y], [x + 6, y + 1]], 'tick', 'ink', v('line-main')),
   rule: (points, main) => crayon(points, 'rule', main ? 'muted' : 'line', v('line-edge'), .8),
-  curve: (points, role, thick) => crayon(points, 'curve', role, thick ? 24 : 11) + crayon(points, 'curve', 'outline', v('line-edge')),
+  curve: (points, role, thick, thin) => (thin ? '' : crayon(points, 'curve', role, thick ? 24 : 11)) + crayon(points, 'curve', 'outline', v(thin ? 'line-main' : 'line-edge')),
   vector: (a, b, role) => crayon([a, b], 'vector', role, 12) + crayon([a, b], 'vector', 'outline', v('line-main')) + chevron(a, b, 20, 13, 'outline', v('line-main')),
   dot: ([x, y], role) => { const o = Array.from({ length: 25 }, (_, i) => [x + 11 * Math.cos(i * Math.PI / 12), y + 11 * Math.sin(i * Math.PI / 12)]); return `<circle cx="${f1(x + 1.5)}" cy="${f1(y + 1)}" r="11" fill="${v(role)}"/>` + crayon(o, 'dot', 'outline', v('line-main'), 1); },
   part: placed,

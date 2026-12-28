@@ -123,6 +123,17 @@ test('the checker catches mistakes on a board', () => {
   says(sums({ label: 'x', nudge: [-19, 14] }), /covers the dot|sits on/);
 });
 
+test('axes can have fine lines behind what is on them, and a line can be one dark, narrow line', () => {
+  const plain = connect({ ...raw, style: { ...sketchbook.style, board: { ...board, rule: (l: number[][]) => `<i class="rule" y="${Math.round(l[0][1])}"/>`, curve: (_: number[][], role: string, thick?: boolean, thin?: boolean) => `<i class="${thin ? 'thin' : thick ? 'thick' : role}"/>` } }, films: {} } as any, {}) as any;
+  const drawn = (rules: number[] | undefined, line: object) => { const s: any = sums({ at: [1, 1] }); s.items[0].rules = rules; s.items.push({ id: 'side', kind: 'line', on: 'axes', role: 'heat', name: 'Side', about: 'A side', from: [0, 2], to: [6, 2], ...line }); assert.deepEqual(plain.checkScene(s), []); const f = plain.sceneFilm(s); return f.frame(f.beats[0].rest, false) as string; };
+  const art = drawn([0, 5], { thin: true }), at = [...art.matchAll(/class="rule" y="(\d+)"/g)].map(m => +m[1]);
+  assert.deepEqual(at, [600, 400, 200], 'one at 0, 5 and 10'); assert(art.lastIndexOf('class="rule"') < art.indexOf('<circle'), 'they are behind');
+  assert.match(art, /class="thin"/); assert.doesNotMatch(drawn(undefined, {}), /rule|thin/);
+  const says = (more: object, pattern: RegExp) => { const s: any = sums(); Object.assign(s.items[0], more); assert.match(kit.checkScene(s).join('\n'), pattern); };
+  says({ rules: [0, .1] }, /too many fine lines up its y axis/);
+  for (const [name, { style }] of Object.entries({ clean, sketchbook }) as [string, any][]) assert.doesNotMatch(style.board.curve([[0, 0], [9, 9]], 'heat', false, true), /heat/, `${name}: a narrow line has no colour`);
+});
+
 const talk = (slide: object, more: object = {}) => ({ id: 'test', title: 'A test', slides: [slide], ...more });
 
 test('the checker catches mistakes in a deck', () => {

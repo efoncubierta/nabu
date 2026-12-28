@@ -18,8 +18,8 @@ export interface Board {
   tick(at: P, upright: boolean): string;
   /** One line of a grid. main is one of the two through the origin. */
   rule(points: P[], main: boolean): string;
-  /** thick is for a line that asks for it. A style without it draws them all alike. */
-  curve(points: P[], role: string, thick?: boolean): string;
+  /** thick is for a line that asks for it, and thin for one that is a single dark, narrow line without its colour. A style without them draws them all alike. */
+  curve(points: P[], role: string, thick?: boolean, thin?: boolean): string;
   vector(from: P, to: P, role: string): string;
   dot(at: P, role: string): string;
   /** A part, as wide as s times its room, with its middle at a point of the page. The pen stays as thick as for the rest of the board. art is there for a part that is data, as its values make it now. Without this, a style can't put parts on a board. */

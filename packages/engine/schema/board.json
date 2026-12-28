@@ -192,6 +192,22 @@
     "name": {
      "type": "string"
     },
+    "rules": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
     "size": {
      "description": "Across and down, in pixels.",
      "items": [
@@ -912,6 +928,9 @@
     "thick": {
      "type": "boolean"
     },
+    "thin": {
+     "type": "boolean"
+    },
     "to": {
      "$ref": "#/definitions/Spot"
     }
@@ -1182,6 +1201,9 @@
     },
     "role": {
      "type": "string"
+    },
+    "thin": {
+     "type": "boolean"
     },
     "to": {
      "$ref": "#/definitions/Num"
