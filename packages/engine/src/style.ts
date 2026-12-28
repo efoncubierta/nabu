@@ -26,8 +26,8 @@ export interface Board {
   part?(kind: string, at: P, s: number, art?: Art): string;
   /** One bar of a chart: its top left corner and its size. */
   bar(x: number, y: number, w: number, h: number, role: string): string;
-  /** The ground between two lines, which have the same number of points, one above the other. */
-  area(top: P[], bottom: P[], role: string): string;
+  /** The ground between two lines, which have the same number of points, one above the other. dark is for a shadow. */
+  area(top: P[], bottom: P[], role: string, dark?: boolean): string;
   /** The floor of a space, or anything flat in it. */
   plane(corners: P[]): string;
   /** A curved surface in a space, as cells in the order they have to be drawn. */

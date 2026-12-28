@@ -27,7 +27,7 @@ export function clip(film: Film, from = 1, to = film.beats.length): Film {
   return { end, beats, frame: (t, tall, viewer) => film.frame(t + start, tall, viewer), ...(film.thing ? { thing: (id: string, t: number) => film.thing!(id, t + start) } : {}), ...(film.dials ? { dials: (t: number, viewer?: any, tall?: boolean) => film.dials!(t + start, viewer, tall) } : {}) };
 }
 
-export const WORDS = { play: 'Play', pause: 'Pause', next: 'Next step', position: 'Position in the animation', step: 'Step {n} of {all}', steps: 'Steps', hint: 'Choose a part or an arrow to read about it.' };
+export const WORDS = { play: 'Play', pause: 'Pause', next: 'Next step', position: 'Position in the animation', step: 'Step {n} of {all}', steps: 'Steps', hint: 'Choose something in the picture to read about it.' };
 export type Words = typeof WORDS;
 
 /** What a page can do with a player. Steps count from 1. */

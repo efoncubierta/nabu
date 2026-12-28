@@ -53,7 +53,7 @@ export interface Arc extends Shown, Drawn { kind: 'arc'; from: Num; to: Num; rad
 /** One bar for each name, at 1, 2, 3 along the x axis. */
 export interface Bars extends Shown { kind: 'bars'; on: string; role: string; /** Written under the bars. */ names: string[]; /** A sum of i, the number of the bar, and the values. */ y: Num; /** Writes each bar's number on it. */ digits?: number; unit?: string; /** What to write, if it isn't y itself: the same number in other units. */ write?: Num }
 /** The ground between a curve and a base, which is zero unless it says otherwise. The label goes in the middle. */
-export interface Area extends Shown, Drawn { kind: 'area'; y: Num; base?: Num; from?: Num; to?: Num }
+export interface Area extends Shown, Drawn { kind: 'area'; y: Num; base?: Num; from?: Num; to?: Num; /** Dark, whatever its colour, such as a shadow. */ dark?: boolean }
 /** A grid that a matrix can bend. Its columns are where the two unit arrows land. */
 export interface Grid extends Shown { kind: 'grid'; on: string; matrix?: [[Num, Num], [Num, Num]] }
 export interface Equation extends Shown { kind: 'equation'; /** Its middle, on the baseline. */ at: At; size?: number; is: Maths }
@@ -455,7 +455,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
           const [x0, x1] = f.i.x, a = Math.max(x0, i.from === undefined ? x0 : num(i.from, v)), b = Math.min(x1, i.to === undefined ? x1 : num(i.to, v)), hold = ([x, y]: P): P => [x, Math.max(f.y0, Math.min(f.y1, y))];
           const edge = (y: Num, share: number) => { const z = a + (b - a) * share; return along(y, 'x', a, z, 120, v).map((n, k): P => hold(up([mixed(a, z, k / 120), n]))); };
           if (b > a) {
-            const top = edge(i.y, 1), bottom = edge(i.base ?? 0, 1); art += B.area(edge(i.y, on), edge(i.base ?? 0, on), i.role);
+            const top = edge(i.y, 1), bottom = edge(i.base ?? 0, 1); art += B.area(edge(i.y, on), edge(i.base ?? 0, on), i.role, i.dark);
             line(`the edge of ${i.id}`, [top, bottom]); area += block([...top, ...bottom.reverse()]); bottom.reverse();
             if (i.label && late > 0) {
               // The middle of the ground, by weight.

@@ -123,6 +123,10 @@ test('the checker catches mistakes on a board', () => {
   says(sums({ label: 'x', nudge: [-19, 14] }), /covers the dot|sits on/);
 });
 
+test('an area can be dark, for a shadow, in every style', () => {
+  for (const [name, style] of [['clean', clean], ['sketchbook', sketchbook]] as [string, any][]) { const make = (dark?: boolean) => style.style.board.area([[0, 0], [100, 0], [200, 0]], [[0, 90], [100, 90], [200, 90]], 'main', dark); assert.notEqual(make(true), make(), name); assert.equal(make(false), make(), name); }
+});
+
 test('axes can have fine lines behind what is on them, and a line can be one dark, narrow line', () => {
   const plain = connect({ ...raw, style: { ...sketchbook.style, board: { ...board, rule: (l: number[][]) => `<i class="rule" y="${Math.round(l[0][1])}"/>`, curve: (_: number[][], role: string, thick?: boolean, thin?: boolean) => `<i class="${thin ? 'thin' : thick ? 'thick' : role}"/>` } }, films: {} } as any, {}) as any;
   const drawn = (rules: number[] | undefined, line: object) => { const s: any = sums({ at: [1, 1] }); s.items[0].rules = rules; s.items.push({ id: 'side', kind: 'line', on: 'axes', role: 'heat', name: 'Side', about: 'A side', from: [0, 2], to: [6, 2], ...line }); assert.deepEqual(plain.checkScene(s), []); const f = plain.sceneFilm(s); return f.frame(f.beats[0].rest, false) as string; };

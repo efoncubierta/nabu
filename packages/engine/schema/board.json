@@ -85,6 +85,9 @@
      "description": "For a page that asks which of these: true marks what a viewer may choose, with a click, a tap, Enter or Space, and it reports with the same choose event as a part of a scene. Once any item says it, only those items can be chosen. If none does, all of them can.",
      "type": "boolean"
     },
+    "dark": {
+     "type": "boolean"
+    },
     "from": {
      "$ref": "#/definitions/Num"
     },
