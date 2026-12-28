@@ -6,4 +6,4 @@ at=$(mktemp -d); trap 'rm -rf "$at"' EXIT
 curl -fsSL -o "$at/it.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v$version/gitleaks_${version}_linux_x64.tar.gz"
 echo "$sum  $at/it.tgz" | sha256sum -c --quiet
 tar -xzf "$at/it.tgz" -C "$at" gitleaks
-"$at/gitleaks" git --redact --no-banner .
+"$at/gitleaks" git --redact --no-banner --verbose .
