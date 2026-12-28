@@ -27,3 +27,4 @@ A decision is never rewritten when it changes. The new one says which it replace
 | [0019](0019-versions-of-the-format.md) | Every document says its format, and old ones are brought up to date when they are read | Accepted |
 | [0020](0020-motions-on-boards-and-slides.md) | Boards and slides have the same four motions | Accepted |
 | [0021](0021-the-licence.md) | Apache 2.0 | Accepted |
+| [0022](0022-values-drive-parts.md) | A part of a kit may name a value, and its shapes follow it | Proposed |
