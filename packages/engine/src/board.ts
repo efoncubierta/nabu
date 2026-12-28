@@ -42,7 +42,7 @@ export interface Curve extends Shown, Drawn { kind: 'curve'; /** A sum of x and 
 export interface Vector extends Shown, Drawn { kind: 'vector'; from?: Spot; to: Spot; /** The id of a grid that carries it along. */ by?: string }
 export interface Dot extends Shown, Drawn { kind: 'dot'; at: Spot; by?: string }
 /** A straight line between two places. */
-export interface Line extends Shown, Drawn { kind: 'line'; from: Spot; to: Spot }
+export interface Line extends Shown, Drawn { kind: 'line'; from: Spot; to: Spot; /** A heavy one, to tell it from another that it meets, such as the hour hand of a clock from the minute hand. */ thick?: boolean }
 /** The way of a moving point: two or three sums of t and the values. */
 export interface Path extends Shown, Drawn { kind: 'path'; at: Spot; from?: Num; to: Num }
 /** Ground over the floor of a space. What is behind a hill is drawn faintly, so it is never lost. */
@@ -373,7 +373,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
           boxes.push({ what: `the dot ${i.id}`, owner: i.id, kind: 'solid', points: box }); area += block(box.map(q => [at[0] + (q[0] - at[0]) * 1.7, at[1] + (q[1] - at[1]) * 1.7])); name(i, at, [.8, -.6]);
         } else if (i.kind === 'line' || i.kind === 'vector') {
           const a = f.see(i.from ? three(i.from) : [0, 0, 0]), b = f.see(three(i.to)), e: P = [mixed(a.at[0], b.at[0], on), mixed(a.at[1], b.at[1], on)], d = Math.hypot(b.at[0] - a.at[0], b.at[1] - a.at[1]); order = 4 - Math.max(a.far, b.far) * .4 - .01;
-          if (i.kind === 'line') art += grounds.some(g => g.on === i.on) ? through(i.on, Array.from({ length: 49 }, (_, k) => three(i.from).map((n, c) => mixed(n, three(i.to)[c], on * k / 48)) as P3), l => B.curve(l, i.role)) : B.curve([a.at, e], i.role); else if (d * on > 24) art += B.vector(a.at, e, i.role);
+          if (i.kind === 'line') art += grounds.some(g => g.on === i.on) ? through(i.on, Array.from({ length: 49 }, (_, k) => three(i.from).map((n, c) => mixed(n, three(i.to)[c], on * k / 48)) as P3), l => B.curve(l, i.role, i.thick)) : B.curve([a.at, e], i.role, i.thick); else if (d * on > 24) art += B.vector(a.at, e, i.role);
           line(`the line ${i.id}`, [[a.at, b.at]]); if (i.kind === 'line') name(i, [(a.at[0] + b.at[0]) / 2, (a.at[1] + b.at[1]) / 2], [0, -1]); else name(i, b.at, d ? [(b.at[0] - a.at[0]) / d, (b.at[1] - a.at[1]) / d] : [1, 0]);
         } else if (i.kind === 'path') {
           const pts = way(i, v, on) as P3[], page = pts.map(p => f.see(p).at); if (long(page) > 2) { art += through(i.on, pts, l => B.curve(l, i.role)); line(`the path ${i.id}`, [page]); name(i, page.at(-1)!, [1, 0]); }
@@ -432,7 +432,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
         } else if (i.kind === 'path') {
           const page = way(i, v, on).map(p => up(p as P)), ls = inFrame(page); if (long(page) > 2) { art += ls.map(l => B.curve(l, i.role)).join(''); line(`the path ${i.id}`, ls); const last = ls.at(-1)?.at(-1); if (last) name(i, last, [1, 0]); }
         } else if (i.kind === 'line') {
-          const a = up(i.from.map(n => num(n, v)) as P), b = up(i.to.map(n => num(n, v)) as P); art += share([[a, b]], on).map(l => B.curve(l, i.role)).join(''); line(`the line ${i.id}`, [[a, b]]); name(i, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [0, -1]);
+          const a = up(i.from.map(n => num(n, v)) as P), b = up(i.to.map(n => num(n, v)) as P); art += share([[a, b]], on).map(l => B.curve(l, i.role, i.thick)).join(''); line(`the line ${i.id}`, [[a, b]]); name(i, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [0, -1]);
         } else if (i.kind === 'dot') {
           const p = up(bend(i.by, i.at.map(n => num(n, v)) as P)), r = 12;
           art += soft(B.dot(p, i.role)); const box: P[] = [[p[0] - r, p[1] - r], [p[0] + r, p[1] - r], [p[0] + r, p[1] + r], [p[0] - r, p[1] + r]];

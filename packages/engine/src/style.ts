@@ -17,7 +17,8 @@ export interface Board {
   tick(at: P, upright: boolean): string;
   /** One line of a grid. main is one of the two through the origin. */
   rule(points: P[], main: boolean): string;
-  curve(points: P[], role: string): string;
+  /** thick is for a line that asks for it. A style without it draws them all alike. */
+  curve(points: P[], role: string, thick?: boolean): string;
   vector(from: P, to: P, role: string): string;
   dot(at: P, role: string): string;
   /** One bar of a chart: its top left corner and its size. */

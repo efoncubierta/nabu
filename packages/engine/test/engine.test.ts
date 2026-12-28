@@ -243,6 +243,12 @@ test('a viewer can move a value, as far as its slider goes, and the scene stays 
   says(scene({}, { dials: { m: dial } }), /m has no value/);
 });
 
+/** The hour hand moves with the minutes, and the handles are apart wherever the hands are. */
+function rightClock(film: any, t: number, cx: number, cy: number) {
+  const at = (h: number, m: number) => film.dials(t, { values: { h, m } }).map((d: any) => d.handle.at as [number, number]), angle = ([x, y]: [number, number]) => (Math.atan2(x - cx, cy - y) * 180 / Math.PI + 360) % 360, near = (a: number, b: number) => Math.abs((a - b + 540) % 360 - 180) < .01;
+  for (const [h, m, hour, minute] of [[6, 30, 195, 180], [12, 0, 0, 0], [3, 15, 97.5, 90], [9, 45, 292.5, 270]]) { const [a, b] = at(h, m).map(angle); assert.ok(near(a, hour) && near(b, minute), `${h}:${m} has its hands at ${a} and ${b}`); }
+  for (let k = 0; k < 720; k++) { const [a, b] = at(Math.floor(k / 60) || 12, k % 60); assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 68, `the handles meet at minute ${k}`); }
+}
 test('a viewer can take hold of a point or a hand and move it, with a pointer or with the keys', async () => {
   const { 'number-line': line, clock } = (await loadProject(`${root}/projects/hands-on`)).scenes as any, one = kit.sceneFilm(line), two = kit.sceneFilm(clock), last = (f: any) => f.beats.at(-1).rest, first = (f: any) => f.beats[0].rest;
   const at = (f: any, t: number, v: string) => f.dials(t).find((d: any) => d.value === v), there = (d: any, to: number) => d.handle.where(to) as [number, number];
@@ -252,14 +258,15 @@ test('a viewer can take hold of a point or a hand and move it, with a pointer or
   assert.equal(nearestValue({ ...n, step: .25 }, [there(n, 6.3)[0], 0]), 6.25, 'it follows the step of the slider');
   // A hand that turns: the same, round a face, and the full turn starts again at its first step.
   const [h, m] = ['h', 'm'].map(v => at(two, last(two), v)), [cx, cy] = [410, 440], round = (deg: number, r = 100): [number, number] => [cx + r * Math.sin(deg * Math.PI / 180), cy - r * Math.cos(deg * Math.PI / 180)];
-  assert.deepEqual([0, 90, 180, 270].map(a => nearestValue(m, round(a, 40))), [0, 15, 30, 45]); assert.deepEqual([0, 90, 180, 270].map(a => nearestValue(h, round(a, 300))), [0, 3, 6, 9]);
+  assert.deepEqual([0, 90, 180, 270].map(a => nearestValue(m, round(a, 40))), [0, 15, 30, 45]); assert.deepEqual([0, 90, 180, 270].map(a => nearestValue(h, round(a + 15, 300))), [12, 3, 6, 9], 'at half past, the hours are halfway between the numbers');
   assert.equal(nearestValue(m, round(359)), 0, 'just before twelve is twelve'); assert.equal(nearestValue(m, round(354)), 59);
-  assert.ok(Array.from({ length: 360 }, (_, a) => nearestValue(h, round(a))).every(v => v >= 0 && v < 12 && Number.isInteger(v)), 'twelve is never a place of its own');
+  assert.ok(Array.from({ length: 360 }, (_, a) => nearestValue(m, round(a))).every(v => v >= 0 && v < 60 && Number.isInteger(v)), 'sixty is never a place of its own');
   // Keys: a step with the arrows, the ends with Home and End, and nothing for anything else, so that a clicker still turns slides.
   assert.deepEqual(['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'Home', 'End'].map(k => keyed(n, k)), [8, 8, 6, 6, 0, 10]);
   assert.deepEqual(['PageDown', ' ', 'Enter', 'a'].map(k => keyed(n, k)), [undefined, undefined, undefined, undefined]);
   assert.equal(keyed({ ...n, at: 10 }, 'ArrowRight'), 10, 'a line stops at its end'); assert.equal(keyed({ ...n, at: 0 }, 'ArrowLeft'), 0);
-  assert.deepEqual([keyed({ ...h, at: 11 }, 'ArrowRight'), keyed({ ...h, at: 0 }, 'ArrowLeft'), keyed({ ...m, at: 59 }, 'ArrowUp'), keyed({ ...m, at: 0 }, 'ArrowDown')], [0, 11, 0, 59], 'a hand goes round');
+  assert.deepEqual([keyed({ ...m, at: 59 }, 'ArrowUp'), keyed({ ...m, at: 0 }, 'ArrowDown')], [0, 59], 'a hand goes round');
+  rightClock(two, last(two), cx, cy);
   // What a screen reader gets: a slider with the name of the dial and the number it is on, and nothing else about the answer.
   const live = (f: any, t: number, tall = false) => f.frame(t, tall, { values: {} }), handle = (s: string) => s.match(/<g data-dial="n"[^>]*>/)?.[0] ?? '';
   assert.match(handle(live(one, last(one))), /role="slider" tabindex="0" aria-label="The point" aria-valuemin="0" aria-valuemax="10" aria-valuenow="7" aria-valuetext="7"/);

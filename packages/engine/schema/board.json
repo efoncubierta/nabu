@@ -906,6 +906,9 @@
     "role": {
      "type": "string"
     },
+    "thick": {
+     "type": "boolean"
+    },
     "to": {
      "$ref": "#/definitions/Spot"
     }
