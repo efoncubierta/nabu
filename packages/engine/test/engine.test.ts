@@ -6,6 +6,7 @@ import { loadProject } from '../../../tools/project.ts';
 import { kit as sketchbook } from '../../../packs/sketchbook/src/kit.js';
 import { kit as clean } from '../../../packs/clean/src/kit.js';
 import { connect } from '../src/index.ts';
+import { keyed, nearest as nearestValue } from '../src/dials.ts';
 import { beside, nearest, offer, still } from '../src/slides.ts';
 import { behind, heightAt, look, patches, survey } from '../src/space.ts';
 
@@ -240,6 +241,38 @@ test('a viewer can move a value, as far as its slider goes, and the scene stays 
   says(scene({ to: 5 }), /n is 8, which its slider can't reach/);
   says(scene({ from: 9 }), /nowhere to go/); says(scene({ say: [] }), /needs a caption/); says(scene({ with: 'x' }), /not an item/);
   says(scene({}, { dials: { m: dial } }), /m has no value/);
+});
+
+test('a viewer can take hold of a point or a hand and move it, with a pointer or with the keys', async () => {
+  const { 'number-line': line, clock } = (await loadProject(`${root}/projects/hands-on`)).scenes as any, one = kit.sceneFilm(line), two = kit.sceneFilm(clock), last = (f: any) => f.beats.at(-1).rest, first = (f: any) => f.beats[0].rest;
+  const at = (f: any, t: number, v: string) => f.dials(t).find((d: any) => d.value === v), there = (d: any, to: number) => d.handle.where(to) as [number, number];
+  // A pointer anywhere near says where it is, and the value is the nearest step.
+  const n = at(one, last(one), 'n'); assert.deepEqual(n.handle.at, there(n, 7));
+  for (const [x, want] of [[0, 0], [4.4, 4], [4.6, 5], [10, 10], [-3, 0], [99, 10]]) assert.equal(nearestValue(n, [there(n, 0)[0] + x * 100, there(n, 0)[1] + 40]), want, `pointer at ${x}`);
+  assert.equal(nearestValue({ ...n, step: .25 }, [there(n, 6.3)[0], 0]), 6.25, 'it follows the step of the slider');
+  // A hand that turns: the same, round a face, and the full turn starts again at its first step.
+  const [h, m] = ['h', 'm'].map(v => at(two, last(two), v)), [cx, cy] = [410, 440], round = (deg: number, r = 100): [number, number] => [cx + r * Math.sin(deg * Math.PI / 180), cy - r * Math.cos(deg * Math.PI / 180)];
+  assert.deepEqual([0, 90, 180, 270].map(a => nearestValue(m, round(a, 40))), [0, 15, 30, 45]); assert.deepEqual([0, 90, 180, 270].map(a => nearestValue(h, round(a, 300))), [0, 3, 6, 9]);
+  assert.equal(nearestValue(m, round(359)), 0, 'just before twelve is twelve'); assert.equal(nearestValue(m, round(354)), 59);
+  assert.ok(Array.from({ length: 360 }, (_, a) => nearestValue(h, round(a))).every(v => v >= 0 && v < 12 && Number.isInteger(v)), 'twelve is never a place of its own');
+  // Keys: a step with the arrows, the ends with Home and End, and nothing for anything else, so that a clicker still turns slides.
+  assert.deepEqual(['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'Home', 'End'].map(k => keyed(n, k)), [8, 8, 6, 6, 0, 10]);
+  assert.deepEqual(['PageDown', ' ', 'Enter', 'a'].map(k => keyed(n, k)), [undefined, undefined, undefined, undefined]);
+  assert.equal(keyed({ ...n, at: 10 }, 'ArrowRight'), 10, 'a line stops at its end'); assert.equal(keyed({ ...n, at: 0 }, 'ArrowLeft'), 0);
+  assert.deepEqual([keyed({ ...h, at: 11 }, 'ArrowRight'), keyed({ ...h, at: 0 }, 'ArrowLeft'), keyed({ ...m, at: 59 }, 'ArrowUp'), keyed({ ...m, at: 0 }, 'ArrowDown')], [0, 11, 0, 59], 'a hand goes round');
+  // What a screen reader gets: a slider with the name of the dial and the number it is on, and nothing else about the answer.
+  const live = (f: any, t: number, tall = false) => f.frame(t, tall, { values: {} }), handle = (s: string) => s.match(/<g data-dial="n"[^>]*>/)?.[0] ?? '';
+  assert.match(handle(live(one, last(one))), /role="slider" tabindex="0" aria-label="The point" aria-valuemin="0" aria-valuemax="10" aria-valuenow="7" aria-valuetext="7"/);
+  assert.match(handle(one.frame(last(one), false, { values: { n: 2 } })), /aria-valuenow="2"/);
+  assert.equal(handle(one.frame(last(one), false)), '', 'a plain picture has nothing to take hold of'); assert.equal(handle(one.frame(last(one), false, { values: {}, plain: true })), '');
+  assert.equal(handle(two.frame(first(two), false, { values: {} })), '', 'nor has a hand that is not there yet'); assert.match(live(two, last(two)), /data-dial="h"[^>]*>.*data-dial="m"/);
+  // It is where the picture is, wide and tall.
+  const [w, t] = [false, true].map(tall => one.dials(last(one), undefined, tall)[0].handle.at);
+  assert.notDeepEqual(w, t); assert.deepEqual(t, [40 + 640 * .7, 500]);
+  const says = (s: object, pattern: RegExp) => assert.match(kit.checkScene(s).join('\n'), pattern), grab = (g: string) => ({ ...line, dials: { n: { ...line.dials.n, grab: g } } });
+  assert.deepEqual(kit.checkScene(line), []); assert.deepEqual(kit.checkScene(clock), []);
+  says(grab('nowhere'), /takes hold of nowhere, which is not an item/); says(grab('number'), /can only take hold of a dot, a line or a vector on axes/);
+  says({ ...line, steps: [{ name: 'One', hide: ['point'], say: ['Hm.'] }] }, /no handle to take hold of, because point is never on screen with point/);
 });
 
 test('a slide offers the sliders of its scene, and the speaker sees where they are', () => {

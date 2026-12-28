@@ -19,20 +19,59 @@ export function sliders(row: HTMLElement, offered: DialState[], moved: (value: s
   });
 }
 
+const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
+
+/**
+ * Where a viewer has taken hold of a handle: the value, in steps, whose place is nearest to the pointer.
+ * Dots on a line and hands round a face are the same to it. A full turn starts again at its first step.
+ */
+export function nearest(d: DialState, at: [number, number]): number {
+  const { handle, from, step } = d; if (!handle) return d.at;
+  const last = Math.round((d.to - from) / step), end = d.drag === 'round' ? last - 1 : last, value = (k: number) => round6(from + k * step);
+  const gap = (k: number) => { const [x, y] = handle.where(value(k)); return (x - at[0]) ** 2 + (y - at[1]) ** 2; };
+  const jump = Math.max(1, Math.ceil(end / 96)); let best = 0, near = Infinity;
+  const look = (a: number, b: number, by: number) => { for (let k = Math.max(0, a); k <= Math.min(end, b); k += by) { const g = gap(k); if (g < near) { near = g; best = k; } } };
+  look(0, end, jump); if (jump > 1) { const c = best; look(c - jump, c + jump, 1); }
+  return value(best);
+}
+
+/** What a key does to a value that has the keyboard: one step with the arrows, the ends with Home and End. Nothing for any other key. */
+export function keyed(d: DialState, key: string): number | undefined {
+  const by = key === 'ArrowRight' || key === 'ArrowUp' ? 1 : key === 'ArrowLeft' || key === 'ArrowDown' ? -1 : 0, size = d.to - d.from;
+  if (key === 'Home') return d.from; if (key === 'End') return d.to; if (!by) return undefined;
+  const raw = d.at + by * d.step;
+  return round6(d.drag === 'round' && size > 0 ? d.from + ((raw - d.from) % size + size) % size : Math.max(d.from, Math.min(d.to, raw)));
+}
+
 /**
  * Dragging sideways on a picture moves the value that asks for it. The width of the picture is the whole slider.
- * A click that ends a drag chooses nothing. who says which kinds of pointer may do it.
+ * Taking hold of a handle drawn in the picture moves it to where the pointer is, with any kind of pointer.
+ * A click that ends a drag chooses nothing. who says which kinds of pointer may drag sideways.
  */
 export function drags(screen: HTMLElement, state: () => DialState[], moved: (value: string, to: number) => void, who: (pointer: string) => boolean): void {
-  let from: { x: number; d: DialState } | undefined, moving = false;
-  screen.addEventListener('pointerdown', e => { moving = false; const d = e.button === 0 && who(e.pointerType) ? state().find(x => x.drag && x.on) : undefined; from = d && { x: e.clientX, d }; });
+  let from: { x: number; d: DialState } | undefined, held: DialState | undefined, moving = false;
+  const hand = (n: EventTarget | null) => (n as Element | null)?.closest?.<SVGElement>('[data-dial]')?.dataset.dial;
+  // A finger on a handle is not a scroll.
+  screen.addEventListener('touchstart', e => { if (hand(e.target)) e.preventDefault(); }, { passive: false });
+  screen.addEventListener('pointerdown', e => {
+    moving = false; held = undefined; from = undefined; if (e.button !== 0) return;
+    const name = hand(e.target); held = name === undefined ? undefined : state().find(x => x.value === name && x.on && x.handle);
+    if (held) { screen.setPointerCapture(e.pointerId); return; }
+    const d = who(e.pointerType) ? state().find(x => x.drag && x.on) : undefined; from = d && { x: e.clientX, d };
+  });
   screen.addEventListener('pointermove', e => {
+    if (held) {
+      // The picture is drawn again after every move, so ask where its page is each time.
+      const svg = screen.querySelector('svg'), m = svg?.getScreenCTM(); if (!m) return;
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()), d = state().find(x => x.value === held!.value && x.on); if (!d) return;
+      moving = true; moved(d.value, nearest(d, [p.x, p.y])); return;
+    }
     if (!from) { screen.style.cursor = who(e.pointerType) && state().some(d => d.drag && d.on) ? 'grab' : ''; return; }
     const { x, d } = from, by = e.clientX - x, size = d.to - d.from; if (!moving && Math.abs(by) < 6) return;
     if (!moving) { moving = true; screen.setPointerCapture(e.pointerId); }
     const raw = d.at - d.from + by / screen.clientWidth * size, at = d.drag === 'round' ? ((raw % size) + size) % size : Math.max(0, Math.min(size, raw));
-    moved(d.value, Math.round((d.from + Math.round(at / d.step) * d.step) * 1e6) / 1e6);
+    moved(d.value, round6(d.from + Math.round(at / d.step) * d.step));
   });
-  for (const end of ['pointerup', 'pointercancel']) screen.addEventListener(end, () => { from = undefined; });
+  for (const end of ['pointerup', 'pointercancel']) screen.addEventListener(end, () => { from = undefined; held = undefined; });
   screen.addEventListener('click', e => { if (moving) { moving = false; e.stopImmediatePropagation(); } }, true);
 }

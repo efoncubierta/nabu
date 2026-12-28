@@ -70,6 +70,11 @@ export interface Dial {
   from: number; to: number; step: number;
   digits?: number; unit?: string; role?: string;
   /** Dragging sideways on the picture moves it too. 'round' starts again after the end, for a full turn. */ drag?: true | 'round';
+  /**
+   * The id of a dot, a line or a vector on axes that the viewer can take hold of and move: the dot itself, or the tip of a hand. It goes to the step of the slider that puts it nearest to the pointer, and the arrows, Home and End move it too.
+   * Give the slider a full turn of the value and `drag: 'round'` for a hand that turns.
+   */
+  grab?: string;
   /** Takes the place of the step's caption once it moves, so it has to be true everywhere on the slider. */
   say: string[];
 }
@@ -142,6 +147,7 @@ export function board(style: Style) {
       if (!d.name) out.push(`${who} needs a name`);
       if (!(d.from < d.to && d.step > 0 && d.step <= d.to - d.from)) out.push(`${who} has nowhere to go`);
       if (d.role && !everyRole.has(d.role)) out.push(`${who} has an unknown role ${d.role}`);
+      if (d.grab !== undefined) { const g = ids.get(d.grab); if (!g) out.push(`${who} takes hold of ${d.grab}, which is not an item`); else if (!['dot', 'line', 'vector'].includes(g.kind) || ids.get((g as Dot).on)?.kind !== 'axes') out.push(`${who} can only take hold of a dot, a line or a vector on axes`); else if ('by' in g && g.by) out.push(`${who} can't take hold of ${d.grab}, which a grid carries along`); }
       if (!d.say?.length || d.say.length > 2) out.push(`${who} needs a caption of one or two lines`);
     }
     s.steps.forEach((q, n) => {
@@ -186,9 +192,9 @@ export function board(style: Style) {
     p.end = t; plans.set(s, p); return p;
   }
 
-  type State = { on: Record<string, number>; dim: Record<string, number>; v: Scope; eq: Record<string, { a: Maths; b: Maths; k: number }>; motion: Record<string, Motion | undefined> };
+  type State = { raw: Values; on: Record<string, number>; dim: Record<string, number>; v: Scope; eq: Record<string, { a: Maths; b: Maths; k: number }>; motion: Record<string, Motion | undefined> };
   function stateAt(s: Board, t: number, moved: Record<string, number> = {}): State {
-    const p = plan(s), all = (r: Record<string, Track>) => Object.fromEntries(Object.entries(r).map(([k, x]) => [k, track(x, t)])), st: State = { on: all(p.on), dim: all(p.dim), v: scope(s.functions, { ...all(p.values), ...within(s, moved) }), eq: {}, motion: {} };
+    const p = plan(s), all = (r: Record<string, Track>) => Object.fromEntries(Object.entries(r).map(([k, x]) => [k, track(x, t)])), raw = { ...all(p.values), ...within(s, moved) }, st: State = { raw, on: all(p.on), dim: all(p.dim), v: scope(s.functions, raw), eq: {}, motion: {} };
     for (const m of p.motions) if (t > m.t) st.motion[m.id] = m.motion;
     for (const i of s.items) if (i.kind === 'equation') st.eq[i.id] = { a: i.is, b: i.is, k: 1 };
     for (const w of p.writes) if (t > w.t) st.eq[w.id] = { a: st.eq[w.id].b, b: w.to, k: ease((t - w.t) / M.change) };
@@ -197,9 +203,24 @@ export function board(style: Style) {
 
   /** What a viewer moved, if it can be moved, and no further than it goes. */
   const within = (s: Board, moved: Record<string, number> = {}) => Object.fromEntries(Object.entries(moved).flatMap(([k, n]) => { const d = s.dials?.[k]; return d ? [[k, Math.max(d.from, Math.min(d.to, n))]] : []; }));
-  const dials = (s: Board, t: number, moved?: Record<string, number>): DialState[] => {
+  const spotOf = (s: Board, i: Axes | Space | Equation, tall: boolean) => ({ at: i.at, size: i.size, ...(tall ? s.tall[i.id] : {}) });
+  /** Where an item of axes goes on the page, and the edges of its frame. */
+  const frameOf = (s: Board, i: Axes, tall: boolean) => {
+    const { at, size: [w, h] } = spotOf(s, i, tall) as { at: At; size: At }, to = (x: number, y: number): P => [at[0] + (x - i.x[0]) / (i.x[1] - i.x[0]) * w, at[1] + h - (y - i.y[0]) / (i.y[1] - i.y[0]) * h];
+    return { i, to, x0: at[0], y0: at[1], x1: at[0] + w, y1: at[1] + h };
+  };
+  /** Where the handle of a slider is, with the values as they are in a state. */
+  const handleAt = (s: Board, v: Scope, tall: boolean, id: string): P | undefined => {
+    const i = s.items.find(x => x.id === id), on = i && 'on' in i && s.items.find(x => x.id === i.on);
+    if (!on || on.kind !== 'axes' || (i.kind !== 'dot' && i.kind !== 'line' && i.kind !== 'vector')) return;
+    const [x, y] = (i.kind === 'dot' ? i.at : i.to).map(n => num(n, v)); return frameOf(s, on, tall).to(x, y);
+  };
+  const dials = (s: Board, t: number, moved?: Record<string, number>, tall = false): DialState[] => {
     const st = stateAt(s, t, moved);
-    return Object.entries(s.dials ?? {}).map(([value, d]) => { const at = num(value, st.v); return { value, name: d.name, role: d.role, from: d.from, to: d.to, step: d.step, drag: d.drag, at, text: written(at, d.digits ?? 0, d.unit, MATHS.comma), on: st.on[d.with] > 0 }; });
+    return Object.entries(s.dials ?? {}).map(([value, d]) => {
+      const at = num(value, st.v), spot = d.grab && handleAt(s, st.v, tall, d.grab), handle = spot ? { at: spot, where: (to: number) => handleAt(s, scope(s.functions, { ...st.raw, [value]: to }), tall, d.grab!)! } : undefined;
+      return { value, name: d.name, role: d.role, from: d.from, to: d.to, step: d.step, drag: d.drag, at, text: written(at, d.digits ?? 0, d.unit, MATHS.comma), on: st.on[d.with] > 0, ...(handle ? { handle } : {}) };
+    });
   };
 
   /** The pieces of a line that are inside a frame. */
@@ -230,12 +251,8 @@ export function board(style: Style) {
   function place(s: Board, st: State, tall: boolean, viewer?: Viewer, bare = false) {
     const B = bare ? nothing : style.board;
     const Z = size(tall), boxes: Box[] = [], v = st.v, drawn: [number, string][] = [];
-    const spot = (i: Axes | Space | Equation) => ({ at: i.at, size: i.size, ...(tall ? s.tall[i.id] : {}) });
-    const frames = new Map(s.items.flatMap(i => {
-      if (i.kind !== 'axes') return [];
-      const { at, size: [w, h] } = spot(i) as { at: At; size: At }, to = (x: number, y: number): P => [at[0] + (x - i.x[0]) / (i.x[1] - i.x[0]) * w, at[1] + h - (y - i.y[0]) / (i.y[1] - i.y[0]) * h];
-      return [[i.id, { i, to, x0: at[0], y0: at[1], x1: at[0] + w, y1: at[1] + h }] as const];
-    }));
+    const spot = (i: Axes | Space | Equation) => spotOf(s, i, tall);
+    const frames = new Map(s.items.flatMap(i => i.kind === 'axes' ? [[i.id, frameOf(s, i, tall)] as const] : []));
     const spaces = new Map(s.items.flatMap(i => {
       if (i.kind !== 'space') return [];
       const { at, size: z } = spot(i) as { at: At; size: At }, tilt = num(i.tilt ?? 20, v);
@@ -414,6 +431,12 @@ export function board(style: Style) {
       }
       drawn.push([order, button(i, art, area)]);
     }
+    // A handle is above everything else, so that it is the first thing that a pointer finds.
+    if (viewer) for (const [value, d] of Object.entries(s.dials ?? {})) {
+      const at = d.grab && st.on[d.with] > 0 && st.on[d.grab] > 0 ? handleAt(s, v, tall, d.grab) : undefined; if (!at) continue;
+      const here = num(value, v), text = written(here, d.digits ?? 0, d.unit, MATHS.comma), r = tall ? 40 : 34;
+      drawn.push([9, `<g data-dial="${esc(value)}" role="slider" tabindex="0" aria-label="${esc(d.name)}" aria-valuemin="${d.from}" aria-valuemax="${d.to}" aria-valuenow="${here}" aria-valuetext="${esc(text)}" style="touch-action:none;cursor:grab"><circle cx="${f1(at[0])}" cy="${f1(at[1])}" r="${r}" fill="none" pointer-events="all"/><circle cx="${f1(at[0])}" cy="${f1(at[1])}" r="18" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4"/></g>`]);
+    }
     return { art: drawn.sort((a, b) => a[0] - b[0]).map(d => d[1]).join(''), boxes };
   }
   /** The ground of a surface, as far as it has come up. */
@@ -454,6 +477,7 @@ export function board(style: Style) {
     const wrong = validate(s); if (wrong.length) return wrong.map(text => ({ code: 'meaning', text }));
     const found: Finding[] = [];
     for (const [v, d] of Object.entries(s.dials ?? {})) if (!plan(s).beats.some(b => stateAt(s, b.rest).on[d.with] > 0)) found.push({ code: 'slider', text: `the slider for ${v} never works, because ${d.with} is never on screen` });
+    for (const [v, d] of Object.entries(s.dials ?? {})) if (d.grab && !plan(s).beats.some(b => { const st = stateAt(s, b.rest); return st.on[d.with] > 0 && st.on[d.grab!] > 0; })) found.push({ code: 'slider', text: `the slider for ${v} has no handle to take hold of, because ${d.grab} is never on screen with ${d.with}` });
     for (const tall of [false, true]) plan(s).beats.flatMap((beat, n) => [{ say: beat.say, st: stateAt(s, beat.rest), step: n + 1, with: undefined as string | undefined, round: false }, ...dials(s, beat.rest).filter(d => d.on).flatMap(d => {
       if (d.at < d.from || d.at > d.to) found.push({ code: 'slider', text: `${d.value} is ${d.at}, which its slider can't reach`, step: n + 1 });
       return Array.from({ length: 9 }, (_, k) => { const to = Math.round((d.from + (d.to - d.from) * k / 8) * 1000) / 1000; return { say: s.dials![d.value].say, st: stateAt(s, beat.rest, { [d.value]: to }), step: n + 1, with: `${d.value} at ${to}`, round: s.items.some(i => i.kind === 'space' && [i.turn, i.tilt, i.lens].some(x => typeof x === 'string' && compile(x).uses.includes(d.value))) }; });
@@ -488,6 +512,6 @@ export function board(style: Style) {
     return found;
   }
   const checkScene = (s: Board): string[] => [...new Set(findings(s).map(said))];
-  const sceneFilm = (s: Board) => { const p = plan(s); return { end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, t, id), ...(s.dials ? { dials: (t: number, viewer?: Viewer) => dials(s, t, viewer?.values) } : {}) }; };
+  const sceneFilm = (s: Board) => { const p = plan(s); return { end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, t, id), ...(s.dials ? { dials: (t: number, viewer?: Viewer, tall?: boolean) => dials(s, t, viewer?.values, tall) } : {}) }; };
   return { sceneFrame, sceneStill, sceneFilm, checkScene, findings };
 }

@@ -91,7 +91,8 @@ for (const project of await loadProjects([])) {
           }
         }
       }
-      const drawn = 'items' in scene ? scene.items : [...scene.nodes, ...(scene.groups ?? [])], arrows = 'items' in scene ? 0 : (scene.edges ?? []).length;
+      // A board can keep axes that it only uses for a place, and never shows.
+      const drawn = 'items' in scene ? scene.items.filter(x => film.beats.some((b: any) => film.thing(x.id, b.rest))) : [...scene.nodes, ...(scene.groups ?? [])], arrows = 'items' in scene ? 0 : (scene.edges ?? []).length;
       for (const x of drawn) assert.ok(ids.has(x.id), `${x.id} can never be chosen`);
       assert.equal(ids.size, drawn.length + arrows);
     });

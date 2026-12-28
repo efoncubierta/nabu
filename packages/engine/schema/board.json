@@ -574,6 +574,10 @@
     "from": {
      "type": "number"
     },
+    "grab": {
+     "description": "The id of a dot, a line or a vector on axes that the viewer can take hold of and move: the dot itself, or the tip of a hand. It goes to the step of the slider that puts it nearest to the pointer, and the arrows, Home and End move it too. Give the slider a full turn of the value and `drag: 'round'` for a hand that turns.",
+     "type": "string"
+    },
     "name": {
      "description": "What the slider is called.",
      "type": "string"

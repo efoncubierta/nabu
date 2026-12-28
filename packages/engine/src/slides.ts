@@ -1,5 +1,5 @@
 import type { Show } from './deck.ts';
-import { drags, sliders } from './dials.ts';
+import { drags, keyed, sliders } from './dials.ts';
 import type { DialState, Thing } from './player.ts';
 
 export const SLIDE_WORDS = { back: 'Back', forward: 'Next', slide: 'Slide', full: 'Full screen', notes: 'Notes', none: 'No notes here.', coming: 'Next', last: 'That was the last one.', clock: 'Time', reset: 'Restart the clock', speaker: 'Speaker view', theme: 'Light or dark' };
@@ -38,7 +38,7 @@ export function offer(show: Show, slide: number): DialState[] {
 /** After a drag the keys go back to the slides, or the next press would move the slider instead. */
 const release = (row: HTMLElement) => row.addEventListener('pointerup', () => { ((row.getRootNode() as Document | ShadowRoot).activeElement as HTMLElement | null)?.blur(); });
 /** The keys that a slider keeps for itself. A clicker sends others. */
-export const sliding = (e: KeyboardEvent): boolean => !!(e.target as Element).closest?.('.dials input') && ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape'].includes(e.key);
+export const sliding = (e: KeyboardEvent): boolean => !!(e.target as Element).closest?.('.dials input, [data-dial]') && ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape'].includes(e.key);
 /** Every stop as a picture, for printing. */
 export const sheets = (show: Show): string[] => show.slides.flatMap((s, slide) => s.stops.map((_, stop) => still(show, { slide, stop })));
 
@@ -61,13 +61,14 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
   const now = () => { const s = show.slides[at.slide]; return { film: s.film, beat: s.film.beats[s.stops[at.stop]] }; };
   const page = () => el.getRootNode() as Document | ShadowRoot;
   const idOf = (n: Element | null | undefined) => n && screen.contains(n) ? n.closest<SVGElement>('[data-id]')?.dataset.id : undefined;
+  const markOf = (n: Element | null | undefined) => { const g = n && screen.contains(n) ? n.closest<SVGElement>('[data-id],[data-dial]') : null; return g && (g.dataset.id !== undefined ? `id:${g.dataset.id}` : `dial:${g.dataset.dial}`); };
   const tell = (name: string, detail: object) => el.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
 
   const draw = () => {
-    const { film } = now(), held = on ? undefined : idOf(page().activeElement);
+    const { film } = now(), held = on ? undefined : markOf(page().activeElement);
     screen.innerHTML = film.frame(t, tall, on || !(film.thing || values) ? undefined : { chosen: chosen?.id, values });
-    if (film.dials) turned?.(film.dials(t, { values }));
-    if (held !== undefined) [...screen.querySelectorAll<SVGElement>('[tabindex]')].find(n => n.dataset.id === held)?.focus({ preventScroll: true });
+    if (film.dials) turned?.(film.dials(t, { values }, tall));
+    if (held) [...screen.querySelectorAll<SVGElement>('[tabindex]')].find(n => markOf(n) === held)?.focus({ preventScroll: true });
   };
   const choose = (id: string | undefined) => {
     const was = chosen?.id; chosen = id === undefined ? undefined : now().film.thing?.(id, t);
@@ -97,10 +98,16 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
       values = to === undefined ? undefined : { ...values, [value]: to }; choose(undefined); draw(); tell('turn', { value, to: to ?? null, ...at });
     },
     key(e) {
-      if (e.ctrlKey || e.metaKey || e.altKey || sliding(e)) return false;
-      const from = e.target as Element, id = idOf(from), press = e.key === ' ' || e.key === 'Enter';
+      if (e.ctrlKey || e.metaKey || e.altKey) return false;
+      const from = e.target as Element, id = idOf(from), press = e.key === ' ' || e.key === 'Enter', handle = from.closest?.<SVGElement>('[data-dial]');
+      if (handle) {
+        const { film } = now(), d = film.dials?.(t, { values }, tall).find(x => x.value === handle.dataset.dial && x.on), to = d && keyed(d, e.key);
+        if (d && to !== undefined) { run.turn(d.value, to); e.preventDefault(); return true; }
+        if (d && e.key === 'Escape' && values) { run.turn(d.value); e.preventDefault(); return true; }
+      }
+      if (sliding(e)) return false;
       if (press && id !== undefined) { choose(id === chosen?.id ? undefined : id); draw(); }
-      else if (from.closest?.('select, textarea, input:not(.dials input)') || (press && from.closest?.('button, a'))) return false;
+      else if (from.closest?.('select, textarea, input:not(.dials input)') || (press && from.closest?.('button, a, [data-dial]'))) return false;
       else if (press || ['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) move(1);
       else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) move(-1);
       else if (e.key === 'Home') run.go({ slide: 0, stop: 0 });
@@ -115,15 +122,15 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
   el.addEventListener('keydown', e => { if (run.key(e)) e.stopPropagation(); });
   // A part explains itself. Anywhere else, a click moves on. A swipe goes either way.
   let down: { x: number; y: number } | undefined, swiped = false;
-  screen.onpointerdown = e => { down = { x: e.clientX, y: e.clientY }; swiped = false; };
+  screen.onpointerdown = e => { down = (e.target as Element).closest?.('[data-dial]') ? undefined : { x: e.clientX, y: e.clientY }; swiped = false; };
   screen.onpointerup = e => { if (down && e.pointerType !== 'mouse' && Math.abs(e.clientX - down.x) > 50 && Math.abs(e.clientX - down.x) > 2 * Math.abs(e.clientY - down.y)) { swiped = true; move(e.clientX < down.x ? 1 : -1); } down = undefined; };
   screen.onclick = e => {
     if (swiped) { swiped = false; return; }
-    settle(); const id = idOf(page().elementFromPoint(e.clientX, e.clientY));
+    settle(); const at = page().elementFromPoint(e.clientX, e.clientY); if (at?.closest('[data-dial]')) return; const id = idOf(at);
     if (id !== undefined) { choose(id === chosen?.id ? undefined : id); draw(); } else if (chosen) { choose(undefined); draw(); } else move(1);
   };
   // A finger turns slides, so only a mouse turns what is on them.
-  drags(screen, () => { const { film } = now(); return film.dials?.(t, { values }) ?? []; }, run.turn, type => type === 'mouse');
+  drags(screen, () => { const { film } = now(); return film.dials?.(t, { values }, tall) ?? []; }, run.turn, type => type === 'mouse');
   // In full screen, the bar and the pointer leave when nobody moves.
   const wake = () => { el.classList.remove('idle'); clearTimeout(quiet); quiet = setTimeout(() => el.classList.add('idle'), 2500); };
   el.addEventListener('pointermove', wake); wake();

@@ -11,6 +11,7 @@
 - **Versions of the format**: every document says which one it is written in, and an old one is brought up to date when it is read. [Why](decisions/0019-versions-of-the-format.md).
 - **Finished files** go to a folder, or to a bucket of S3, Google or Azure, which several servers can share. [How](runbooks/finished-files.md).
 - **The catalogue**: `nabu catalogue` opens a page to look at every workspace, with its projects, kits and styles. It only reads. [How](runbooks/run-a-server.md#look-at-what-is-in-it).
+- **Boards a viewer can move**: a slider can take hold of a dot or the tip of a line in the picture, for a point on a number line or a hand that turns, with the mouse, a finger or the keys. See `projects/hands-on`.
 - **The player**, to show materials in any web page.
 - **Two styles**: Clean, which the kits and the examples start from, and Sketchbook, a pencil.
 - **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software, Business and Home energy come with Nabu, 63 drawings in six languages. A kit can also bring [backgrounds](decisions/0016-backgrounds.md).
@@ -29,7 +30,7 @@ The engine comes first: whatever is built with Nabu waits for it.
 ## Known, and not done
 
 - The words in six languages were written by a model. Native speakers have to read them before a release.
-- Dragging with a finger has not been tried on a real phone or tablet. Tapping, the mouse and the keyboard have.
+- Dragging with a finger has not been tried on a real phone or tablet. Tapping, the mouse and the keyboard have, and so have touch events sent by Chrome's tools to a handle in the picture.
 - In the dark theme of Clean, thin details on a filled shape are pale on a light colour. They can be seen, but only just.
 - A kit that somebody installed or changed hides a newer one from an extension, until `nabu install <kit> -update`.
 - An export of an extension has no options of its own in a request, only in the settings.

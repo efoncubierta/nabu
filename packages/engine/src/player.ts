@@ -1,9 +1,11 @@
-import { drags, sliders } from './dials.ts';
+import { drags, keyed, sliders } from './dials.ts';
 
 /** What the viewer is doing. A frame depends on it as it does on the time: same viewer, same picture. */
 export interface Viewer { /** The id of the chosen thing. */ chosen?: string; /** Values the viewer has moved, by name. */ values?: Record<string, number>; /** Shows what the viewer sees, with nothing to choose. */ plain?: boolean }
 /** A value the viewer can move, as it is at a moment. on is false while there is nothing on screen to move. */
-export interface DialState { value: string; name: string; role?: string; from: number; to: number; step: number; /** Dragging the picture sideways moves it too. */ drag?: true | 'round'; at: number; text: string; on: boolean }
+export interface DialState { value: string; name: string; role?: string; from: number; to: number; step: number; /** Dragging the picture sideways moves it too. */ drag?: true | 'round'; at: number; text: string; on: boolean;
+  /** A point of the picture that the viewer can take hold of and move: where it is, and where it would be at another value, in the units of the picture. */
+  handle?: { at: [number, number]; where(to: number): [number, number] } }
 export interface Thing { id: string; what: 'part' | 'arrow' | 'group'; name: string; about: string }
 
 /** Something that can be played: a pure function of time, with steps. rest is when a step has settled. */
@@ -15,14 +17,14 @@ export interface Film {
   /** What an id means at a moment. A film without it has nothing to choose. */
   thing?(id: string, seconds: number): Thing | undefined;
   /** The values a viewer can move, always the same ones in the same order. A film without it has none. */
-  dials?(seconds: number, viewer?: Viewer): DialState[];
+  dials?(seconds: number, viewer?: Viewer, tall?: boolean): DialState[];
 }
 
 /** Some steps of a film, as a film. */
 export function clip(film: Film, from = 1, to = film.beats.length): Film {
   if (from === 1 && to === film.beats.length) return film;
   const start = film.beats[from - 1].from, beats = film.beats.slice(from - 1, to).map(b => ({ ...b, from: b.from - start, rest: b.rest - start })), end = to === film.beats.length ? film.end - start : beats.at(-1)!.rest;
-  return { end, beats, frame: (t, tall, viewer) => film.frame(t + start, tall, viewer), ...(film.thing ? { thing: (id: string, t: number) => film.thing!(id, t + start) } : {}), ...(film.dials ? { dials: (t: number, viewer?: any) => film.dials!(t + start, viewer) } : {}) };
+  return { end, beats, frame: (t, tall, viewer) => film.frame(t + start, tall, viewer), ...(film.thing ? { thing: (id: string, t: number) => film.thing!(id, t + start) } : {}), ...(film.dials ? { dials: (t: number, viewer?: any, tall?: boolean) => film.dials!(t + start, viewer, tall) } : {}) };
 }
 
 export const WORDS = { play: 'Play', pause: 'Pause', next: 'Next step', position: 'Position in the animation', step: 'Step {n} of {all}', steps: 'Steps', hint: 'Choose a part or an arrow to read about it.' };
@@ -57,14 +59,16 @@ export function player(el: HTMLElement, film: Film, words: Words = WORDS): Contr
   const tell = (name: string, detail: object) => el.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
   const page = () => el.getRootNode() as Document | ShadowRoot;
   const idOf = (n: Element | null | undefined) => n && screen.contains(n) ? n.closest<SVGElement>('[data-id]')?.dataset.id : undefined;
+  /** What the keyboard is on in the picture: a part, or the handle of a slider. */
+  const markOf = (n: Element | null | undefined) => { const g = n && screen.contains(n) ? n.closest<SVGElement>('[data-id],[data-dial]') : null; return g && (g.dataset.id !== undefined ? `id:${g.dataset.id}` : `dial:${g.dataset.dial}`); };
 
   const show = () => {
     // Drawing replaces everything on screen, so give the keyboard its place back.
-    const held = on ? undefined : idOf(page().activeElement);
+    const held = on ? undefined : markOf(page().activeElement);
     screen.innerHTML = film.frame(t, tall, on || !(film.thing || values) ? undefined : { chosen, values }); screen.classList.toggle('playing', on);
-    if (held !== undefined) [...screen.querySelectorAll<SVGElement>('[tabindex]')].find(n => n.dataset.id === held)?.focus({ preventScroll: true });
+    if (held) [...screen.querySelectorAll<SVGElement>('[tabindex]')].find(n => markOf(n) === held)?.focus({ preventScroll: true });
     bar.value = String(t); clock.textContent = Math.floor(t) + ' / ' + Math.round(END) + ' s';
-    if (film.dials) turned?.(film.dials(t, { values }));
+    if (film.dials) turned?.(film.dials(t, { values }, tall));
     const b = beatAt(t); bar.setAttribute('aria-valuetext', words.step.replace('{n}', String(b + 1)).replace('{all}', String(BEATS.length)));
     jumps.forEach((j, i) => i === b ? j.setAttribute('aria-current', 'step') : j.removeAttribute('aria-current'));
     if (b !== said) { said = b; live.textContent = (BEATS[b].say || []).join(' '); tell('step', { step: b + 1, name: BEATS[b].name }); }
@@ -82,7 +86,13 @@ export function player(el: HTMLElement, film: Film, words: Words = WORDS): Contr
     if (to !== undefined) tell('turn', { value, to, step: b + 1, stepName: BEATS[b].name });
   };
   const turned = offered.length ? sliders(get('.dials'), offered, move) : undefined;
-  if (offered.some(d => d.drag)) { screen.style.touchAction = 'pan-y'; drags(screen, () => film.dials!(t, { values }), move, () => true); }
+  if (offered.some(d => d.drag || d.handle)) { screen.style.touchAction = 'pan-y'; drags(screen, () => film.dials!(t, { values }, tall), move, () => true); }
+  // Whoever has the handle of a slider can move it with the arrows, Home and End, and put it back with Escape.
+  screen.addEventListener('keydown', e => {
+    const g = (e.target as Element).closest<SVGElement>('[data-dial]'), d = g && film.dials!(t, { values }, tall).find(x => x.value === g.dataset.dial && x.on);
+    if (!d) return; const to = keyed(d, e.key);
+    if (to !== undefined) { e.preventDefault(); e.stopPropagation(); move(d.value, to); } else if (e.key === 'Escape' && values) { e.preventDefault(); e.stopPropagation(); move(d.value); }
+  });
   // Another moment, another picture: whatever was chosen may be gone, and the values are the scene's again.
   const go = (to: number) => { stop(); values = undefined; fresh = false; t = to; choose(undefined); show(); };
   const tick = (now: number) => { if (!on) return; if (!el.isConnected) return stop(); t = Math.min(END, t + Math.min(.1, (now - last) / 1000)); last = now; if (t >= END) stop(); show(); if (on) requestAnimationFrame(tick); };
@@ -95,7 +105,7 @@ export function player(el: HTMLElement, film: Film, words: Words = WORDS): Contr
   if (film.thing) {
     const pick = (it: string | undefined) => { choose(it === chosen ? undefined : it); show(); };
     // While it plays, the drawing changes under the pointer. Stop first, then look at what is there.
-    screen.onclick = e => { if (on) { stop(); show(); } fresh = false; pick(idOf(page().elementFromPoint(e.clientX, e.clientY))); };
+    screen.onclick = e => { if (on) { stop(); show(); } fresh = false; const at = page().elementFromPoint(e.clientX, e.clientY); if (!at?.closest('[data-dial]')) pick(idOf(at)); };
     screen.onkeydown = e => { const it = idOf(e.target as Element); if (it !== undefined && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(it); } else if (e.key === 'Escape' && chosen !== undefined) pick(undefined); };
   }
   const calm = () => { play.hidden = still.matches; if (still.matches && on) { stop(); show(); } };
