@@ -275,6 +275,20 @@ test('a viewer can take hold of a point or a hand and move it, with a pointer or
   says({ ...line, steps: [{ name: 'One', hide: ['point'], say: ['Hm.'] }] }, /no handle to take hold of, because point is never on screen with point/);
 });
 
+test('a switch has two states, and a viewer can only put it in one of them', () => {
+  const sw = { kind: 'switch', name: 'Two more', with: 'dot', say: ['Switch it.'] }, scene = (more: object = {}, rest: object = {}) => ({ ...sums({ at: ['n + two', 'n'] }), values: { n: 2, two: 0 }, dials: { two: { ...sw, ...more } }, ...rest });
+  const film = kit.sceneFilm(scene()), t = film.beats[0].rest, x = (v?: number) => Number(film.frame(t, false, v === undefined ? undefined : { values: { two: v } }).match(/<circle cx="([\d.]+)"/)![1]);
+  assert.deepEqual([x(), x(1), x(0), x(.7), x(.2), x(5), x(-5)], [200, 250, 200, 250, 200, 250, 200], 'it is off or on, and nothing between');
+  assert.deepEqual(film.dials(t).map((d: any) => [d.value, d.kind, d.from, d.to, d.step, d.at, d.text, d.on]), [['two', 'switch', 0, 1, 1, 0, '', true]]);
+  assert.equal(film.dials(t, { values: { two: 1 } })[0].at, 1); assert.equal(kit.sceneFilm(scene({ kind: undefined, from: 0, to: 1, step: 1 })).dials(t)[0].kind, undefined, 'a slider is the default');
+  const says = (s: object, pattern: RegExp) => assert.match(kit.checkScene(s).join('\n'), pattern);
+  assert.deepEqual(kit.checkScene(scene()), []);
+  says(scene({ from: 0, to: 1 }), /is a switch, so it has no range/); says(scene({ drag: true }), /is a switch/); says(scene({ say: [] }), /needs a caption/); says(scene({ kind: 'knob' }), /there are only sliders and switches/);
+  // The checker looks at both states, wherever the picture goes.
+  says({ ...scene(), items: sums({ kind: 'vector', at: undefined, to: ['n + 9 * two', 1] }).items }, /wide, step 1 with two at 1: the end of dot leaves its axes/);
+  const shown = film.frame(t, false, { values: {} }); assert.doesNotMatch(shown, /data-dial/, 'a switch is not a handle in the picture');
+});
+
 test('a slide offers the sliders of its scene, and the speaker sees where they are', () => {
   const scene: any = { ...sums(), id: 'test/slider', steps: [{ name: 'One', show: ['axes'] }, { name: 'Two', show: ['dot'], set: { n: 8 } }], dials: { n: { name: 'N', with: 'dot', from: 1, to: 9, step: 1, say: ['Your turn.'] } } }; scene.items[1].label = { value: 'n' };
   const make = () => connect({ ...raw, films: {} }, { 'test/slider': scene }), show = (slide: object) => connect({ ...make(), films: { ...make().films } }, {}, {}, { test: talk(slide) } as any).show('test'), all = show({ scene: 'test/slider' });

@@ -2,21 +2,26 @@ import type { DialState } from './player.ts';
 
 let uid = 0;
 /**
- * Fills a row with a slider for each value on offer, and hides it if there are none.
+ * Fills a row with a slider for each value on offer, or a switch for each that is one, and hides it if there are none.
  * moved gets the new number, or nothing when the viewer lets go with Escape. Call the result with the state after every drawing.
  */
 export function sliders(row: HTMLElement, offered: DialState[], moved: (value: string, to?: number) => void): (now: DialState[]) => void {
   const id = `dials${++uid}`; row.hidden = !offered.length;
-  row.innerHTML = offered.map((d, i) => `<label for="${id}-${i}"></label><input id="${id}-${i}" type="range" min="${d.from}" max="${d.to}" step="${d.step}"${d.role ? ` style="accent-color:var(--${d.role})"` : ''}><output for="${id}-${i}"></output>`).join('');
-  const hands = [...row.querySelectorAll('input')], reads = row.querySelectorAll('output');
+  const style = (d: DialState) => d.role ? ` style="${d.kind === 'switch' ? '--dial' : 'accent-color'}:var(--${d.role})"` : '';
+  row.innerHTML = offered.map((d, i) => `<label for="${id}-${i}"></label>${d.kind === 'switch' ? `<button id="${id}-${i}" type="button" role="switch" aria-checked="false"${style(d)}></button>` : `<input id="${id}-${i}" type="range" min="${d.from}" max="${d.to}" step="${d.step}"${style(d)}>`}<output for="${id}-${i}"></output>`).join('');
+  const hands = [...row.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')], reads = row.querySelectorAll('output'); let nowIs = offered;
   row.querySelectorAll('label').forEach((l, i) => { l.textContent = offered[i].name; });
-  hands.forEach((h, i) => { h.oninput = () => moved(offered[i].value, +h.value); h.onkeydown = e => { if (e.key === 'Escape') moved(offered[i].value); }; });
-  return now => hands.forEach((h, i) => {
+  hands.forEach((h, i) => {
+    // A switch turns over with a tap, Space or Enter, which a button does by itself.
+    if (h instanceof HTMLInputElement) h.oninput = () => moved(offered[i].value, +h.value); else h.onclick = () => moved(offered[i].value, nowIs[i].at >= .5 ? 0 : 1);
+    h.onkeydown = e => { if (e.key === 'Escape') moved(offered[i].value); };
+  });
+  return now => { nowIs = now; hands.forEach((h, i) => {
     const d = now[i];
     // The hand that holds it knows best where it is.
-    if (!h.matches(':active')) h.value = String(d.at);
-    h.disabled = !d.on; h.setAttribute('aria-valuetext', d.text); reads[i].textContent = d.text;
-  });
+    if (h instanceof HTMLInputElement) { if (!h.matches(':active')) h.value = String(d.at); h.setAttribute('aria-valuetext', d.text); } else h.setAttribute('aria-checked', String(d.at >= .5));
+    h.disabled = !d.on; reads[i].textContent = d.text;
+  }); };
 }
 
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6;

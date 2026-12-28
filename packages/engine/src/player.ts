@@ -2,8 +2,8 @@ import { drags, keyed, sliders } from './dials.ts';
 
 /** What the viewer is doing. A frame depends on it as it does on the time: same viewer, same picture. */
 export interface Viewer { /** The id of the chosen thing. */ chosen?: string; /** Values the viewer has moved, by name. */ values?: Record<string, number>; /** Shows what the viewer sees, with nothing to choose. */ plain?: boolean }
-/** A value the viewer can move, as it is at a moment. on is false while there is nothing on screen to move. */
-export interface DialState { value: string; name: string; role?: string; from: number; to: number; step: number; /** Dragging the picture sideways moves it too. */ drag?: true | 'round'; at: number; text: string; on: boolean;
+/** A value the viewer can move, as it is at a moment. on is false while there is nothing on screen to move. A switch is 0 or 1, and has no text. */
+export interface DialState { value: string; name: string; /** A slider, unless it says it is a switch. */ kind?: 'switch'; role?: string; from: number; to: number; step: number; /** Dragging the picture sideways moves it too. */ drag?: true | 'round'; at: number; text: string; on: boolean;
   /** A point of the picture that the viewer can take hold of and move: where it is, and where it would be at another value, in the units of the picture. */
   handle?: { at: [number, number]; where(to: number): [number, number] } }
 export interface Thing { id: string; what: 'part' | 'arrow' | 'group'; name: string; about: string }

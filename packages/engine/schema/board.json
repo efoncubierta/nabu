@@ -555,7 +555,7 @@
   },
   "Dial": {
    "additionalProperties": false,
-   "description": "A value that viewers can move with a slider. Pictures and video never show it.",
+   "description": "A value that viewers can move with a slider, or turn on and off with a switch. Pictures and video never show it.",
    "properties": {
     "digits": {
      "type": "number"
@@ -572,10 +572,16 @@
      ]
     },
     "from": {
+     "description": "Where the slider starts and ends, and how much it moves at a time. A switch has none.",
      "type": "number"
     },
     "grab": {
      "description": "The id of a dot, a line or a vector on axes that the viewer can take hold of and move: the dot itself, or the tip of a hand. It goes to the step of the slider that puts it nearest to the pointer, and the arrows, Home and End move it too. Give the slider a full turn of the value and `drag: 'round'` for a hand that turns.",
+     "type": "string"
+    },
+    "kind": {
+     "const": "switch",
+     "description": "A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, drag and grab, and say what is true in both states. A slider is the default.",
      "type": "string"
     },
     "name": {
@@ -609,9 +615,6 @@
    "required": [
     "name",
     "with",
-    "from",
-    "to",
-    "step",
     "say"
    ],
    "type": "object"

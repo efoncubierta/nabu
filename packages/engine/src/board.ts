@@ -63,11 +63,12 @@ export interface BoardStep {
   motion?: Motion;
   hold?: number;
 }
-/** A value that viewers can move with a slider. Pictures and video never show it. */
+/** A value that viewers can move with a slider, or turn on and off with a switch. Pictures and video never show it. */
 export interface Dial {
   /** What the slider is called. */ name: string;
   /** The item it belongs to. The slider works while that is on screen. */ with: string;
-  from: number; to: number; step: number;
+  /** A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, drag and grab, and say what is true in both states. A slider is the default. */ kind?: 'switch';
+  /** Where the slider starts and ends, and how much it moves at a time. A switch has none. */ from?: number; to?: number; step?: number;
   digits?: number; unit?: string; role?: string;
   /** Dragging sideways on the picture moves it too. 'round' starts again after the end, for a full turn. */ drag?: true | 'round';
   /**
@@ -145,7 +146,9 @@ export function board(style: Style) {
       if (!values.has(v)) out.push(`${who} moves nothing: ${v} has no value`);
       if (!ids.has(d.with)) out.push(`${who} goes with ${d.with}, which is not an item; "with" is the id of what has to be on screen for the slider to work`);
       if (!d.name) out.push(`${who} needs a name`);
-      if (!(d.from < d.to && d.step > 0 && d.step <= d.to - d.from)) out.push(`${who} has nowhere to go`);
+      if (d.kind !== undefined && d.kind !== 'switch') out.push(`${who} is a ${d.kind}, and there are only sliders and switches`);
+      if (d.kind === 'switch') { if ([d.from, d.to, d.step, d.digits, d.unit, d.drag, d.grab].some(x => x !== undefined)) out.push(`${who} is a switch, so it has no range, digits, unit, drag or grab`); }
+      else if (!(d.from! < d.to! && d.step! > 0 && d.step! <= d.to! - d.from!)) out.push(`${who} has nowhere to go`);
       if (d.role && !everyRole.has(d.role)) out.push(`${who} has an unknown role ${d.role}`);
       if (d.grab !== undefined) { const g = ids.get(d.grab); if (!g) out.push(`${who} takes hold of ${d.grab}, which is not an item`); else if (!['dot', 'line', 'vector'].includes(g.kind) || ids.get((g as Dot).on)?.kind !== 'axes') out.push(`${who} can only take hold of a dot, a line or a vector on axes`); else if ('by' in g && g.by) out.push(`${who} can't take hold of ${d.grab}, which a grid carries along`); }
       if (!d.say?.length || d.say.length > 2) out.push(`${who} needs a caption of one or two lines`);
@@ -202,7 +205,9 @@ export function board(style: Style) {
   }
 
   /** What a viewer moved, if it can be moved, and no further than it goes. */
-  const within = (s: Board, moved: Record<string, number> = {}) => Object.fromEntries(Object.entries(moved).flatMap(([k, n]) => { const d = s.dials?.[k]; return d ? [[k, Math.max(d.from, Math.min(d.to, n))]] : []; }));
+  /** How far a dial goes: a switch is 0 or 1. */
+  const range = (d: Dial) => d.kind === 'switch' ? { from: 0, to: 1, step: 1 } : { from: d.from!, to: d.to!, step: d.step! };
+  const within = (s: Board, moved: Record<string, number> = {}) => Object.fromEntries(Object.entries(moved).flatMap(([k, n]) => { const d = s.dials?.[k]; if (!d) return []; const { from, to } = range(d); return [[k, d.kind === 'switch' ? +(n >= .5) : Math.max(from, Math.min(to, n))]]; }));
   const spotOf = (s: Board, i: Axes | Space | Equation, tall: boolean) => ({ at: i.at, size: i.size, ...(tall ? s.tall[i.id] : {}) });
   /** Where an item of axes goes on the page, and the edges of its frame. */
   const frameOf = (s: Board, i: Axes, tall: boolean) => {
@@ -219,7 +224,7 @@ export function board(style: Style) {
     const st = stateAt(s, t, moved);
     return Object.entries(s.dials ?? {}).map(([value, d]) => {
       const at = num(value, st.v), spot = d.grab && handleAt(s, st.v, tall, d.grab), handle = spot ? { at: spot, where: (to: number) => handleAt(s, scope(s.functions, { ...st.raw, [value]: to }), tall, d.grab!)! } : undefined;
-      return { value, name: d.name, role: d.role, from: d.from, to: d.to, step: d.step, drag: d.drag, at, text: written(at, d.digits ?? 0, d.unit, MATHS.comma), on: st.on[d.with] > 0, ...(handle ? { handle } : {}) };
+      return { value, name: d.name, role: d.role, ...range(d), drag: d.drag, at, text: d.kind === 'switch' ? '' : written(at, d.digits ?? 0, d.unit, MATHS.comma), on: st.on[d.with] > 0, ...(d.kind ? { kind: d.kind } : {}), ...(handle ? { handle } : {}) };
     });
   };
 
@@ -479,8 +484,8 @@ export function board(style: Style) {
     for (const [v, d] of Object.entries(s.dials ?? {})) if (!plan(s).beats.some(b => stateAt(s, b.rest).on[d.with] > 0)) found.push({ code: 'slider', text: `the slider for ${v} never works, because ${d.with} is never on screen` });
     for (const [v, d] of Object.entries(s.dials ?? {})) if (d.grab && !plan(s).beats.some(b => { const st = stateAt(s, b.rest); return st.on[d.with] > 0 && st.on[d.grab!] > 0; })) found.push({ code: 'slider', text: `the slider for ${v} has no handle to take hold of, because ${d.grab} is never on screen with ${d.with}` });
     for (const tall of [false, true]) plan(s).beats.flatMap((beat, n) => [{ say: beat.say, st: stateAt(s, beat.rest), step: n + 1, with: undefined as string | undefined, round: false }, ...dials(s, beat.rest).filter(d => d.on).flatMap(d => {
-      if (d.at < d.from || d.at > d.to) found.push({ code: 'slider', text: `${d.value} is ${d.at}, which its slider can't reach`, step: n + 1 });
-      return Array.from({ length: 9 }, (_, k) => { const to = Math.round((d.from + (d.to - d.from) * k / 8) * 1000) / 1000; return { say: s.dials![d.value].say, st: stateAt(s, beat.rest, { [d.value]: to }), step: n + 1, with: `${d.value} at ${to}`, round: s.items.some(i => i.kind === 'space' && [i.turn, i.tilt, i.lens].some(x => typeof x === 'string' && compile(x).uses.includes(d.value))) }; });
+      if (d.at < d.from || d.at > d.to || (d.kind === 'switch' && d.at !== 0 && d.at !== 1)) found.push({ code: 'slider', text: `${d.value} is ${d.at}, which its slider can't reach`, step: n + 1 });
+      return (d.kind === 'switch' ? [0, 1] : Array.from({ length: 9 }, (_, k) => Math.round((d.from + (d.to - d.from) * k / 8) * 1000) / 1000)).map(to => { return { say: s.dials![d.value].say, st: stateAt(s, beat.rest, { [d.value]: to }), step: n + 1, with: `${d.value} at ${to}`, round: s.items.some(i => i.kind === 'space' && [i.turn, i.tilt, i.lens].some(x => typeof x === 'string' && compile(x).uses.includes(d.value))) }; });
     })]).forEach(beat => {
       const { st } = beat, Z = size(tall), say = (code: Code, text: string, owner?: string) => { found.push({ code, text, owner, layout: tall ? 'tall' : 'wide', step: beat.step, with: beat.with }); }, { boxes } = place(s, st, tall, undefined, true), floor = beat.say.length ? Z.sayY + (lines(beat.say, Z.say, SAY, Z.W - Z.sayX - (tall ? 20 : 36), 2).length - 1) * Z.sayGap + 14 : 0;
       const room = Z.W - Z.sayX - (tall ? 20 : 36), told = lines(beat.say, Z.say, SAY, room, 2), whole = beat.say.join(' ');
