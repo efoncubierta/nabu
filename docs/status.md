@@ -1,6 +1,6 @@
 # Where things stand
 
-**26 December 2026.** Short on purpose. Change it when it stops being true, and leave the reasons to `decisions`.
+**28 December 2026.** Short on purpose. Change it when it stops being true, and leave the reasons to `decisions`.
 
 ## Built
 
@@ -12,10 +12,11 @@
 - **Finished files** go to a folder, or to a bucket of S3, Google or Azure, which several servers can share. [How](runbooks/finished-files.md).
 - **The catalogue**: `nabu catalogue` opens a page to look at every workspace, with its projects, kits and styles. It only reads. [How](runbooks/run-a-server.md#look-at-what-is-in-it).
 - **Boards a viewer can move**: a slider can take hold of a dot or the tip of a line in the picture, for a point on a number line or a hand that turns, with the mouse, a finger or the keys. See `projects/hands-on`. A slider can also be a switch with two states, or quiet: then its number is neither written nor spoken.
+- **Parts on a board**: a drawing of the style or a kit, which can follow a value: a hand that turns, or counters that grow in number. Everyday has two clock hands and a ten frame. [Why](decisions/0022-values-drive-parts.md).
 - **Choosing on a board**: items can be marked `choosable`, so that a page can ask which of some of them a viewer picks.
 - **The player**, to show materials in any web page.
 - **Two styles**: Clean, which the kits and the examples start from, and Sketchbook, a pencil.
-- **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software, Business and Home energy come with Nabu, 63 drawings in six languages. A kit can also bring [backgrounds](decisions/0016-backgrounds.md).
+- **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software, Business and Home energy come with Nabu, 66 drawings in six languages. A kit can also bring [backgrounds](decisions/0016-backgrounds.md).
 - **Extensions**: a server can have more kits, styles, kinds of document, exports and rules, from anybody, without changing Nabu. Their code runs inside it, in a closed page. [How](runbooks/make-an-extension.md).
 - **A library**, for programs that put scenes in pages of their own: `npm run library`. Not published.
 - **A design system for kits and styles**, drawn by Nabu with its own kits: [design](../design/README.md).
@@ -40,6 +41,7 @@ The engine comes first: whatever is built with Nabu waits for it.
 - Buckets were tried on programs that act like the three clouds, and not on the clouds, nor with the identity of a machine.
 - Nothing says that an installed kit has a newer version at its address.
 - The two styles share only one arrow, so a scene that changes style may need others.
+- A part that takes a value follows it on boards only. In a scene and on a slide it stays as it is at the end of its range.
 - The design system doesn't show boards of maths or the seven layouts of a slide.
 - One slide follows another without a motion, and what is drawn beside the words of a slide is there from the start.
 - In a tall film, a background with a pattern or a tint ends where the drawing does, and plain paper goes on above and below.

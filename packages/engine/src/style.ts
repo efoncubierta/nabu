@@ -1,4 +1,5 @@
 import type { P } from './draw.ts';
+import type { OwnPart } from './kits.ts';
 import type { Patch } from './space.ts';
 
 /**
@@ -21,6 +22,8 @@ export interface Board {
   curve(points: P[], role: string, thick?: boolean): string;
   vector(from: P, to: P, role: string): string;
   dot(at: P, role: string): string;
+  /** A part, as wide as s times its room, with its middle at a point of the page. The pen stays as thick as for the rest of the board. art is there for a part that is data, as its values make it now. Without this, a style can't put parts on a board. */
+  part?(kind: string, at: P, s: number, art?: Art): string;
   /** One bar of a chart: its top left corner and its size. */
   bar(x: number, y: number, w: number, h: number, role: string): string;
   /** The ground between two lines, which have the same number of points, one above the other. */
@@ -82,7 +85,7 @@ export type DrawCompare = (o: { sides: { parts: string[]; verdict?: 'yes' | 'no'
 /** A part that is data, ready to be drawn: see kits.ts. */
 export interface Art {
   /** From back to front, inside x -74 to 74 and y -52 to 50. fill is a colour token. */
-  strokes: { points: P[]; closed: boolean; fill?: string; thin: boolean }[];
+  strokes: { points: P[]; closed: boolean; fill?: string; thin: boolean; /** Which line of the part it is, whatever its values are. A pen that shakes goes by it, so that nothing jumps when there is one counter more. */ n: number }[];
   /** For a solid view, in any order: the middle of its floor, how high it starts, and its size. With r it is a cylinder. */
   blocks?: { at: P; up: number; w: number; d: number; h: number; r?: number; role: string }[];
   /** How far it reaches to the side, and where it starts and ends. */
@@ -94,6 +97,8 @@ export interface Style {
   parts: Record<string, [name: string, role: string, use: string]>;
   /** Takes parts that are data, and from then on draws them as if they were its own, in every view and on slides. The result makes it forget them. Without this, a style can't be the base of a kit. */
   own?(parts: Record<string, Art>): () => void;
+  /** The parts that came from kits, as they were written. dress puts them here, so that a board can work them out for its own values. */
+  data?: Record<string, OwnPart>;
   /** The language it is in: see words.ts. */
   lang?: string;
   /** Colour roles besides the ones that parts have. */

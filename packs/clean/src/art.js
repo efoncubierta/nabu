@@ -37,6 +37,9 @@ export function draw(kind, x, y, scale = 1, here = 1, motion = 'rise', side = 1)
   return `<g transform="translate(${f1(x - (motion === 'slide' ? side * away * 90 * scale : 0))} ${f1(y + up)}) scale(${Math.round(scale * size * 1000) / 1000})"${seen < 1 ? ` opacity="${Math.round(seen * 100) / 100}"` : ''}>${find(kind).strokes.map(({ points, closed, fill, thin }) => closed ? shape(points, fill, pen + colour) : line(points, thin ? 'line-edge' : 'line-main', 'outline', pen)).join('')}</g>`;
 }
 
+/** A part on a board, s times as large. The shapes grow and the pen doesn't, so its lines are like the ones around it. */
+export const placed = (kind, [x, y], s, art = find(kind)) => art.strokes.map(({ points, closed, fill, thin }) => { const p = points.map(q => [x + q[0] * s, y + q[1] * s]); return closed ? shape(p, fill) : line(p, thin ? 'line-edge' : 'line-main', 'outline'); }).join('');
+
 /* ---------- arrows: the type is in the line and in the head ---------- */
 export function arrow(kind, pts) {
   const whole = even(pts, 2), last = whole.length - 1, back = kind === 'becomes' ? 20 : 12, cut = Math.min(last - 1, Math.round(back / (whole.L / last))), tip = whole[last], neck = whole[last - cut], d = dist(tip, neck) || 1;

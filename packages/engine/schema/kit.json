@@ -16,6 +16,22 @@
    "additionalProperties": false,
    "description": "A box with straight or round corners.",
    "properties": {
+    "about": {
+     "description": "The point it turns about. Left out, a circle or a box turns about its own middle, and a line or a shape about 0, 0, the middle of the part.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
     "at": {
      "description": "A point: right and down from the middle. A part stands on y 50.",
      "items": [
@@ -40,7 +56,12 @@
      "type": "string"
     },
     "mirror": {
+     "description": "Draws it a second time, as in a mirror that stands on x 0.",
      "type": "boolean"
+    },
+    "repeat": {
+     "$ref": "#/definitions/Repeat",
+     "description": "Draws it again and again."
     },
     "round": {
      "type": "number"
@@ -61,7 +82,11 @@
      "type": "array"
     },
     "turn": {
-     "type": "number"
+     "description": "Degrees, clockwise. Or the name of a value that the part takes, and it turns with it.",
+     "type": [
+      "number",
+      "string"
+     ]
     }
    },
    "required": [
@@ -123,6 +148,22 @@
    "additionalProperties": false,
    "description": "Any closed outline.",
    "properties": {
+    "about": {
+     "description": "The point it turns about. Left out, a circle or a box turns about its own middle, and a line or a shape about 0, 0, the middle of the part.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
     "fill": {
      "type": "string"
     },
@@ -131,6 +172,7 @@
      "type": "string"
     },
     "mirror": {
+     "description": "Draws it a second time, as in a mirror that stands on x 0.",
      "type": "boolean"
     },
     "points": {
@@ -152,8 +194,19 @@
      },
      "type": "array"
     },
+    "repeat": {
+     "$ref": "#/definitions/Repeat",
+     "description": "Draws it again and again."
+    },
     "smooth": {
      "type": "boolean"
+    },
+    "turn": {
+     "description": "Degrees, clockwise. Or the name of a value that the part takes, and it turns with it.",
+     "type": [
+      "number",
+      "string"
+     ]
     }
    },
    "required": [
@@ -334,6 +387,13 @@
      "minItems": 1,
      "type": "array"
     },
+    "takes": {
+     "additionalProperties": {
+      "$ref": "#/definitions/Taken"
+     },
+     "description": "Values that the drawing follows, by name, each with the range it works in, such as { \"count\": { \"from\": 0, \"to\": 10 } }. A shape names one in `turn` or in the `times` of `repeat`. A board says what they are. Anywhere else, the part is drawn with each of them at `to`. Blocks don't follow them.",
+     "type": "object"
+    },
     "use": {
      "description": "What it means and when to use it. Whoever writes scenes chooses by this.",
      "type": "string"
@@ -347,10 +407,64 @@
    ],
    "type": "object"
   },
+  "Repeat": {
+   "additionalProperties": false,
+   "description": "How often a shape is drawn, and how far apart.",
+   "properties": {
+    "columns": {
+     "description": "How many go before the next row: then step is right within a row, and down from row to row. Left out, each one goes the whole step further than the last.",
+     "type": "number"
+    },
+    "step": {
+     "description": "From one to the next, right and down.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "times": {
+     "description": "How many there are in all, or the name of a value that the part takes. A fraction is rounded, and 0 draws nothing.",
+     "type": [
+      "number",
+      "string"
+     ]
+    }
+   },
+   "required": [
+    "times",
+    "step"
+   ],
+   "type": "object"
+  },
   "Round": {
    "additionalProperties": false,
    "description": "A circle, or an oval if r has two numbers.",
    "properties": {
+    "about": {
+     "description": "The point it turns about. Left out, a circle or a box turns about its own middle, and a line or a shape about 0, 0, the middle of the part.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
     "at": {
      "description": "A point: right and down from the middle. A part stands on y 50.",
      "items": [
@@ -375,6 +489,7 @@
      "type": "string"
     },
     "mirror": {
+     "description": "Draws it a second time, as in a mirror that stands on x 0.",
      "type": "boolean"
     },
     "r": {
@@ -399,8 +514,16 @@
       }
      ]
     },
+    "repeat": {
+     "$ref": "#/definitions/Repeat",
+     "description": "Draws it again and again."
+    },
     "turn": {
-     "type": "number"
+     "description": "Degrees, clockwise. Or the name of a value that the part takes, and it turns with it.",
+     "type": [
+      "number",
+      "string"
+     ]
     }
    },
    "required": [
@@ -505,11 +628,28 @@
    "additionalProperties": false,
    "description": "A line that isn't closed.",
    "properties": {
+    "about": {
+     "description": "The point it turns about. Left out, a circle or a box turns about its own middle, and a line or a shape about 0, 0, the middle of the part.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
     "kind": {
      "const": "line",
      "type": "string"
     },
     "mirror": {
+     "description": "Draws it a second time, as in a mirror that stands on x 0.",
      "type": "boolean"
     },
     "points": {
@@ -531,16 +671,44 @@
      },
      "type": "array"
     },
+    "repeat": {
+     "$ref": "#/definitions/Repeat",
+     "description": "Draws it again and again."
+    },
     "smooth": {
      "type": "boolean"
     },
     "thin": {
      "type": "boolean"
+    },
+    "turn": {
+     "description": "Degrees, clockwise. Or the name of a value that the part takes, and it turns with it.",
+     "type": [
+      "number",
+      "string"
+     ]
     }
    },
    "required": [
     "kind",
     "points"
+   ],
+   "type": "object"
+  },
+  "Taken": {
+   "additionalProperties": false,
+   "description": "A value that a part takes.",
+   "properties": {
+    "from": {
+     "type": "number"
+    },
+    "to": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "from",
+    "to"
    ],
    "type": "object"
   },

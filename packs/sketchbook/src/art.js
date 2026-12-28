@@ -43,14 +43,17 @@ function crayon(p) {
 }
 
 /** A pencil that has drawn a share of its lines, from 0 to 1. Colour comes in once the outline is halfway. */
-function pencil(name, share) {
+function pencil(name, share, to = p => p) {
   let n = 0;
   const part = share < 1 ? ` pathLength="1" stroke-dasharray="${Math.round(share * 1000) / 1000} 2"` : '', tint = Math.round(Math.max(0, Math.min(1, share * 2 - 1)) * 100) / 100;
   const stroke = (d, w) => `<path d="${d}" fill="none" stroke="${v('outline')}" stroke-width="${v(w)}" stroke-linecap="round" stroke-linejoin="round"${part}/>`;
   return {
-    line: (pts, w = 'line-main') => stroke(dPath(hand(pts, name + n++)), w),
+    /** The next line is this one of the part, so it shakes as it always does. */
+    next(k) { n = k; },
+    line: (pts, w = 'line-main') => stroke(dPath(hand(pts.map(to), name + n++)), w),
     // The colour never quite meets the outline.
-    shape(pts, role) {
+    shape(points, role) {
+      const pts = points.map(to);
       if (role === 'ink') return `<path d="${dPath(pts, null, true)}" fill="${v('ink')}" opacity="${tint}"/>`; // an eye, or another small dot
       const all = [...pts, pts[0]], fill = hand(all, name + 'fill' + n, 1.6).map(q => [q[0] + 2.5, q[1] + 2]);
       return `<g opacity="${tint}"><path d="${dPath(fill, null, true)}" fill="${v(role)}"/>${role === 'bg' ? '' : `<path d="${crayon(fill)}" fill="none" stroke="color-mix(in srgb, ${v(role)} 80%, ${v('ink')})" stroke-width="${v('line-edge')}" stroke-linecap="round"/>`}</g>` + stroke(dPath(hand(all, name + n++)), 'line-main');
@@ -90,9 +93,11 @@ export const PARTS = {
 let OWN = {};
 export const own = parts => { const was = OWN; OWN = parts; return () => { OWN = was; }; };
 export const ownPart = kind => Object.hasOwn(OWN, kind) ? OWN[kind] : undefined;
-const trace = (d, { strokes }) => strokes.map(({ points, closed, fill, thin }) => fill ? d.shape(points, fill) : d.line(closed ? [...points, points[0]] : points, thin ? 'line-edge' : 'line-main')).join('');
+const trace = (d, { strokes }) => strokes.map(({ points, closed, fill, thin, n }) => { d.next(n); return fill ? d.shape(points, fill) : d.line(closed ? [...points, points[0]] : points, thin ? 'line-edge' : 'line-main'); }).join('');
 /** One part, centred on x, y. share is how much of it has been drawn. */
 export const sketch = (kind, x, y, scale = 1, share = 1) => `<g transform="translate(${f1(x)} ${f1(y)}) scale(${Math.round(scale * 1000) / 1000})">${ownPart(kind) ? trace(pencil(kind, share), ownPart(kind)) : DRAW[kind](pencil(kind, share))}</g>`;
+/** A part on a board, s times as large. The drawing grows and the pencil doesn't, so its lines are like the ones around it. */
+export const placed = (kind, [x, y], s, art = ownPart(kind)) => { const d = pencil(kind, 1, p => [x + p[0] * s, y + p[1] * s]); return art ? trace(d, art) : DRAW[kind](d); };
 
 /* ---------- arrows: the type is in the line and in the head ---------- */
 export function arrow(kind, pts) {

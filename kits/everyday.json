@@ -11,7 +11,8 @@
   "travel": {"light": "#6fa9ea", "dark": "#7cb3ee", "use": "What takes you somewhere."},
   "living": {"light": "#7dbd68", "dark": "#8ac977", "use": "Plants and animals."},
   "food": {"light": "#ee7f73", "dark": "#f18d82", "use": "What people eat and drink."},
-  "bright": {"light": "#f5c84a", "dark": "#f6cf5e", "use": "Light, and ideas."}
+  "bright": {"light": "#f5c84a", "dark": "#f6cf5e", "use": "Light, and ideas."},
+  "count": {"light": "#a08be0", "dark": "#b09eea", "use": "Numbers you can see: what is counted, and what points at a number."}
  },
  "parts": {
   "person": {
@@ -251,6 +252,38 @@
     {"kind": "circle", "at": [0, 33], "r": 2.5, "fill": "ink"},
     {"kind": "circle", "at": [-33, 0], "r": 2.5, "fill": "ink"}
    ]
+  },
+  "hour-hand": {
+   "name": "Hour hand",
+   "role": "count",
+   "use": "The thick hand of a clock on a board, about half the size of the minute hand. At angle 0 it points straight up. It moves with the minutes too: angle is h * 30 + m / 2.",
+   "takes": {"angle": {"from": 0, "to": 360}},
+   "shapes": [
+    {"kind": "shape", "points": [[-7, 0], [-8, -42], [0, -52], [8, -42], [7, 0]], "fill": "count", "turn": "angle"},
+    {"kind": "circle", "at": [0, 0], "r": 8, "fill": "ink"}
+   ]
+  },
+  "minute-hand": {
+   "name": "Minute hand",
+   "role": "count",
+   "use": "The long, thin hand of a clock on a board, or any pointer that turns. At angle 0 it points straight up. For the minutes, angle is m * 6.",
+   "takes": {"angle": {"from": 0, "to": 360}},
+   "shapes": [
+    {"kind": "shape", "points": [[-1.8, 0], [-2, -45], [0, -52], [2, -45], [1.8, 0]], "fill": "count", "turn": "angle"},
+    {"kind": "circle", "at": [0, 0], "r": 4, "fill": "ink"}
+   ]
+  },
+  "counters": {
+   "name": "Counters",
+   "role": "count",
+   "use": "A ten frame on a board: two rows of five boxes, with as many counters in them as count says. For numbers up to ten.",
+   "takes": {"count": {"from": 0, "to": 10}},
+   "shapes": [
+    {"kind": "box", "at": [0, 0], "size": [145, 58], "fill": "page"},
+    {"kind": "line", "points": [[-72.5, 0], [72.5, 0]], "thin": true},
+    {"kind": "line", "points": [[-43.5, -29], [-43.5, 29]], "thin": true, "repeat": {"times": 4, "step": [29, 0]}},
+    {"kind": "circle", "at": [-58, -14.5], "r": 10.5, "fill": "count", "repeat": {"times": "count", "step": [29, 29], "columns": 5}}
+   ]
   }
  },
  "words": {
@@ -275,7 +308,10 @@
     "apple": {"name": "Manzana", "use": "Comida, como la fruta."},
     "cup": {"name": "Taza", "use": "Algo de beber, o un descanso."},
     "idea": {"name": "Idea", "use": "Un pensamiento nuevo, o una luz."},
-    "clock": {"name": "Reloj", "use": "El tiempo que pasa, o un momento."}
+    "clock": {"name": "Reloj", "use": "El tiempo que pasa, o un momento."},
+    "hour-hand": {"name": "Manecilla de las horas", "use": "La manecilla gruesa de un reloj en un tablero, más o menos la mitad de grande que la de los minutos. Con angle 0 apunta hacia arriba. También se mueve con los minutos: angle es h * 30 + m / 2."},
+    "minute-hand": {"name": "Manecilla de los minutos", "use": "La manecilla larga y fina de un reloj en un tablero, o cualquier aguja que gira. Con angle 0 apunta hacia arriba. Para los minutos, angle es m * 6."},
+    "counters": {"name": "Fichas", "use": "Un marco de diez en un tablero: dos filas de cinco casillas, con tantas fichas como diga count. Para números hasta diez."}
    },
    "colours": {
     "person": "Las personas y lo que hacen.",
@@ -283,7 +319,8 @@
     "travel": "Lo que te lleva a algún sitio.",
     "living": "Plantas y animales.",
     "food": "Lo que se come y se bebe.",
-    "bright": "La luz y las ideas."
+    "bright": "La luz y las ideas.",
+    "count": "Los números que se ven: lo que se cuenta y lo que señala un número."
    }
   },
   "fr": {
@@ -307,7 +344,10 @@
     "apple": {"name": "Pomme", "use": "De la nourriture, comme un fruit."},
     "cup": {"name": "Tasse", "use": "Une boisson, ou une pause."},
     "idea": {"name": "Idée", "use": "Une pensée nouvelle, ou une lumière."},
-    "clock": {"name": "Horloge", "use": "Le temps qui passe, ou un moment."}
+    "clock": {"name": "Horloge", "use": "Le temps qui passe, ou un moment."},
+    "hour-hand": {"name": "Aiguille des heures", "use": "L’aiguille épaisse d’une horloge sur un tableau, environ deux fois plus petite que celle des minutes. Avec angle 0, elle pointe vers le haut. Elle avance aussi avec les minutes : angle vaut h * 30 + m / 2."},
+    "minute-hand": {"name": "Aiguille des minutes", "use": "L’aiguille longue et fine d’une horloge sur un tableau, ou toute aiguille qui tourne. Avec angle 0, elle pointe vers le haut. Pour les minutes, angle vaut m * 6."},
+    "counters": {"name": "Jetons", "use": "Une boîte de dix sur un tableau : deux rangées de cinq cases, avec autant de jetons que le dit count. Pour les nombres jusqu’à dix."}
    },
    "colours": {
     "person": "Les gens et ce qu’ils font.",
@@ -315,7 +355,8 @@
     "travel": "Ce qui vous emmène quelque part.",
     "living": "Les plantes et les animaux.",
     "food": "Ce que l’on mange et boit.",
-    "bright": "La lumière et les idées."
+    "bright": "La lumière et les idées.",
+    "count": "Les nombres que l’on voit : ce que l’on compte, et ce qui montre un nombre."
    }
   },
   "it": {
@@ -339,7 +380,10 @@
     "apple": {"name": "Mela", "use": "Cibo, come la frutta."},
     "cup": {"name": "Tazza", "use": "Qualcosa da bere, o una pausa."},
     "idea": {"name": "Idea", "use": "Un pensiero nuovo, o una luce."},
-    "clock": {"name": "Orologio", "use": "Il tempo che passa, o un momento."}
+    "clock": {"name": "Orologio", "use": "Il tempo che passa, o un momento."},
+    "hour-hand": {"name": "Lancetta delle ore", "use": "La lancetta spessa di un orologio su una lavagna, grande circa la metà di quella dei minuti. Con angle 0 punta in alto. Si muove anche con i minuti: angle è h * 30 + m / 2."},
+    "minute-hand": {"name": "Lancetta dei minuti", "use": "La lancetta lunga e sottile di un orologio su una lavagna, o qualsiasi lancetta che gira. Con angle 0 punta in alto. Per i minuti, angle è m * 6."},
+    "counters": {"name": "Gettoni", "use": "Una cornice del dieci su una lavagna: due file di cinque caselle, con tanti gettoni quanti ne dice count. Per i numeri fino a dieci."}
    },
    "colours": {
     "person": "Le persone e ciò che fanno.",
@@ -347,7 +391,8 @@
     "travel": "Ciò che porta da qualche parte.",
     "living": "Piante e animali.",
     "food": "Ciò che si mangia e si beve.",
-    "bright": "La luce e le idee."
+    "bright": "La luce e le idee.",
+    "count": "I numeri che si vedono: ciò che si conta e ciò che indica un numero."
    }
   },
   "de": {
@@ -371,7 +416,10 @@
     "apple": {"name": "Apfel", "use": "Essen, zum Beispiel Obst."},
     "cup": {"name": "Tasse", "use": "Etwas zu trinken oder eine Pause."},
     "idea": {"name": "Idee", "use": "Ein neuer Gedanke oder ein Licht."},
-    "clock": {"name": "Uhr", "use": "Zeit, die vergeht, oder ein Moment."}
+    "clock": {"name": "Uhr", "use": "Zeit, die vergeht, oder ein Moment."},
+    "hour-hand": {"name": "Stundenzeiger", "use": "Der dicke Zeiger einer Uhr auf einer Tafel, etwa halb so groß wie der Minutenzeiger. Bei angle 0 zeigt er gerade nach oben. Er wandert auch mit den Minuten: angle ist h * 30 + m / 2."},
+    "minute-hand": {"name": "Minutenzeiger", "use": "Der lange, dünne Zeiger einer Uhr auf einer Tafel, oder jeder Zeiger, der sich dreht. Bei angle 0 zeigt er gerade nach oben. Für die Minuten ist angle m * 6."},
+    "counters": {"name": "Zählplättchen", "use": "Ein Zehnerfeld auf einer Tafel: zwei Reihen mit fünf Feldern, und darin so viele Plättchen, wie count sagt. Für Zahlen bis zehn."}
    },
    "colours": {
     "person": "Menschen und was sie tun.",
@@ -379,7 +427,8 @@
     "travel": "Was einen irgendwohin bringt.",
     "living": "Pflanzen und Tiere.",
     "food": "Was man isst und trinkt.",
-    "bright": "Licht und Ideen."
+    "bright": "Licht und Ideen.",
+    "count": "Zahlen, die man sehen kann: was gezählt wird, und was auf eine Zahl zeigt."
    }
   },
   "pt": {
@@ -403,7 +452,10 @@
     "apple": {"name": "Maçã", "use": "Comida, como a fruta."},
     "cup": {"name": "Chávena", "use": "Algo para beber, ou uma pausa."},
     "idea": {"name": "Ideia", "use": "Um pensamento novo, ou uma luz."},
-    "clock": {"name": "Relógio", "use": "O tempo que passa, ou um momento."}
+    "clock": {"name": "Relógio", "use": "O tempo que passa, ou um momento."},
+    "hour-hand": {"name": "Ponteiro das horas", "use": "O ponteiro grosso de um relógio num quadro, com cerca de metade do tamanho do dos minutos. Com angle 0 aponta para cima. Também anda com os minutos: angle é h * 30 + m / 2."},
+    "minute-hand": {"name": "Ponteiro dos minutos", "use": "O ponteiro longo e fino de um relógio num quadro, ou qualquer ponteiro que roda. Com angle 0 aponta para cima. Para os minutos, angle é m * 6."},
+    "counters": {"name": "Fichas", "use": "Uma moldura de dez num quadro: duas filas de cinco casas, com tantas fichas quantas count disser. Para números até dez."}
    },
    "colours": {
     "person": "As pessoas e o que fazem.",
@@ -411,7 +463,8 @@
     "travel": "O que nos leva a algum lado.",
     "living": "Plantas e animais.",
     "food": "O que se come e se bebe.",
-    "bright": "A luz e as ideias."
+    "bright": "A luz e as ideias.",
+    "count": "Os números que se veem: o que se conta e o que aponta para um número."
    }
   }
  }

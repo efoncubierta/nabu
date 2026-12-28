@@ -18,7 +18,8 @@ test('the engine and the site name no pack, part, arrow, view, role or font', ()
   for (const f of [...files(join(root, 'packages/engine/src')), ...files(join(root, 'apps/site/src'))]) {
     assert.doesNotMatch(text(f), /packs\/|projects\/|isometric/i, f);
     for (const { pack } of projects) {
-      const { style } = open(projects.find(p => p.pack === pack)!).kit;
+      // The style alone: a kit is data, and has everyday words for its parts, such as clock.
+      const { style } = open({ ...projects.find(p => p.pack === pack)!, kit: undefined, scenes: {}, decks: {} }).kit;
       for (const name of [pack.title, pack.namespace, ...Object.values(pack.tokens.families).map(v => v.split(',')[0].replaceAll('"', ''))]) assert.ok(!new RegExp(`(^|\\W)${name}(\\W|$)`).test(text(f)), `${f} mentions ${name}`);
       for (const word of [...Object.keys(style.parts), ...Object.keys(style.arrows), ...Object.keys(style.views)].filter(w => !shared.includes(w))) assert.doesNotMatch(text(f), new RegExp(`['"]${word}['"]`), `${f} mentions '${word}'`);
       for (const role of pack.tokens.roles) assert.doesNotMatch(text(f), new RegExp(`--${role}\\b`), `${f} uses the colour ${role}`);

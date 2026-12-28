@@ -12,8 +12,9 @@ export const catalogue = (p: Project): Piece[] => [...p.pack.pieces, ...Object.e
 
 /** The engine, one pack and one project's scenes, as a classic script that sets window[namespace]. */
 export function bundle(p: Project): string {
-  const engine = path(root, 'packages/engine/src/index.ts'), { code, names } = join([engine, p.pack.entry]);
+  const engine = path(root, 'packages/engine/src/index.ts'), kits = path(root, 'packages/engine/src/kits.ts'), { code, names } = join([engine, p.pack.entry, kits]);
+  const dress = p.kit ? `${names[kits]}.dress(${names[p.pack.entry]}.kit.style, ${JSON.stringify({ kit: p.kit, lang: p.lang })});\n` : '';
   const header = `/* @ds-bundle: ${JSON.stringify({ format: 4, namespace: p.pack.namespace, components: catalogue(p).map(c => ({ name: c.name })) })} */\n`;
-  return (`${header}(() => {\n'use strict';\n${code}window.${p.pack.namespace} = ${names[engine]}.connect(${names[p.pack.entry]}.kit, ${JSON.stringify(p.scenes)}, ${JSON.stringify(p.words)}, ${JSON.stringify(p.decks)});\n})();\n`)
+  return (`${header}(() => {\n'use strict';\n${code}${dress}window.${p.pack.namespace} = ${names[engine]}.connect(${names[p.pack.entry]}.kit, ${JSON.stringify(p.scenes)}, ${JSON.stringify(p.words)}, ${JSON.stringify(p.decks)});\n})();\n`)
     .replace(/<!--/g, '<\\!--').replace(/<\/script/gi, '<\\/script');
 }

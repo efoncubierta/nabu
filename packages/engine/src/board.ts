@@ -3,6 +3,7 @@ import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg } from '
 import { type Functions, type Maths, type Num, type Scope, type Values, between, along, compile, lay, num, reserved, roles, scope, signature, spoken, sums, written } from './maths.ts';
 import { type P3, behind, corners, heightAt, look, patches, survey } from './space.ts';
 import { stepsOf } from './dials.ts';
+import { art as artOf, goesRound, tip } from './kits.ts';
 import type { DialState, Thing, Viewer } from './player.ts';
 import type { FrameOptions } from './scene.ts';
 import { type Code, type Finding, said } from './problems.ts';
@@ -56,7 +57,16 @@ export interface Area extends Shown, Drawn { kind: 'area'; y: Num; base?: Num; f
 /** A grid that a matrix can bend. Its columns are where the two unit arrows land. */
 export interface Grid extends Shown { kind: 'grid'; on: string; matrix?: [[Num, Num], [Num, Num]] }
 export interface Equation extends Shown { kind: 'equation'; /** Its middle, on the baseline. */ at: At; size?: number; is: Maths }
-export type Item = Axes | Space | Line | Path | Surface | Curve | Vector | Dot | Arc | Bars | Area | Grid | Equation;
+/** A part of a kit or of the style. */
+export interface PartItem extends Shown {
+  kind: 'part'; /** Which part. */ part: string;
+  /** The axes it stands on. Left out, it is on the page. */ on?: string;
+  /** Its middle: on axes two sums in their units, and on the page two numbers in pixels. */ at: [Num, Num];
+  /** How wide the room of a part is, from side to side: in units of the x axis, or in pixels on the page. Not every part fills it. */ size: number;
+  /** What each value that the part takes is: a sum of the values of the board, such as { "angle": "m * 6" }. */ with?: Record<string, Num>;
+  /** Another colour, in place of the part's own. Only for a part of a kit. */ role?: string;
+}
+export type Item = PartItem | Axes | Space | Line | Path | Surface | Curve | Vector | Dot | Arc | Bars | Area | Grid | Equation;
 
 export interface BoardStep {
   name?: string; say?: string[]; show?: string[]; hide?: string[]; highlight?: string[];
@@ -78,7 +88,7 @@ export interface Dial {
   /** True keeps the number to itself, for a page that asks for a place, such as 'put the point at 37'. It is not written beside the slider, and a screen reader says how many steps from the start it is, such as 'Step 7 of 20'. The turn event still has it. Write it nowhere else on the board. */ quiet?: true;
   /** Dragging sideways on the picture moves it too. 'round' starts again after the end, for a full turn. */ drag?: true | 'round';
   /**
-   * The id of a dot, a line or a vector on axes that the viewer can take hold of and move: the dot itself, or the tip of a hand. It goes to the step of the slider that puts it nearest to the pointer, and the arrows, Home and End move it too.
+   * The id of what the viewer can take hold of and move: a dot on axes, the tip of a line or a vector on axes, or the end of what turns in a part. It goes to the step of the slider that puts it nearest to the pointer, and the arrows, Home and End move it too.
    * Give the slider a full turn of the value and `drag: 'round'` for a hand that turns.
    */
   grab?: string;
@@ -95,20 +105,24 @@ export interface Board {
   /** Drawn in this order. */
   items: Item[];
   steps: BoardStep[];
-  /** Where axes and equations go in the portrait version. */
+  /** Where axes, spaces, equations and the parts on the page go in the portrait version. */
   tall: Record<string, { at?: At; size?: At | number; /** Moves its label there, instead of the nudge of the wide version. */ nudge?: At }>;
 }
 
 type Plan = { end: number; beats: { from: number; rest: number; name?: string; say: string[] }[]; on: Record<string, Track>; dim: Record<string, Track>; values: Record<string, Track>; writes: { id: string; t: number; to: Maths }[]; motions: { id: string; t: number; motion?: Motion }[] };
+/** From side to side in the room of a part. */
+const ROOM = 148;
 /** How much is left of something behind a hill. */
 const GHOST = .3;
 /** What comes along its own way, for each motion that lets it. Everything else is brought in whole by the style. */
 const LINES = ['axes', 'curve', 'line', 'path', 'arc', 'vector', 'area'], ALONG: Record<Motion, string[]> = { draw: LINES, grow: [...LINES, 'bars', 'surface'], fade: [], slide: [] };
-const ORDER = { axes: 0, space: 0, line: 2.5, path: 2.5, surface: 1.6, grid: 1, area: 1.5, bars: 2, curve: 2, arc: 2, vector: 3, dot: 4, equation: 5 };
+const ORDER = { axes: 0, space: 0, line: 2.5, path: 2.5, surface: 1.6, grid: 1, area: 1.5, bars: 2, curve: 2, arc: 2, vector: 3, part: 3.5, dot: 4, equation: 5 };
 
 /** words are what the player says, for what is said in the picture. */
 export function board(style: Style, words: { step: string } = wordsIn(style.lang)) {
   const M = style.motion, B = style.board, { say: SAY, label: LABEL, maths: MATHS } = style.letters, everyRole = new Set([...Object.values(style.parts).map(p => p[1]), ...style.roles ?? []]);
+  /** A part that is data, if it is one. */
+  const dataOf = (id: string) => style.data && Object.hasOwn(style.data, id) ? style.data[id] : undefined;
   const viewOf = (s: Board) => style.views[s.view ?? Object.keys(style.views)[0]];
 
   function validate(s: Board): string[] {
@@ -125,7 +139,18 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     if (s.background && s.background !== 'plain' && !viewOf(s).backgrounds.includes(s.background)) out.push(`there is no background called ${s.background}`);
     for (const i of s.items) {
       if (!i.name || !i.about) out.push(`${i.id} needs a name and an about`);
-      if ('on' in i) {
+      if (i.kind === 'part') {
+        const part = dataOf(i.part), takes = Object.keys(part?.takes ?? {}), given = Object.keys(i.with ?? {});
+        if (!Object.hasOwn(style.parts, i.part)) out.push(`${i.id} is a ${i.part}, and there is no part called that`);
+        else if (!B.part) out.push(`${i.id} can't be drawn: this style puts no parts on a board`);
+        for (const n of given) if (!takes.includes(n)) out.push(`${i.id} gives ${n} to ${i.part}, which takes ${takes.join(' and ') || 'no values'}`);
+        const missing = takes.filter(n => !given.includes(n)); if (missing.length) out.push(`${i.id} doesn't say what ${missing.join(' and ')} is, which ${i.part} takes: "with": { "${missing[0]}": … }`);
+        if (!(i.size > 0)) out.push(`${i.id} has no size`);
+        for (const n of [...i.at, ...Object.values(i.with ?? {})]) sum(n, i.id);
+        if (i.on === undefined) { if (i.at.some(n => typeof n === 'string')) out.push(`${i.id} is on the page, so its place is two numbers. Put it on axes to move it with a value`); if (!s.tall[i.id]) out.push(`${i.id} has no place in the tall version`); }
+        if (i.role && !part) out.push(`${i.id} can't have another colour: ${i.part} is a drawing of the style`);
+      }
+      if ('on' in i && i.on !== undefined) {
         const under = ids.get(i.on)?.kind, deep = under === 'space';
         if (deep ? !['dot', 'line', 'vector', 'path', 'surface'].includes(i.kind) : under !== 'axes') out.push(deep ? `${i.id} can't be in a space: only dots, lines, vectors, paths and surfaces can` : `${i.id} is on ${i.on}, which is not a set of axes`);
         if (!deep && i.kind === 'surface') out.push(`${i.id} needs a space`);
@@ -134,7 +159,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       }
       if (i.kind === 'space') { sum(i.turn, i.id); sum(i.tilt, i.id); sum(i.lens, i.id); for (const r of [i.x, i.y, i.z]) if (!(r[0] < r[1])) out.push(`${i.id} has a side with no length`); if (i.labels && (i.labels.length !== 3 || i.labels.some(l => !l))) out.push(`${i.id} needs three labels`); }
       if ('by' in i && i.by && ids.get(i.by)?.kind !== 'grid') out.push(`${i.id} is carried by ${i.by}, which is not a grid`);
-      if ('role' in i && !everyRole.has(i.role)) out.push(`${i.id} has an unknown role ${i.role}`);
+      if ('role' in i && i.role !== undefined && !everyRole.has(i.role)) out.push(`${i.id} has an unknown role ${i.role}`);
       if ('label' in i) maths(i.label, i.id);
       if (i.kind === 'curve') { sum(i.y, i.id, ['x']); sum(i.from, i.id); sum(i.to, i.id); }
       if (i.kind === 'bars') { sum(i.y, i.id, ['i']); sum(i.write, i.id, ['i']); if (!i.names.length) out.push(`${i.id} has no bars`); }
@@ -157,7 +182,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       if (d.kind === 'switch') { if ([d.from, d.to, d.step, d.digits, d.unit, d.quiet, d.drag, d.grab].some(x => x !== undefined)) out.push(`${who} is a switch, so it has no range, digits, unit, quiet, drag or grab`); }
       else if (!(d.from! < d.to! && d.step! > 0 && d.step! <= d.to! - d.from!)) out.push(`${who} has nowhere to go`);
       if (d.role && !everyRole.has(d.role)) out.push(`${who} has an unknown role ${d.role}`);
-      if (d.grab !== undefined) { const g = ids.get(d.grab); if (!g) out.push(`${who} takes hold of ${d.grab}, which is not an item`); else if (!['dot', 'line', 'vector'].includes(g.kind) || ids.get((g as Dot).on)?.kind !== 'axes') out.push(`${who} can only take hold of a dot, a line or a vector on axes`); else if ('by' in g && g.by) out.push(`${who} can't take hold of ${d.grab}, which a grid carries along`); }
+      if (d.grab !== undefined) { const g = ids.get(d.grab); if (!g) out.push(`${who} takes hold of ${d.grab}, which is not an item`); else if (g.kind === 'part') { const p = dataOf(g.part); if (!p || !tip(p)) out.push(`${who} can't take hold of ${d.grab}, because no value turns anything in ${g.part}`); } else if (!['dot', 'line', 'vector'].includes(g.kind) || ids.get((g as Dot).on)?.kind !== 'axes') out.push(`${who} can only take hold of a dot, a line or a vector on axes, or of a part that turns`); else if ('by' in g && g.by) out.push(`${who} can't take hold of ${d.grab}, which a grid carries along`); }
       if (!d.say?.length || d.say.length > 2) out.push(`${who} needs a caption of one or two lines`);
     }
     s.steps.forEach((q, n) => {
@@ -217,15 +242,22 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
   /** Where a quiet dial is, in words. */
   const quietly = (d: Dial, at: number) => { const n = stepsOf(range(d), at); return { ...n, text: words.step.replace('{n}', String(n.at)).replace('{all}', String(n.all)) }; };
   const within = (s: Board, moved: Record<string, number> = {}) => Object.fromEntries(Object.entries(moved).flatMap(([k, n]) => { const d = s.dials?.[k]; if (!d) return []; const { from, to } = range(d); return [[k, d.kind === 'switch' ? +(n >= .5) : Math.max(from, Math.min(to, n))]]; }));
-  const spotOf = (s: Board, i: Axes | Space | Equation, tall: boolean) => ({ at: i.at, size: i.size, ...(tall ? s.tall[i.id] : {}) });
+  const spotOf = (s: Board, i: Axes | Space | Equation | PartItem, tall: boolean) => ({ at: i.at, size: i.size, ...(tall ? s.tall[i.id] : {}) });
   /** Where an item of axes goes on the page, and the edges of its frame. */
   const frameOf = (s: Board, i: Axes, tall: boolean) => {
     const { at, size: [w, h] } = spotOf(s, i, tall) as { at: At; size: At }, to = (x: number, y: number): P => [at[0] + (x - i.x[0]) / (i.x[1] - i.x[0]) * w, at[1] + h - (y - i.y[0]) / (i.y[1] - i.y[0]) * h];
     return { i, to, x0: at[0], y0: at[1], x1: at[0] + w, y1: at[1] + h };
   };
+  /** Where a part is on the page, how large, and with which values. */
+  const partOf = (s: Board, i: PartItem, v: Scope, tall: boolean) => {
+    const on = s.items.find((x): x is Axes => x.id === i.on && x.kind === 'axes'), f = on && frameOf(s, on, tall), { at, size } = on ? i : spotOf(s, i, tall), p = at.map(n => num(n, v)) as P;
+    return { at: f ? f.to(p[0], p[1]) : p, s: (size as number) / ROOM * (f ? (f.x1 - f.x0) / (f.i.x[1] - f.i.x[0]) : 1), values: Object.fromEntries(Object.entries(i.with ?? {}).map(([k, n]) => [k, num(n, v)])) };
+  };
   /** Where the handle of a slider is, with the values as they are in a state. */
   const handleAt = (s: Board, v: Scope, tall: boolean, id: string): P | undefined => {
-    const i = s.items.find(x => x.id === id), on = i && 'on' in i && s.items.find(x => x.id === i.on);
+    const i = s.items.find(x => x.id === id);
+    if (i?.kind === 'part') { const { at, s: k, values } = partOf(s, i, v, tall), end = tip(dataOf(i.part)!, values); return end && [at[0] + end[0] * k, at[1] + end[1] * k]; }
+    const on = i && 'on' in i && s.items.find(x => x.id === i.on);
     if (!on || on.kind !== 'axes' || (i.kind !== 'dot' && i.kind !== 'line' && i.kind !== 'vector')) return;
     const [x, y] = (i.kind === 'dot' ? i.at : i.to).map(n => num(n, v)); return frameOf(s, on, tall).to(x, y);
   };
@@ -335,6 +367,13 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
         if (i.labels?.[0]) marks += words(`the name of the x axis`, i.id, x1 + run, oy + (tx ? 2 * low + 22 : low + 14), i.labels[0], low, 'end');
         if (i.labels?.[1]) marks += words(`the name of the y axis`, i.id, ox + 18, y0 - run + low * .6, i.labels[1], low, 'start');
         if (late > 0) art += faded(late, 0)(marks);
+      } else if (i.kind === 'part') {
+        const { at, s: k, values } = partOf(s, i, v, tall), part = dataOf(i.part), made = part && artOf(part, values), to = ([x, y]: P): P => [at[0] + x * k, at[1] + y * k], half = made ? 0 : viewOf(s).foot(i.part, 0)[0];
+        if (made && i.role) for (const q of made.strokes) if (q.fill === part.role) q.fill = i.role;
+        art += soft(B.part!(i.part, at, k, made));
+        const ls = made ? made.strokes.map(q => (q.closed ? [...q.points, q.points[0]] : q.points).map(to)) : [([[-half, -52], [half, -52], [half, 50], [-half, 50], [-half, -52]] as P[]).map(to)];
+        for (const l of ls) boxes.push({ what: `the part ${i.id}`, owner: i.id, kind: 'path', points: even(l, 6) });
+        if (viewer) area += `<path d="${ls.map(l => dPath(l)).join('')}" fill="none" stroke="none" stroke-width="${tall ? 32 : 24}" pointer-events="all"/>`;
       } else if (i.kind === 'space') {
         const { see, tilt } = spaces.get(i.id)!, low = corners([i.x, i.y, i.z], i.z[0]).map(p => see(p).at), high = corners([i.x, i.y, i.z], i.z[1]).map(p => see(p).at), edges: P[][] = low.flatMap((p, k) => [[p, low[(k + 1) % 4]], [high[k], high[(k + 1) % 4]], [p, high[k]]]);
         if (Math.abs(tilt) > .5) {
@@ -383,7 +422,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
           area += `<path d="${cells.map(c => dPath(c.at, null, true)).join('')}" fill="none" pointer-events="all"/>`;
         }
       } else if (i.kind === 'equation') {
-        const w = write(i.id, st.eq[i.id], (spot(i).size as number) ?? (tall ? 52 : 56), spot(i).at, .5, 'ink', true);
+        const w = write(i.id, st.eq[i.id], (spot(i).size as number) ?? (tall ? 52 : 56), spot(i).at as P, .5, 'ink', true);
         boxes.push({ what: `the equation ${i.id}`, owner: i.id, kind: 'text', points: w.points }); art += soft(w.art); area += block(w.points);
       } else {
         const f = frames.get(i.on)!, inFrame = (l: P[]) => clip(l, f.x0, f.y0, f.x1, f.y1), up = (p: P): P => f.to(p[0], p[1]);
@@ -440,7 +479,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
         }
       }
       if (motion) {
-        const f = 'on' in i && frames.get(i.on), own = boxes.slice(before).flatMap(b => b.points), pts: P[] = own.length ? own : f ? [[f.x0, f.y0], [f.x1, f.y1]] : [[0, 0]], xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys);
+        const f = 'on' in i && i.on !== undefined && frames.get(i.on), own = boxes.slice(before).flatMap(b => b.points), pts: P[] = own.length ? own : f ? [[f.x0, f.y0], [f.x1, f.y1]] : [[0, 0]], xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys);
         art = style.arrive!(art, { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }, here, motion);
       }
       drawn.push([order, button(i, art, area)]);
@@ -522,6 +561,10 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
         if (i.kind !== 'dot' || beat.round) continue;
         const lens = look([f.x, f.y, f.z], [0, 0], [1, 1], { turn: num(f.turn ?? 30, st.v), tilt: num(f.tilt ?? 20, st.v), lens: num(f.lens ?? .1, st.v) }), p = i.at.map(n => num(n, st.v)) as P3;
         for (const g of s.items) if (g.kind === 'surface' && g.on === i.on && st.on[g.id] > 0 && behind(land(g, f, st.v, 1), lens, p)) say('hidden', `${i.id} is hidden behind ${g.id}`, i.id);
+      }
+      for (const i of s.items) {
+        const part = i.kind === 'part' && st.on[i.id] > 0 ? dataOf(i.part) : undefined; if (!part?.takes) continue;
+        for (const [n, x] of Object.entries(partOf(s, i as PartItem, st.v, tall).values)) { const { from, to } = part.takes[n]; if (!Number.isFinite(x) || !goesRound(part, n) && (x < from - 1e-6 || x > to + 1e-6)) say('outside', `the ${n} of ${i.id} is ${Math.round(x * 1000) / 1000}, and ${(i as PartItem).part} takes ${from} to ${to}`, i.id); }
       }
       const texts = boxes.filter(b => b.kind === 'text');
       for (const b of boxes) { if (b.points.some(p => p[0] < 6 || p[0] > Z.W - 6 || p[1] > Z.H - 6)) say('outside', `${b.what} leaves the frame`, b.owner); if (b.points.some(p => p[1] < floor)) say('caption', `${b.what} runs into the caption`, b.owner); }

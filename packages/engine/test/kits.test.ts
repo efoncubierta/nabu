@@ -5,7 +5,7 @@ import { join as path } from 'node:path';
 import { root } from '../../../tools/lib.ts';
 import { open } from '../../../tools/open.ts';
 import { loadProject } from '../../../tools/project.ts';
-import { type OwnKit, dress, dye, join, kitProblems, lookalikes, misfit } from '../src/kits.ts';
+import { type OwnKit, art, dress, dye, join, kitProblems, lookalikes, misfit, tip } from '../src/kits.ts';
 import { contrast, tokens } from '../src/tokens.ts';
 import { LANGS } from '../src/words.ts';
 
@@ -56,6 +56,51 @@ test('two sections may have a similar red, but not in one scene', () => {
   assert.deepEqual(find(two('b')), []); assert.ok(find(two('a')).some(p => p.code === 'colour'));
   const used = new Map([['one', '/nodes/0'], ['water', '/nodes/1'], ['two', '/nodes/2']]);
   assert.deepEqual(lookalikes(two('b'), dye(source, two('b')), used).map(p => p.path), ['/nodes/2']);
+});
+
+/* Parts that follow a value. */
+const hand: any = { name: 'Hand', role: 'water', use: 'x', takes: { angle: { from: 0, to: 360 } }, shapes: [{ kind: 'line', points: [[0, 0], [0, -50]], turn: 'angle' }] };
+const frame: any = { name: 'Frame', role: 'water', use: 'x', takes: { count: { from: 0, to: 10 } }, shapes: [{ kind: 'box', at: [0, 0], size: [140, 56] }, { kind: 'circle', at: [-56, -14], r: 10, fill: 'water', repeat: { times: 'count', step: [28, 28], columns: 5 } }, { kind: 'line', points: [[-70, 0], [70, 0]] }] };
+const near = (a: number[], b: number[]) => assert.ok(a.every((n, i) => Math.abs(n - b[i]) < 1e-9), `${a} is not ${b}`);
+
+test('the shapes of a part follow its values, and a part without any is what it was', () => {
+  near(tip(hand, { angle: 90 })!, [50, 0]); near(tip(hand, { angle: 195 })!, [-50 * Math.sin(Math.PI / 12), 50 * Math.cos(Math.PI / 12)]); near(tip(hand, { angle: 450 })!, [50, 0]); assert.equal(tip(frame), undefined);
+  near(art({ shapes: [{ kind: 'shape', points: [[10, 0], [20, 0], [20, 5]], turn: 90, about: [10, 10] }] }).strokes[0].points[0], [20, 10]);
+  const balls = (count?: number) => art(frame, count === undefined ? undefined : { count }).strokes.filter(s => s.fill);
+  assert.deepEqual([undefined, 0, 1, 6.4, 6.6, 10, 99, -3, NaN].map(n => balls(n).length), [10, 0, 1, 6, 7, 10, 10, 0, 10], 'whole counters, no more than it takes, and all of them if nobody says');
+  const middle = (n: number) => { const p = balls(10)[n].points; return [(p[0][0] + p[20][0]) / 2, p[0][1]]; }; near(middle(4), [56, -14]); near(middle(5), [-56, 14]);
+  // A pen that shakes goes by the number of a line, so what is drawn after the counters must not get another one.
+  assert.deepEqual([0, 3, 10].map(count => art(frame, { count }).strokes.at(-1)!.n), [11, 11, 11]);
+  for (const p of Object.values<any>(json('kits/software.json').parts)) assert.deepEqual(art(p).strokes.map(s => s.n), art(p).strokes.map((_, i) => i));
+});
+
+test('what is wrong with a part that takes values is found, and where', () => {
+  const of = (part: any, change: (p: any) => void = () => {}) => find(pond(k => { const p = structuredClone(part); change(p); k.parts = { it: p }; k.words = undefined; })), says = (part: any, change: (p: any) => void, message: RegExp, path: RegExp) => { const p = of(part, change); assert.ok(p.some(x => message.test(x.message) && path.test(x.path)), JSON.stringify(p)); };
+  assert.deepEqual(of(hand), []); assert.deepEqual(of(frame), []);
+  says(hand, p => { p.shapes[0].turn = 'speed'; }, /speed is not a value that it takes. It takes: angle/, /shapes\/0\/turn$/);
+  says(hand, p => { p.shapes[0].turn = 30; }, /no shape uses it/, /takes\/angle$/); says(hand, p => { p.takes.angle.to = 0; }, /nothing for it to change/, /takes\/angle$/);
+  says(hand, p => { p.shapes[0].points[1] = [70, 0]; }, /the line goes/, /shapes\/0$/); // it fits at both ends, and not on the way round
+  says(frame, p => { p.takes.count.to = 80; }, /82 shapes .* 60 fit/, /shapes$/); says(frame, p => { p.takes.count.from = -1; }, /less than 0/, /times$/); says(frame, p => { p.shapes[1].repeat.columns = 0; }, /0 columns/, /columns$/);
+  assert.ok(find(paper({ tile: { size: [80, 40], shapes: [{ kind: 'circle', at: [0, 0], r: 3, turn: 'angle' }] } })).some(p => /takes none/i.test(p.message)), 'a background takes nothing');
+});
+
+test('a board puts a part where it says, with its values, and a viewer can take hold of what turns', () => {
+  const undo = dress(style, { kit: { ...pond(), parts: { hand, frame }, words: undefined } });
+  try {
+    const it = (more: object) => ({ id: 'it', kind: 'part', name: 'It', about: 'It', ...more }), face = { id: 'face', kind: 'axes', name: 'Face', about: 'x', at: [200, 200], size: [400, 400], x: [-5, 5], y: [-5, 5] }, turning = it({ part: 'hand', on: 'face', at: [0, 0], size: 14.8, with: { angle: 'm * 6' } });
+    const make = (item: object, more: object = {}): any => ({ id: 't', alt: 'x', values: { m: 15, n: 3 }, steps: [{ name: 'One' }], items: [face, item], tall: { face: { at: [100, 300], size: [500, 500] }, it: { at: [360, 500], size: 300 } }, ...more });
+    const clock = make(turning, { dials: { m: { name: 'M', with: 'it', grab: 'it', from: 0, to: 60, step: 1, drag: 'round', say: ['Turn it.'] } } }), film = kit.sceneFilm(clock), at = (m: number, tall = false) => film.dials(1, { values: { m } }, tall)[0].handle.at;
+    assert.deepEqual(kit.checkScene(clock), []); near(at(0), [400, 200]); near(at(15), [600, 400]); near(at(15, true), [600, 550]);
+    const count = (n: number) => { const s = make(it({ part: 'frame', at: [640, 400], size: 296, with: { count: 'n' } }), { values: { n } }); return (kit.sceneStill(s).match(/fill="var\(--water\)"/g) ?? []).length; }; assert.deepEqual([0, 3, 10].map(count), [0, 3, 10]);
+    const other = make(it({ part: 'frame', at: [640, 400], size: 296, role: 'heat', with: { count: 2 } })); assert.match(kit.sceneStill(other), /fill="var\(--heat\)"/); assert.doesNotMatch(kit.sceneStill(other), /--water/); assert.equal(count(3), 3, 'the colour of one item is not the colour of the part');
+    const says = (item: object, message: RegExp, more: object = {}) => assert.match(kit.checkScene(make(item, more)).join('\n'), message);
+    says(it({ part: 'nobody', at: [1, 1], size: 9 }), /no part called that/); says(it({ part: 'frame', at: [640, 400], size: 296 }), /doesn't say what count is/); says(it({ part: 'hand', at: [640, 400], size: 296, with: { angle: 1, count: 2 } }), /gives count to hand, which takes angle/);
+    says(it({ part: 'frame', at: ['n', 400], size: 296, with: { count: 1 } }), /Put it on axes/); says(it({ part: 'frame', at: [640, 400], size: 296, with: { count: 1 } }), /no place in the tall/, { tall: { face: {} } });
+    says(it({ part: 'frame', at: [640, 400], size: 296, with: { count: 'm' } }), /the count of it is 15, and frame takes 0 to 10/); says(it({ part: 'frame', at: [60, 400], size: 296, with: { count: 1 } }), /the part it leaves the frame/);
+    says(it({ part: 'frame', at: [640, 400], size: 296, with: { count: 'n' } }), /no value turns anything in frame/, { dials: { n: { name: 'N', with: 'it', grab: 'it', from: 0, to: 10, step: 1, say: ['x'] } } });
+    says(it({ part: 'sun', at: [640, 400], size: 296, role: 'heat' }), /a drawing of the style/); assert.deepEqual(kit.checkScene(make(it({ part: 'sun', at: [900, 400], size: 200 }))), [], 'a drawing of the style can be there too');
+  } finally { undo(); }
+  assert.equal(style.data, undefined);
 });
 
 /* Two kits from people who don't know each other: both have a phone, and a colour called main. */

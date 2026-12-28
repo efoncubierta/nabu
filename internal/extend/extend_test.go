@@ -14,7 +14,7 @@ import (
 func TestWrongSettingsStopTheServer(t *testing.T) {
 	make := func(id, more string, files ...string) string {
 		dir := t.TempDir()
-		os.WriteFile(filepath.Join(dir, "extension.json"), []byte(`{"nabu":2,"id":"`+id+`","title":"T","version":"1"`+more+`}`), 0o600)
+		os.WriteFile(filepath.Join(dir, "extension.json"), []byte(`{"nabu":3,"id":"`+id+`","title":"T","version":"1"`+more+`}`), 0o600)
 		for _, f := range files {
 			os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o700)
 			os.WriteFile(filepath.Join(dir, f), []byte(`{"id":"software","title":"x","base":"clean"}`), 0o600)

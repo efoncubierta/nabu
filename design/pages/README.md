@@ -38,6 +38,7 @@ An agent does the same with `describe_style`, `check`, `render` and `write`.
 - **Four to ten shapes**, from back to front. The big ones first, then one or two details.
 - **Use all the room.** The box goes from -74 to 74 across and from -52 to 50 down. A part stands on y 50. In a scene all parts have the same scale, so the box is what they share, and not their real size: a washing machine may be as tall as a car.
 - **Overlap a little.** Pieces that only touch look broken with a pen that shakes.
+- **Let it follow a value if that is its job**: a hand that turns, or counters that grow in number. See Values. A part that means the same however much there is of it takes none.
 - **No letters or numbers inside.** The name goes below, and it has to change with the language.
 - **Outlines come by themselves**, in `outline`. Don't draw them.
 - **One look for a whole kit.** The same amount of detail in all its parts, and things that belong together from the same side.

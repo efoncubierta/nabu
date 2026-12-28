@@ -1,6 +1,6 @@
 import { T, clamp, dPath, f1, svg, upTo, v } from 'nabu/engine/draw.ts';
 import { mount } from 'nabu/engine/player.ts';
-import { PARTS, arrow, draw, half, line, own } from './art.js';
+import { PARTS, arrow, draw, half, line, own, placed } from './art.js';
 import { BOLD_WIDTHS, WIDTHS } from './widths.js';
 
 // Seconds. The same values as the motion tokens; a test keeps them equal.
@@ -36,6 +36,7 @@ const board = {
   curve: (points, role, thick) => lined(points, role, thick ? 12 : 4),
   vector: (a, b, role) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d], at = (k, s) => [b[0] - u[0] * k - u[1] * s, b[1] - u[1] * k + u[0] * s]; return lined([a, at(16, 0)], role, 4) + `<path d="${dPath([b, at(21, 12), at(21, -12)], null, true)}" fill="${v(role)}" stroke="${v('outline')}" stroke-width="2" stroke-linejoin="round"/>`; },
   dot: (at, role) => disc(at, 9, role),
+  part: placed,
   plane: c => `<path d="${dPath(c, null, true)}" fill="${v('raised')}" stroke="${v('muted')}" stroke-width="${v('line-edge')}" stroke-linejoin="round"/>`,
   // The lighter, the nearer to the page.
   surface: (cells, role) => cells.map(({ at, light, high }) => { const c = `color-mix(in srgb,color-mix(in srgb,${v(role)} ${Math.round(30 + 70 * clamp(high))}%,${v('raised')}),${v('outline')} ${Math.round(38 * (1 - clamp(light)))}%)`; return `<path d="${dPath(at, null, true)}" fill="${c}" stroke="${c}" stroke-width="1"/>`; }).join(''),

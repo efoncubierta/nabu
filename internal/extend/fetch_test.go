@@ -37,7 +37,7 @@ func packed(files ...*tar.Header) []byte {
 
 // An extension is code, so what arrives has to be exactly what somebody looked at, and stay in its folder.
 func TestExtensionsFromAnAddress(t *testing.T) {
-	about := `{"nabu":2,"id":"a","title":"T","version":"1.2.0"}`
+	about := `{"nabu":3,"id":"a","title":"T","version":"1.2.0"}`
 	file := func(name, text string) *tar.Header {
 		return &tar.Header{Name: name, Uname: text, Typeflag: tar.TypeReg}
 	}

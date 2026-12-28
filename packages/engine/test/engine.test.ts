@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { root } from '../../../tools/lib.ts';
+import { open as openKit } from '../../../tools/open.ts';
 import { loadProject } from '../../../tools/project.ts';
 import { kit as sketchbook } from '../../../packs/sketchbook/src/kit.js';
 import { kit as clean } from '../../../packs/clean/src/kit.js';
@@ -267,6 +268,7 @@ test('a viewer can take hold of a point or a hand and move it, with a pointer or
   assert.equal(keyed({ ...n, at: 10 }, 'ArrowRight'), 10, 'a line stops at its end'); assert.equal(keyed({ ...n, at: 0 }, 'ArrowLeft'), 0);
   assert.deepEqual([keyed({ ...m, at: 59 }, 'ArrowUp'), keyed({ ...m, at: 0 }, 'ArrowDown')], [0, 59], 'a hand goes round');
   rightClock(two, last(two), cx, cy);
+  const hands = await loadProject(`${root}/projects/hands-on`), parts = openKit(hands).kit.sceneFilm(hands.scenes['clock-of-parts']); rightClock(parts, last(parts), cx, cy);
   // What a screen reader gets: a slider with the name of the dial and the number it is on, and nothing else about the answer.
   const live = (f: any, t: number, tall = false) => f.frame(t, tall, { values: {} }), handle = (s: string) => s.match(/<g data-dial="n"[^>]*>/)?.[0] ?? '';
   assert.match(handle(live(one, last(one))), /role="slider" tabindex="0" aria-label="The point" aria-valuemin="0" aria-valuemax="10" aria-valuenow="7" aria-valuetext="7"/);

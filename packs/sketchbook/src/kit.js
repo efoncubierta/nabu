@@ -1,6 +1,6 @@
 import { T, clamp, dPath, f1, svg, upTo, v } from 'nabu/engine/draw.ts';
 import { mount } from 'nabu/engine/player.ts';
-import { PARTS, arrow, hand, own, ownPart, sketch } from './art.js';
+import { PARTS, arrow, hand, own, ownPart, placed, sketch } from './art.js';
 import { WIDTHS } from './widths.js';
 
 // Seconds. The same values as the motion tokens; a test keeps them equal.
@@ -43,6 +43,7 @@ const board = {
   curve: (points, role, thick) => crayon(points, 'curve', role, thick ? 24 : 11) + crayon(points, 'curve', 'outline', v('line-edge')),
   vector: (a, b, role) => crayon([a, b], 'vector', role, 12) + crayon([a, b], 'vector', 'outline', v('line-main')) + chevron(a, b, 20, 13, 'outline', v('line-main')),
   dot: ([x, y], role) => { const o = Array.from({ length: 25 }, (_, i) => [x + 11 * Math.cos(i * Math.PI / 12), y + 11 * Math.sin(i * Math.PI / 12)]); return `<circle cx="${f1(x + 1.5)}" cy="${f1(y + 1)}" r="11" fill="${v(role)}"/>` + crayon(o, 'dot', 'outline', v('line-main'), 1); },
+  part: placed,
   plane: c => `<path d="${dPath(c, null, true)}" fill="${v('raised')}"/>` + crayon([...c, c[0]], 'plane', 'ink', v('line-edge'), .8),
   // Coloured in, with pencil where the light doesn't reach.
   surface: (cells, role) => cells.map(({ at, light, high }) => { const c = `color-mix(in srgb,${v(role)} ${Math.round(18 + 60 * clamp(high))}%,${v('raised')})`, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return `<path d="${dPath(at, null, true)}" fill="${c}" stroke="${c}" stroke-width="1.2"/>` + (light < .62 ? `<path d="${dPath([mid(at[0], at[1]), mid(at[2], at[3])])}${light < .45 ? dPath([at[0], at[3]]) : ''}" fill="none" stroke="${v('outline')}" stroke-width="1.1" opacity="0.45"/>` : ''); }).join(''),

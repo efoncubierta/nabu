@@ -431,7 +431,7 @@
       },
       "type": "object"
      },
-     "description": "Where axes and equations go in the portrait version.",
+     "description": "Where axes, spaces, equations and the parts on the page go in the portrait version.",
      "type": "object"
     },
     "values": {
@@ -596,7 +596,7 @@
      "type": "number"
     },
     "grab": {
-     "description": "The id of a dot, a line or a vector on axes that the viewer can take hold of and move: the dot itself, or the tip of a hand. It goes to the step of the slider that puts it nearest to the pointer, and the arrows, Home and End move it too. Give the slider a full turn of the value and `drag: 'round'` for a hand that turns.",
+     "description": "The id of what the viewer can take hold of and move: a dot on axes, the tip of a line or a vector on axes, or the end of what turns in a part. It goes to the step of the slider that puts it nearest to the pointer, and the arrows, Home and End move it too. Give the slider a full turn of the value and `drag: 'round'` for a hand that turns.",
      "type": "string"
     },
     "kind": {
@@ -816,6 +816,9 @@
   },
   "Item": {
    "anyOf": [
+    {
+     "$ref": "#/definitions/PartItem"
+    },
     {
      "$ref": "#/definitions/Axes"
     },
@@ -1063,6 +1066,70 @@
     "number",
     "string"
    ]
+  },
+  "PartItem": {
+   "additionalProperties": false,
+   "description": "A part of a kit or of the style.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "at": {
+     "description": "Its middle: on axes two sums in their units, and on the page two numbers in pixels.",
+     "items": {
+      "$ref": "#/definitions/Num"
+     },
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "For a page that asks which of these: true marks what a viewer may choose, with a click, a tap, Enter or Space, and it reports with the same choose event as a part of a scene. Once any item says it, only those items can be chosen. If none does, all of them can.",
+     "type": "boolean"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "part",
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "on": {
+     "description": "The axes it stands on. Left out, it is on the page.",
+     "type": "string"
+    },
+    "part": {
+     "type": "string"
+    },
+    "role": {
+     "description": "Another colour, in place of the part's own. Only for a part of a kit.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide the room of a part is, from side to side: in units of the x axis, or in pixels on the page. Not every part fills it.",
+     "type": "number"
+    },
+    "with": {
+     "additionalProperties": {
+      "$ref": "#/definitions/Num"
+     },
+     "description": "What each value that the part takes is: a sum of the values of the board, such as { \"angle\": \"m * 6\" }.",
+     "type": "object"
+    }
+   },
+   "required": [
+    "about",
+    "at",
+    "id",
+    "kind",
+    "name",
+    "part",
+    "size"
+   ],
+   "type": "object"
   },
   "Path": {
    "additionalProperties": false,

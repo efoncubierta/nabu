@@ -148,7 +148,7 @@ func must[T any](v T, _ error) T { return v }
 
 // coded makes an extension with a rule for scenes.
 func coded(t *testing.T, id, code string) any {
-	return map[string]any{"from": folder(t, map[string]any{"nabu": 2, "id": id, "title": id, "version": "1", "checks": []string{"scene"}}, map[string]string{"extension.js": code})}
+	return map[string]any{"from": folder(t, map[string]any{"nabu": 3, "id": id, "title": id, "version": "1", "checks": []string{"scene"}}, map[string]string{"extension.js": code})}
 }
 
 func scene(t *testing.T, c *api.Client) (api.CheckResponse, error) {
@@ -243,7 +243,7 @@ func TestKitsAndStylesFromAnExtension(t *testing.T) {
 			files["packs/plain/"+f] = string(b)
 		}
 	}
-	it := folder(t, map[string]any{"nabu": 2, "id": "ours", "title": "Ours", "version": "1", "replaces": []string{"kit/software"}}, files)
+	it := folder(t, map[string]any{"nabu": 3, "id": "ours", "title": "Ours", "version": "1", "replaces": []string{"kit/software"}}, files)
 	c, ctx := extended(t, map[string]any{"extensions": []any{map[string]string{"from": it}}}), t.Context()
 	kits, err := c.Kits(ctx)
 	if i := slices.IndexFunc(kits, func(k api.Kit) bool { return k.ID == "software" }); err != nil || kits[i].Title != "Ours" {

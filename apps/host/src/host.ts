@@ -49,6 +49,7 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
       if (x.properties?.background && x.properties.alt) x.properties.background = one(grounds);
       if (x.properties?.at && x.properties.kind?.type === 'string' && kind === 'scene') x.properties.kind = one(Object.keys(style.parts));
       if (x.properties?.from && x.properties.kind && x.properties.to && !x.properties.at && kind === 'scene') x.properties.kind = one(Object.keys(style.arrows));
+      if (x.properties?.part && x.properties.size && kind === 'board') x.properties.part = { ...one(Object.keys(style.parts)), description: x.properties.part.description };
       if (x.properties?.part && x.properties.layout) x.properties.part = { ...one(Object.keys(style.parts)), description: x.properties.part.description };
       if (x.properties?.parts?.items && kind === 'deck') x.properties.parts = { ...x.properties.parts, items: one(Object.keys(style.parts)) };
       // Whoever writes a scene may leave out where things go.
@@ -102,7 +103,7 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   function mixed(d: Doc): Problem[] {
     if (!extra.kit) return [];
     const used = new Map<string, string>(), add = (role: string | undefined, path: string) => { if (role && !used.has(role)) used.set(role, path); };
-    (d.nodes ?? []).forEach((n: Doc, i: number) => add(style.parts[n.kind]?.[1], `/nodes/${i}`)); (d.items ?? []).forEach((x: Doc, i: number) => add(x.role, `/items/${i}`));
+    (d.nodes ?? []).forEach((n: Doc, i: number) => add(style.parts[n.kind]?.[1], `/nodes/${i}`)); (d.items ?? []).forEach((x: Doc, i: number) => add(x.role ?? style.parts[x.part]?.[1], `/items/${i}`));
     return lookalikes(extra.kit, dye(source, extra.kit), used);
   }
   /** What stops a scene from being drawn. One with overlaps can be drawn. */

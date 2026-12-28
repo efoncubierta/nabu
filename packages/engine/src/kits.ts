@@ -1,4 +1,5 @@
 import { type P, f1, v } from './draw.ts';
+import type { Values } from './maths.ts';
 import type { Problem } from './problems.ts';
 import type { Art, Style, View } from './style.ts';
 import { type Theme, contrast, luminance, tokens } from './tokens.ts';
@@ -11,16 +12,29 @@ import { type Translation, langOf, speak } from './words.ts';
 
 /** A point: right and down from the middle. A part stands on y 50. */
 type At = [x: number, y: number];
-interface Drawn { /** Draws it a second time, as in a mirror that stands on x 0. */ mirror?: boolean }
+interface Drawn {
+  /** Draws it a second time, as in a mirror that stands on x 0. */ mirror?: boolean;
+  /** Degrees, clockwise. Or the name of a value that the part takes, and it turns with it. */ turn?: number | string;
+  /** The point it turns about. Left out, a circle or a box turns about its own middle, and a line or a shape about 0, 0, the middle of the part. */ about?: At;
+  /** Draws it again and again. */ repeat?: Repeat;
+}
+/** How often a shape is drawn, and how far apart. */
+export interface Repeat {
+  /** How many there are in all, or the name of a value that the part takes. A fraction is rounded, and 0 draws nothing. */ times: number | string;
+  /** From one to the next, right and down. */ step: At;
+  /** How many go before the next row: then step is right within a row, and down from row to row. Left out, each one goes the whole step further than the last. */ columns?: number;
+}
+/** A value that a part takes. */
+export interface Taken { from: number; to: number }
 interface Filled { /** A colour role, page for the colour of the page, or ink for something dark and small, such as an eye. Left out, only the outline is drawn. */ fill?: string }
 /** A line that isn't closed. */
 export interface Stroke extends Drawn { kind: 'line'; /** @minItems 2 @maxItems 80 */ points: At[]; /** A curve through the points, instead of corners. */ smooth?: boolean; /** For details. */ thin?: boolean }
 /** Any closed outline. */
 export interface Outline extends Drawn, Filled { kind: 'shape'; /** @minItems 3 @maxItems 80 */ points: At[]; /** A curve through the points, instead of corners. */ smooth?: boolean }
 /** A circle, or an oval if r has two numbers. */
-export interface Round extends Drawn, Filled { kind: 'circle'; /** Its middle. */ at: At; /** Its radius, or one for each direction. */ r: number | [across: number, down: number]; /** Degrees, clockwise. */ turn?: number }
+export interface Round extends Drawn, Filled { kind: 'circle'; /** Its middle. */ at: At; /** Its radius, or one for each direction. */ r: number | [across: number, down: number] }
 /** A box with straight or round corners. */
-export interface Box extends Drawn, Filled { kind: 'box'; /** Its middle. */ at: At; size: [width: number, height: number]; /** Radius of the corners. */ round?: number; /** Degrees, clockwise. */ turn?: number }
+export interface Box extends Drawn, Filled { kind: 'box'; /** Its middle. */ at: At; size: [width: number, height: number]; /** Radius of the corners. */ round?: number }
 export type Shape = Stroke | Outline | Round | Box;
 
 /** A box that stands on the floor, or on another block. */
@@ -36,6 +50,8 @@ export interface OwnPart {
   role: string;
   /** What it means and when to use it. Whoever writes scenes chooses by this. */
   use: string;
+  /** Values that the drawing follows, by name, each with the range it works in, such as { "count": { "from": 0, "to": 10 } }. A shape names one in `turn` or in the `times` of `repeat`. A board says what they are. Anywhere else, the part is drawn with each of them at `to`. Blocks don't follow them. */
+  takes?: Record<string, Taken>;
   /** The drawing, from back to front, inside x -74 to 74 and y -52 to 50. Use all the room. @minItems 1 @maxItems 60 */
   shapes: Shape[];
   /** The same part as blocks, for styles with a solid view. Inside x and y -60 to 60, and 120 high. Without them, the drawing stands there as a cut-out. @maxItems 40 */
@@ -93,7 +109,7 @@ export interface OwnKit {
 }
 
 /** The box a drawing fits in, and the one for blocks. */
-const ROOM = { x: 74, top: -52, bottom: 50 }, FLOOR = { side: 60, height: 120 };
+const ROOM = { x: 74, top: -52, bottom: 50 }, MOST_SHAPES = 60, MOST_TILE = 12, FLOOR = { side: 60, height: 120 };
 const NAME = /^[a-z][a-z0-9-]{0,39}$/, HEX = /^#[0-9a-f]{6}$/i, LEVELS = { sky: 0, ground: 1, underground: 2 };
 
 /* ---------- from shapes to lines ---------- */
@@ -107,21 +123,43 @@ function curve(p: P[], closed: boolean): P[] {
   return closed ? out : [...out, p[n - 1]];
 }
 const arc = (x: number, y: number, rx: number, ry: number, from: number, to: number, n: number): P[] => Array.from({ length: n + 1 }, (_, i) => { const a = (from + (to - from) * i / n) * Math.PI / 180; return [x + rx * Math.cos(a), y + ry * Math.sin(a)]; });
+type Of = Pick<OwnPart, 'shapes' | 'takes'>;
+const turned = ([x, y]: P, [cx, cy]: P, degrees: number): P => { const a = degrees * Math.PI / 180, [cos, sin] = [Math.cos(a), Math.sin(a)]; return [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos]; };
+const pivot = (s: Shape): P => s.about ?? ('points' in s ? [0, 0] : s.at);
+/** Whether a value only turns things, and all the way round. Then any number is somewhere on the circle. */
+export const goesRound = (part: Of, name: string): boolean => part.takes![name].to - part.takes![name].from >= 360 && !part.shapes.some(s => s.repeat?.times === name);
+/** The values that a part is drawn with: the ones it was given, no further than it takes, and the end of the range for the rest. */
+const held = (part: Of, given: Values = {}): Values => Object.fromEntries(Object.entries(part.takes ?? {}).map(([name, { from, to }]) => { const n = given[name]; return [name, !Number.isFinite(n) ? to : goesRound(part, name) ? n : Math.max(from, Math.min(to, n))]; }));
+const value = (n: number | string | undefined, v: Values, other: number): number => typeof n === 'string' ? v[n] ?? other : n ?? other;
+/** A shape with nothing left to work out: turned, and once for every time it is there. */
+function plain(s: Shape, v: Values): Shape[] {
+  const { turn, about, repeat, ...rest } = s, a = value(turn, v, 0), c = pivot(s), move = (p: P, d: P): P => { const [x, y] = a ? turned(p, c, a) : p; return [x + d[0], y + d[1]]; };
+  const one = (d: P): Shape => 'points' in rest ? { ...rest, points: rest.points.map(p => move(p, d)) } : { ...rest, at: move(rest.at, d), turn: a };
+  if (!repeat) return [one([0, 0])];
+  const { step: [x, y], columns } = repeat; return Array.from({ length: Math.max(0, Math.round(value(repeat.times, v, 0))) }, (_, i) => one(columns ? [i % columns * x, Math.floor(i / columns) * y] : [i * x, i * y]));
+}
+/** The end of what turns in a part, the point furthest from where it turns: what a viewer takes hold of. Nothing if no value turns it. */
+export function tip(part: Of, given?: Values): P | undefined {
+  const v = held(part, given), ends = part.shapes.filter(s => typeof s.turn === 'string').map(s => { const c = pivot(s), far = (p: P) => Math.hypot(p[0] - c[0], p[1] - c[1]), end = outline({ ...s, turn: 0 }).reduce((a, p) => far(p) > far(a) + 1e-9 ? p : a); return { far: far(end), at: () => turned(end, c, value(s.turn, v, 0)) }; });
+  return ends.length ? ends.reduce((a, e) => e.far > a.far ? e : a).at() : undefined;
+}
+/** A shape as a line through its points. What names a value has to be worked out before. */
 function outline(s: Shape): P[] {
   if (s.kind === 'line' || s.kind === 'shape') return s.smooth && s.points.length > 2 ? curve(s.points, s.kind === 'shape') : s.points;
   let p: P[];
   if (s.kind === 'circle') { const [rx, ry] = typeof s.r === 'number' ? [s.r, s.r] : s.r; p = arc(0, 0, rx, ry, 0, 360, 40).slice(0, -1); }
   else { const [w, h] = [s.size[0] / 2, s.size[1] / 2], r = Math.min(s.round ?? 0, w, h); p = r > 0 ? [arc(w - r, h - r, r, r, 0, 90, 6), arc(r - w, h - r, r, r, 90, 180, 6), arc(r - w, r - h, r, r, 180, 270, 6), arc(w - r, r - h, r, r, 270, 360, 6)].flat() : [[-w, -h], [w, -h], [w, h], [-w, h]]; }
-  const a = (s.turn ?? 0) * Math.PI / 180, [cos, sin] = [Math.cos(a), Math.sin(a)];
+  const a = value(s.turn, {}, 0) * Math.PI / 180, [cos, sin] = [Math.cos(a), Math.sin(a)];
   return p.map(([x, y]) => [s.at[0] + x * cos - y * sin, s.at[1] + x * sin + y * cos]);
 }
 
-/** What a style needs to draw a part: lines with all their points, from back to front, and the room they take. */
-export function art(part: OwnPart): Art {
-  const strokes = part.shapes.flatMap(s => {
-    const one = { points: outline(s), closed: s.kind !== 'line', fill: 'fill' in s && s.fill ? s.fill === 'page' ? 'bg' : s.fill : undefined, thin: s.kind === 'line' && !!s.thin };
-    return s.mirror ? [one, { ...one, points: one.points.map(([x, y]): P => [-x, y]) }] : [one];
-  });
+/** What a style needs to draw a part: lines with all their points, from back to front, and the room they take. given are the values it takes, as they are now. */
+export function art(part: Of & Pick<OwnPart, 'blocks'>, given?: Values): Art {
+  const v = held(part, given), most = (s: Shape) => (s.repeat ? Math.round(value(s.repeat.times, held(part), 0)) : 1) * (s.mirror ? 2 : 1); let before = 0;
+  const strokes = part.shapes.flatMap(shape => { const first = before; before += most(shape); return plain(shape, v).flatMap((s, i) => {
+    const one = { points: outline(s), closed: s.kind !== 'line', fill: 'fill' in s && s.fill ? s.fill === 'page' ? 'bg' : s.fill : undefined, thin: s.kind === 'line' && !!s.thin, n: first + i * (s.mirror ? 2 : 1) };
+    return s.mirror ? [one, { ...one, points: one.points.map(([x, y]): P => [-x, y]), n: one.n + 1 }] : [one];
+  }); });
   const all = strokes.flatMap(s => s.points), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
   return { strokes, blocks: part.blocks?.length ? part.blocks.map(b => b.kind === 'box' ? { at: b.at, up: b.up ?? 0, w: b.size[0], d: b.size[1], h: b.size[2], role: b.role } : { at: b.at, up: b.up ?? 0, r: b.r, w: 2 * b.r, d: 2 * b.r, h: b.height, role: b.role }) : undefined, half: Math.max(...xs.map(Math.abs)), top: Math.min(...ys), bottom: Math.max(...ys) };
 }
@@ -139,7 +177,7 @@ function strand(s: Shape, side = 1): { from: P; rest: string } {
 }
 /** Draws a background over a page. It is the same for every frame of a film, so it is only worked out once. */
 export function ground(b: OwnBackground): (W: number, H: number) => string {
-  const made = new Map<string, string>(), shapes = (b.tile?.shapes ?? []).map(s => {
+  const made = new Map<string, string>(), shapes = (b.tile?.shapes ?? []).flatMap(s => plain(s, {})).map(s => {
     const lines = [strand(s), ...s.mirror ? [strand(s, -1)] : []];
     const fill = 'fill' in s && s.fill ? `fill="${v(tint(s.fill))}"` : `fill="none" stroke="${v('line')}" stroke-width="${s.kind === 'line' && s.thin ? 1 : 1.5}" stroke-linecap="round" stroke-linejoin="round"`;
     return { fill, lines };
@@ -198,9 +236,10 @@ export function misfit(kit: OwnKit, source: string): string[] {
 export function dress(style: Style, { kit, words, lang = kit?.lang ?? 'en' }: { kit?: OwnKit | null; words?: Record<string, Translation> | null; lang?: string }): () => void {
   const undo = [speak(style, lang, words ?? {})];
   if (kit) {
-    const parts = kit.parts ?? {}, was = { parts: style.parts, levels: style.levels, roles: style.roles, views: style.views }, each = <A>(of: (p: OwnPart) => A) => Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, of(p)]));
+    const parts = kit.parts ?? {}, was = { data: style.data, parts: style.parts, levels: style.levels, roles: style.roles, views: style.views }, each = <A>(of: (p: OwnPart) => A) => Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, of(p)]));
     if (!style.own) throw new Error('this style can only draw its own parts');
-    const forget = style.own(each(art));
+    const forget = style.own(each(p => art(p)));
+    style.data = { ...style.data, ...parts };
     style.parts = { ...style.parts, ...each(p => [p.name, p.role, p.use] as [string, string, string]) };
     if (style.levels) style.levels = { ...style.levels, ...each(p => LEVELS[p.level ?? 'ground']) };
     style.roles = [...style.roles ?? [], ...Object.keys(kit.colours ?? {})];
@@ -297,6 +336,23 @@ export function kitProblems(kit: OwnKit, style: Style, source: string): Problem[
     const missing = Object.keys(kit.parts ?? {}).filter(id => !Object.hasOwn(t.parts ?? {}, id) || !t.parts![id].use); if (missing.length) say('language', path, `${lang} has no name or no use for ${missing.join(', ')}. A viewer reads both, so a scene would mix two languages`);
   }
 
+  /** What turns and what is repeated names values that are there, and there isn't too much of it. */
+  const follows = (shapes: Shape[], path: string, takes: Record<string, Taken> = {}, who: string, limit: number) => {
+    const names = Object.keys(takes), there = names.length ? `It takes: ${names.join(', ')}` : 'It takes none'; let all = 0;
+    shapes.forEach((s, i) => {
+      for (const [n, where] of [[s.turn, 'turn'], [s.repeat?.times, 'repeat/times']] as const) if (typeof n === 'string' && !Object.hasOwn(takes, n)) say('meaning', `${path}/${i}/${where}`, `${n} is not a value that ${who} takes. ${there}`);
+      if (!s.repeat) { all++; return; }
+      const { times, columns } = s.repeat, most = value(times, Object.fromEntries(names.map(n => [n, takes[n].to])), 0); all += Math.round(most);
+      if (most < 0 || typeof times === 'string' && takes[times]?.from < 0) say('meaning', `${path}/${i}/repeat/times`, 'nothing can be drawn less than 0 times');
+      if (columns !== undefined && !(Number.isInteger(columns) && columns > 0)) say('meaning', `${path}/${i}/repeat/columns`, `there can't be ${columns} columns: use a whole number from 1`);
+    });
+    if (all > limit) say('meaning', path, `${who} has ${all} shapes when all that repeats is there, and ${limit} fit`);
+  };
+  /** The room that a part takes, wherever its values are: at both ends, and on the way round. */
+  const sweep = (p: OwnPart) => {
+    const at = (k: number) => Object.fromEntries(Object.entries(p.takes ?? {}).map(([n, { from, to }]) => [n, from + (to - from) * k])), some = p.takes ? Array.from({ length: 25 }, (_, k) => art(p, at(k / 24))).filter(a => a.strokes.length) : [art(p)], xs = some.flatMap(a => a.strokes.flatMap(s => s.points.map(q => q[0])));
+    return { half: Math.max(...some.map(a => a.half)), top: Math.min(...some.map(a => a.top)), bottom: Math.max(...some.map(a => a.bottom)), wide: Math.max(...xs) - Math.min(...xs) };
+  };
   const list = Object.entries(kit.parts ?? {}), known = [...roles].join(', ');
   if (list.length > 200) say('meaning', '/parts', `there are ${list.length} parts, and a kit can have 200`);
   for (const [id, p] of list) {
@@ -305,14 +361,20 @@ export function kitProblems(kit: OwnKit, style: Style, source: string): Problem[
     words(`${path}/name`, p.name, 30); words(`${path}/use`, p.use, 300); role(p.role, `${path}/role`); inSection(path, p.section);
     p.shapes.forEach((s, i) => { const at = `${path}/shapes/${i}`; if ('fill' in s && s.fill && !['page', 'ink'].includes(s.fill)) role(s.fill, `${at}/fill`, 'page, ink, '); if (s.kind === 'circle' && [s.r].flat().some(r => r <= 0) || s.kind === 'box' && s.size.some(n => n <= 0)) say('meaning', at, `${at} has no size`); });
     (p.blocks ?? []).forEach((b, i) => { const at = `${path}/blocks/${i}`; role(b.role, `${at}/role`); if ((b.kind === 'box' ? b.size : [b.r, b.height]).some(n => n <= 0)) say('meaning', at, `${at} has no size`); });
+    for (const [name, { from, to }] of Object.entries(p.takes ?? {})) {
+      const at = `${path}/takes/${name}`; if (!NAME.test(name)) say('meaning', at, `a value can't be called ${name}: use small letters, numbers and dashes, and start with a letter`);
+      if (!(from < to)) say('meaning', at, `${name} goes from ${from} to ${to}, so there is nothing for it to change`);
+      if (!p.shapes.some(s => s.turn === name || s.repeat?.times === name)) say('meaning', at, `${id} takes ${name}, and no shape uses it. Name it in the turn of a shape, or in the times of its repeat`);
+    }
+    follows(p.shapes, `${path}/shapes`, p.takes, id, MOST_SHAPES);
     if (out.length > before) continue;
     // Where a shape goes past the room, one by one, because that is what has to be moved.
     p.shapes.forEach((s, i) => {
-      const { half, top, bottom } = art({ ...p, shapes: [s] }), over = [half > ROOM.x + 5 && `${Math.round(half)} to the side, and there is room for ${ROOM.x}`, top < ROOM.top - 5 && `up to y ${Math.round(top)}, and the top is ${ROOM.top}`, bottom > ROOM.bottom + 5 && `down to y ${Math.round(bottom)}, and it stands on ${ROOM.bottom}`].filter(Boolean);
+      const { half, top, bottom } = sweep({ ...p, shapes: [s] }), over = [half > ROOM.x + 5 && `${Math.round(half)} to the side, and there is room for ${ROOM.x}`, top < ROOM.top - 5 && `up to y ${Math.round(top)}, and the top is ${ROOM.top}`, bottom > ROOM.bottom + 5 && `down to y ${Math.round(bottom)}, and it stands on ${ROOM.bottom}`].filter(Boolean);
       if (over.length) say('outside', `${path}/shapes/${i}`, `the ${s.kind} goes ${over.join('; ')}`);
     });
     for (const [i, b] of (art(p).blocks ?? []).entries()) if (Math.abs(b.at[0]) + b.w / 2 > FLOOR.side + .5 || Math.abs(b.at[1]) + b.d / 2 > FLOOR.side + .5 || b.up < 0 || b.up + b.h > FLOOR.height + .5) say('outside', `${path}/blocks/${i}`, `the block leaves its room: ${FLOOR.side} to every side of the middle, and from the floor to ${FLOOR.height}`);
-    const a = art(p), xs = a.strokes.flatMap(s => s.points.map(q => q[0])), wide = Math.max(...xs) - Math.min(...xs), high = a.bottom - a.top;
+    const { wide, top, bottom } = sweep(p), high = bottom - top;
     if (Math.max(wide, high) < 60) say('small', path, `${id} is ${Math.round(wide)} by ${Math.round(high)}, and there is room for ${2 * ROOM.x} by ${ROOM.bottom - ROOM.top}. Beside other parts it would look tiny`);
   }
 
@@ -325,10 +387,11 @@ export function kitProblems(kit: OwnKit, style: Style, source: string): Problem[
     if (!b.fill && !b.tile) say('meaning', path, `${id} has no fill and no tile, so it would look like plain`);
     if (!b.tile) continue;
     const [w, h] = b.tile.size; if (![w, h].every(n => n >= LEAST && n <= MOST)) { say('meaning', `${path}/tile/size`, `a tile goes from ${LEAST} to ${MOST}, and this one is ${w} by ${h}`); continue; }
+    follows(b.tile.shapes, `${path}/tile/shapes`, {}, id, MOST_TILE); if (out.length > before) continue;
     b.tile.shapes.forEach((s, i) => {
       const at = `${path}/tile/shapes/${i}`; if ('fill' in s && s.fill) role(s.fill, `${at}/fill`, 'page, ');
       if (s.kind === 'circle' && [s.r].flat().some(r => r <= 0) || s.kind === 'box' && s.size.some(n => n <= 0)) { say('meaning', at, `${at} has no size`); return; }
-      if (outline(s).some(([x, y]) => Math.abs(x) > w || Math.abs(y) > h)) say('outside', at, `the ${s.kind} reaches past the next tile. 0, 0 is the middle, so it has up to ${w} to each side and ${h} up and down`);
+      if (plain(s, {}).flatMap(outline).some(([x, y]) => Math.abs(x) > w || Math.abs(y) > h)) say('outside', at, `the ${s.kind} reaches past the next tile. 0, 0 is the middle, so it has up to ${w} to each side and ${h} up and down`);
     });
     const size = out.length > before ? 0 : ground(b)(1280, 720).length;
     if (size > WEIGHT) say('meaning', `${path}/tile`, `${id} takes ${Math.round(size / 1000)} thousand characters to draw, and every frame of a film has it. At most ${WEIGHT / 1000}: make the tile larger, or its shapes simpler`);

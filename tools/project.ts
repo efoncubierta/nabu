@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { type Deck } from '../packages/engine/src/deck.ts';
 import { type SlideWords } from '../packages/engine/src/slides.ts';
 import { type Words } from '../packages/engine/src/player.ts';
+import { type OwnKit, dye, join as together } from '../packages/engine/src/kits.ts';
 import { type AnyScene } from '../packages/engine/src/index.ts';
 import { type Schema, shape } from '../packages/engine/src/shape.ts';
 import { tokens } from '../packages/engine/src/tokens.ts';
@@ -17,7 +18,7 @@ export type Pack = {
   /** A line to show each font family with. */ samples: Record<string, string>;
   tokens: ReturnType<typeof tokens>; pieces: Piece[]; css: string; /** The module that exports kit. */ entry: string;
 };
-export type Project = { name: string; folder: string; title: string; lang: string; words: Partial<Words & SlideWords>; pack: Pack; scenes: Record<string, AnyScene>; decks: Record<string, Deck> };
+export type Project = { name: string; folder: string; title: string; lang: string; words: Partial<Words & SlideWords>; pack: Pack; /** The parts that are put on the style, if there are any. */ kit?: OwnKit; scenes: Record<string, AnyScene>; decks: Record<string, Deck> };
 
 const text = (...path: string[]) => readFileSync(join(...path), 'utf8');
 
@@ -60,7 +61,14 @@ export async function loadProject(folder: string): Promise<Project> {
     return out;
   };
   const [scenes, decks] = await Promise.all([all<AnyScene>('scenes'), all<Deck>('decks')]);
-  return { lang: 'en', words: {}, ...about, name: basename(folder), folder, scenes, decks, pack: loadPack(packFolder(folder, about.pack)) };
+  const [pack, ...kits] = String(about.pack).split(',');
+  return { lang: 'en', words: {}, ...about, name: basename(folder), folder, scenes, decks, ...dressed(loadPack(packFolder(folder, pack)), kits) };
+}
+
+/** A style with the kits after its name, such as clean,everyday: the ones in kits/, here or in Nabu. Their colours go into the ones of the style. */
+function dressed(pack: Pack, kits: string[]): Pick<Project, 'pack' | 'kit'> {
+  const kit = together(kits.map(id => { const at = [workspace, root].map(f => join(f, 'kits', `${id}.json`)), file = at.find(existsSync); if (!file) throw new Error(`there is no kit ${id} in ${at.join(' or ')}`); return current(JSON.parse(text(file))) as OwnKit; }));
+  return kit ? { kit, pack: { ...pack, tokens: tokens(dye(text(pack.folder, 'tokens.json'), kit)) } } : { pack };
 }
 
 /** The project folders given on the command line, or this folder if it is a project, or every one in its projects/. */

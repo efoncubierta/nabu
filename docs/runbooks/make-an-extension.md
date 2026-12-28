@@ -14,7 +14,7 @@ For a kind of document, a kind of files, or a rule that Nabu doesn't have, witho
 | `kinds/<kind>.json` | The format of a kind of document, in JSON Schema. Nabu checks it, so your code only gets documents that follow it |
 | `kinds/<kind>.md`, `kinds/<kind>.example.json` | How to write one, for people and agents |
 
-`extension.json` has `nabu: 2`, `id`, `title`, `about` and `version`, and if they apply `by`, `licence`, `home` and:
+`extension.json` has `nabu: 3`, `id`, `title`, `about` and `version`, and if they apply `by`, `licence`, `home` and:
 
 - `checks`: the kinds of document it has rules for, besides its own, such as `["scene"]`.
 - `kinds`: `id`, `title`, `about`. `uses` says where the ids of other documents are, such as `/words/*/scene`: Nabu sends those along, and doesn't let them be removed. `"with": ["style"]` also gives the style, ready to draw.
@@ -71,6 +71,10 @@ NABU_CONFIG=nabu.json nabu extensions
 If a server for this folder was already running, the new settings wait until it stops, after ten minutes without work. A change in `extension.js` is seen at once.
 
 **It worked if** `nabu extensions` lists it, `nabu style clean -for <kind>` shows your guide, and `nabu check` tells the problems of your rules.
+
+## From version 2
+
+Write `"nabu": 3`. If your code reads the shapes of a kit, look at what it does with them: `turn` can be the name of a value, a text, where it was a number, and it can be on any shape, with `about`. `repeat` draws a shape several times. A part says what it takes in `takes`. If your code reads boards, there is a new kind of item, `part`, which may have no `on`. Nothing else changed.
 
 ## From version 1
 
