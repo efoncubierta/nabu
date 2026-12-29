@@ -3,8 +3,9 @@ import { art } from 'nabu/engine/kits.ts';
 
 /* ---------- the pen: one even line, and flat colour ---------- */
 export const line = (pts, w = 'line-main', colour = 'ink', more = '') => `<path d="${dPath(pts)}" fill="none" stroke="${v(colour)}" stroke-width="${typeof w === 'number' ? f1(w) : v(w)}" stroke-linecap="round" stroke-linejoin="round"${more}/>`;
-const shape = (pts, role, more = '') => role === 'ink' ? `<path d="${dPath(pts, null, true)}" fill="${v('outline')}"${more}/>`
-  : `<path d="${dPath(pts, null, true)}" fill="${role ? v(role) : 'none'}" stroke="${v('outline')}" stroke-width="${v('line-main')}" stroke-linejoin="round"${more}/>`;
+const pen = on => on ? `on-${on}` : 'outline';
+const shape = (pts, role, more = '', on) => role === 'ink' ? `<path d="${dPath(pts, null, true)}" fill="${v(pen(on))}"${more}/>`
+  : `<path d="${dPath(pts, null, true)}" fill="${role ? v(role) : 'none'}" stroke="${v(pen(on))}" stroke-width="${v('line-main')}" stroke-linejoin="round"${more}/>`;
 
 /* ---------- the parts. They are data, like the ones of a kit, so one pen draws all ---------- */
 const DRAW = {
@@ -33,12 +34,12 @@ export const half = kind => find(kind).half;
 /** One part, centred on x, y. here goes from 0 to 1 as it arrives. Without a motion it rises a little as it fades in. side is -1 if the page around it is mirrored. */
 export function draw(kind, x, y, scale = 1, here = 1, motion = 'rise', side = 1) {
   const away = 1 - here, up = motion === 'rise' ? away * 10 * scale : 0, size = motion === 'rise' ? .94 + .06 * here : motion === 'grow' ? .1 + .9 * here : 1, seen = motion === 'draw' ? 1 : motion === 'grow' ? Math.min(1, here * 3) : here;
-  const pen = motion === 'draw' && away ? ` pathLength="1" stroke-dasharray="${Math.round(here * 1000) / 1000} 2"` : '', colour = pen && ` fill-opacity="${Math.round(Math.max(0, here * 2 - 1) * 100) / 100}"`;
-  return `<g transform="translate(${f1(x - (motion === 'slide' ? side * away * 90 * scale : 0))} ${f1(y + up)}) scale(${Math.round(scale * size * 1000) / 1000})"${seen < 1 ? ` opacity="${Math.round(seen * 100) / 100}"` : ''}>${find(kind).strokes.map(({ points, closed, fill, thin }) => closed ? shape(points, fill, pen + colour) : line(points, thin ? 'line-edge' : 'line-main', 'outline', pen)).join('')}</g>`;
+  const drawn = motion === 'draw' && away ? ` pathLength="1" stroke-dasharray="${Math.round(here * 1000) / 1000} 2"` : '', colour = drawn && ` fill-opacity="${Math.round(Math.max(0, here * 2 - 1) * 100) / 100}"`;
+  return `<g transform="translate(${f1(x - (motion === 'slide' ? side * away * 90 * scale : 0))} ${f1(y + up)}) scale(${Math.round(scale * size * 1000) / 1000})"${seen < 1 ? ` opacity="${Math.round(seen * 100) / 100}"` : ''}>${find(kind).strokes.map(({ points, closed, fill, thin, on }) => closed ? shape(points, fill, drawn + colour, on) : line(points, thin ? 'line-edge' : 'line-main', pen(on), drawn)).join('')}</g>`;
 }
 
 /** A part on a board, s times as large. The shapes grow and the pen doesn't, so its lines are like the ones around it. */
-export const placed = (kind, [x, y], s, art = find(kind)) => art.strokes.map(({ points, closed, fill, thin }) => { const p = points.map(q => [x + q[0] * s, y + q[1] * s]); return closed ? shape(p, fill) : line(p, thin ? 'line-edge' : 'line-main', 'outline'); }).join('');
+export const placed = (kind, [x, y], s, art = find(kind)) => art.strokes.map(({ points, closed, fill, thin, on }) => { const p = points.map(q => [x + q[0] * s, y + q[1] * s]); return closed ? shape(p, fill, '', on) : line(p, thin ? 'line-edge' : 'line-main', pen(on)); }).join('');
 
 /* ---------- arrows: the type is in the line and in the head ---------- */
 export function arrow(kind, pts) {

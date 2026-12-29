@@ -21,3 +21,5 @@
 - In a style with a solid view, a part without `blocks` stands up as a cut-out.
 - The Portuguese is European. `pt-BR` gets it too, until it has its own words.
 - The translations of the starters were written by a model. A native speaker should read them before a release.
+
+**Added on 29 December 2026: what a shape lies on.** Lines are light in the dark theme, so eyes on a pale face could not be seen there, and kits gave pale things a dark colour in that theme. For a person that is wrong: people should look the same in both. With `on` and the name of a colour role, the line of a shape, and its ink, take the colour that can be seen on that role, which Nabu already works out for words. A kit that doesn't use it is drawn as before.

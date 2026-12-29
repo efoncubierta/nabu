@@ -372,7 +372,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
         if (late > 0) art += faded(late, 0)(marks);
       } else if (i.kind === 'part') {
         const { at, s: k, values } = partOf(s, i, v, tall), part = dataOf(i.part), made = part && artOf(part, values), to = ([x, y]: P): P => [at[0] + x * k, at[1] + y * k], half = made ? 0 : viewOf(s).foot(i.part, 0)[0];
-        if (made && i.role) for (const q of made.strokes) if (q.fill === part.role) q.fill = i.role;
+        if (made && i.role) for (const q of made.strokes) { if (q.fill === part.role) q.fill = i.role; if (q.on === part.role) q.on = i.role; }
         art += soft(B.part!(i.part, at, k, made));
         const ls = made ? made.strokes.map(q => (q.closed ? [...q.points, q.points[0]] : q.points).map(to)) : [([[-half, -52], [half, -52], [half, 50], [-half, 50], [-half, -52]] as P[]).map(to)];
         for (const l of ls) boxes.push({ what: `the part ${i.id}`, owner: i.id, kind: 'path', points: even(l, 6) });

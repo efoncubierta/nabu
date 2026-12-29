@@ -17,6 +17,7 @@ interface Drawn {
   /** Degrees, clockwise. Or the name of a value that the part takes, and it turns with it. */ turn?: number | string;
   /** The point it turns about. Left out, a circle or a box turns about its own middle, and a line or a shape about 0, 0, the middle of the part. */ about?: At;
   /** Draws it again and again. */ repeat?: Repeat;
+  /** The colour role that it lies on, such as the colour of a face for an eye or a mouth. Its line, and ink, are then dark or light by what can be seen on that colour. Left out, they are dark in the light theme and light in the dark one. */ on?: string;
 }
 /** How often a shape is drawn, and how far apart. */
 export interface Repeat {
@@ -159,7 +160,7 @@ function outline(s: Shape): P[] {
 export function art(part: Of & Pick<OwnPart, 'blocks'>, given?: Values): Art {
   const v = held(part, given), most = (s: Shape) => (s.repeat ? Math.round(value(s.repeat.times, held(part), 0)) : 1) * (s.mirror ? 2 : 1); let before = 0;
   const strokes = part.shapes.flatMap(shape => { const first = before; before += most(shape); return plain(shape, v).flatMap((s, i) => {
-    const one = { points: outline(s), closed: s.kind !== 'line', fill: 'fill' in s && s.fill ? s.fill === 'page' ? 'bg' : s.fill : undefined, thin: s.kind === 'line' && !!s.thin, n: first + i * (s.mirror ? 2 : 1) };
+    const one = { points: outline(s), closed: s.kind !== 'line', fill: 'fill' in s && s.fill ? s.fill === 'page' ? 'bg' : s.fill : undefined, thin: s.kind === 'line' && !!s.thin, on: s.on, n: first + i * (s.mirror ? 2 : 1) };
     return s.mirror ? [one, { ...one, points: one.points.map(([x, y]): P => [-x, y]), n: one.n + 1 }] : [one];
   }); });
   const all = strokes.flatMap(s => s.points), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
@@ -361,7 +362,7 @@ export function kitProblems(kit: OwnKit, style: Style, source: string): Problem[
     const path = `/parts/${id}`, role = (r: string, where: string, more = '') => { if (!roles.has(r)) say('meaning', where, `there is no colour role called ${r}. There is: ${more}${known}`); }, before = out.length;
     if (!NAME.test(id)) say('meaning', path, `a part can't be called ${id}: use small letters, numbers and dashes, and start with a letter`);
     words(`${path}/name`, p.name, 30); words(`${path}/use`, p.use, 300); role(p.role, `${path}/role`); inSection(path, p.section);
-    p.shapes.forEach((s, i) => { const at = `${path}/shapes/${i}`; if ('fill' in s && s.fill && !['page', 'ink'].includes(s.fill)) role(s.fill, `${at}/fill`, 'page, ink, '); if (s.kind === 'circle' && [s.r].flat().some(r => r <= 0) || s.kind === 'box' && s.size.some(n => n <= 0)) say('meaning', at, `${at} has no size`); });
+    p.shapes.forEach((s, i) => { const at = `${path}/shapes/${i}`; if ('fill' in s && s.fill && !['page', 'ink'].includes(s.fill)) role(s.fill, `${at}/fill`, 'page, ink, '); if (s.on) role(s.on, `${at}/on`); if (s.kind === 'circle' && [s.r].flat().some(r => r <= 0) || s.kind === 'box' && s.size.some(n => n <= 0)) say('meaning', at, `${at} has no size`); });
     (p.blocks ?? []).forEach((b, i) => { const at = `${path}/blocks/${i}`; role(b.role, `${at}/role`); if ((b.kind === 'box' ? b.size : [b.r, b.height]).some(n => n <= 0)) say('meaning', at, `${at} has no size`); });
     for (const [name, { from, to }] of Object.entries(p.takes ?? {})) {
       const at = `${path}/takes/${name}`; if (!NAME.test(name)) say('meaning', at, `a value can't be called ${name}: use small letters, numbers and dashes, and start with a letter`);

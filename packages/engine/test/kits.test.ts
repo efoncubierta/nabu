@@ -43,6 +43,14 @@ test('words in any colour of a kit, and on it, pass WCAG AA', () => {
   }
 });
 
+test('what lies on a colour has lines that can be seen on it, in both themes', async () => {
+  const face = pond(k => { k.colours = { pale: { light: '#fce8da', dark: '#fce8da', use: 'x' }, deep: { light: '#4a2c20', dark: '#4a2c20', use: 'x' } }; k.parts = { face: { name: 'Face', role: 'pale', use: 'x', shapes: [{ kind: 'circle', at: [0, 0], r: 48, fill: 'pale' }, { kind: 'circle', at: [16, -10], r: 5, fill: 'ink', mirror: true, on: 'pale' }, { kind: 'line', points: [[-20, 20], [20, 20]], on: 'pale' }] } }; k.words = {}; });
+  assert.deepEqual(find(face), []); assert.deepEqual(art(face.parts.face).strokes.map((s: any) => s.on), [undefined, 'pale', 'pale', 'pale']);
+  const t = tokens(dye(source, face)); for (const theme of ['light', 'dark'] as const) { assert.ok(contrast(t.colour('on-pale', theme), '#000000') < 3); assert.ok(contrast(t.colour('on-deep', theme), '#ffffff') < 3); }
+  assert.ok(find(pond(k => { (Object.values(k.parts)[0] as any).shapes[0].on = 'nope'; })).some((p: any) => /shapes\/0\/on$/.test(p.path)));
+  for (const pack of readdirSync(path(root, 'packs'))) { const { kit: { style } } = await import(path(root, `packs/${pack}/src/kit.js`)), drawn = style.board.part('face', [0, 0], 1, art(face.parts.face)); assert.equal(drawn.match(/var\(--on-pale\)/g)?.length, 3, pack); }
+});
+
 test('what is wrong with a kit is found, and where', () => {
   assert.deepEqual(find(pond()), []);
   const says = (change: (k: any) => void, code: string, path: RegExp) => { const p = find(pond(change)); assert.ok(p.some(x => x.code === code && path.test(x.path)), JSON.stringify(p)); };

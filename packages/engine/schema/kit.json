@@ -59,6 +59,10 @@
      "description": "Draws it a second time, as in a mirror that stands on x 0.",
      "type": "boolean"
     },
+    "on": {
+     "description": "The colour role that it lies on, such as the colour of a face for an eye or a mouth. Its line, and ink, are then dark or light by what can be seen on that colour. Left out, they are dark in the light theme and light in the dark one.",
+     "type": "string"
+    },
     "repeat": {
      "$ref": "#/definitions/Repeat",
      "description": "Draws it again and again."
@@ -174,6 +178,10 @@
     "mirror": {
      "description": "Draws it a second time, as in a mirror that stands on x 0.",
      "type": "boolean"
+    },
+    "on": {
+     "description": "The colour role that it lies on, such as the colour of a face for an eye or a mouth. Its line, and ink, are then dark or light by what can be seen on that colour. Left out, they are dark in the light theme and light in the dark one.",
+     "type": "string"
     },
     "points": {
      "items": {
@@ -492,6 +500,10 @@
      "description": "Draws it a second time, as in a mirror that stands on x 0.",
      "type": "boolean"
     },
+    "on": {
+     "description": "The colour role that it lies on, such as the colour of a face for an eye or a mouth. Its line, and ink, are then dark or light by what can be seen on that colour. Left out, they are dark in the light theme and light in the dark one.",
+     "type": "string"
+    },
     "r": {
      "anyOf": [
       {
@@ -651,6 +663,10 @@
     "mirror": {
      "description": "Draws it a second time, as in a mirror that stands on x 0.",
      "type": "boolean"
+    },
+    "on": {
+     "description": "The colour role that it lies on, such as the colour of a face for an eye or a mouth. Its line, and ink, are then dark or light by what can be seen on that colour. Left out, they are dark in the light theme and light in the dark one.",
+     "type": "string"
     },
     "points": {
      "items": {
