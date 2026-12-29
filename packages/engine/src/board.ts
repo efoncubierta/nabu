@@ -205,8 +205,8 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     const wrong = validate(s); if (wrong.length) throw new Error(`Scene ${s.id}: ${wrong.join('; ')}`);
     const p: Plan = { end: 0, beats: [], on: {}, dim: {}, values: {}, writes: [], motions: [] }, first = new Map<string, 'show' | 'hide'>();
     for (const q of s.steps) { for (const id of q.show ?? []) if (!first.has(id)) first.set(id, 'show'); for (const id of q.hide ?? []) if (!first.has(id)) first.set(id, 'hide'); }
-    const vis: Record<string, boolean> = {};
-    for (const { id } of s.items) { vis[id] = first.get(id) !== 'show'; p.on[id] = { start: vis[id] ? 1 : 0, keys: [] }; p.dim[id] = { start: 0, keys: [] }; }
+    const vis: Record<string, boolean> = {}, never = new Set(s.steps[0]?.hide); // What the first step hides was never there: nobody is to see it go.
+    for (const { id } of s.items) { vis[id] = first.get(id) !== 'show' && !never.has(id); p.on[id] = { start: vis[id] ? 1 : 0, keys: [] }; p.dim[id] = { start: 0, keys: [] }; }
     const now = { ...s.values }; for (const [k, n] of Object.entries(now)) p.values[k] = { start: n, keys: [] };
     let t = 0, dimmed = new Set<string>();
     s.steps.forEach((q, i) => {

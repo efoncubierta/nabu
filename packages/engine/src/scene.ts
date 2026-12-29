@@ -171,7 +171,8 @@ export function engine(style: Style) {
       for (const g of groups) if (!told.has(g.id)) vis[g.id] = [...inGroup(s, g.id).nodes].some(i => vis[i]);
       for (const n of notes) if (!told.has(n.id)) vis[n.id] = vis[n.on];
     };
-    for (const id of everything) vis[id] = !firstHidden.has(id);
+    // What the first step hides was never there: nobody is to see it go.
+    const never = new Set(steps[0].hide); for (const id of everything) vis[id] = !firstHidden.has(id) && !never.has(id);
     follow();
     const p: Plan = { end: 0, beats: [], on: {}, dim: {}, moves: [], becomes: [], motions: [], flows: [], cams: [] };
     for (const id of everything) { p.on[id] = { start: vis[id] ? 1 : 0, keys: [] }; p.dim[id] = { start: 0, keys: [] }; }

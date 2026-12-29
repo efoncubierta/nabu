@@ -162,6 +162,14 @@ test('every style brings in what is not a part in the same four motions, and end
   }
 });
 
+test('what the first step hides is never seen, on a board and in a diagram', () => {
+  for (const [what, s, id] of [['board', sums(), 'axes'], ['diagram', small(), 'b']] as [string, any, string][]) {
+    const film = (first: object) => kit.sceneFilm({ ...s, steps: [first] }), f = film({ hide: [id] }), last = f.frame(f.beats[0].rest, false);
+    for (let t = 0; t < f.end; t += .05) assert.equal(f.frame(t, false), last, `${what}: ${id} is seen at ${t}`);
+    assert.notEqual(film({}).frame(0, false), last, `${what}: it is there when no step hides it`);
+  }
+});
+
 test('a step of a board says how its things come and go, and the picture it ends in is the same', async () => {
   const it = (id: string, kind: string, on: string, more: object) => ({ id, kind, on, role: 'heat', name: id, about: id, ...more });
   const every = { id: 'every', alt: 'One of each', values: { n: 2 }, tall: { flat: { at: [100, 200] }, deep: { at: [100, 600], size: [400, 300] }, sum: { at: [300, 560] } }, items: [
