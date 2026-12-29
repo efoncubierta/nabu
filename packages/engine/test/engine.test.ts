@@ -407,6 +407,14 @@ test('the checker catches mistakes with surfaces and paths', () => {
   assert.deepEqual(kit.checkScene(flat), [], 'a path on axes can be a circle'); flat.items.push({ id: 'land', kind: 'surface', on: 'plane', role: 'water', name: 'Land', about: 'It', z: 'x' }); says(flat, /land needs a space/);
 });
 
+test('a face covers what is behind it, and its label with it', () => {
+  const face = (id: string, y: number, more: object = {}) => ({ id, kind: 'face', on: 'room', role: 'water', name: id, about: 'It', label: [id], corners: [[-1, y, 1], [1, y, 1], [1, y, 3], [-1, y, 3]], ...more }), make = (items: object[], turn = 0) => ({ id: 'test', alt: 'A test', values: { n: 1 }, steps: [{ name: 'One' }], items: [{ id: 'room', kind: 'space', name: 'Room', about: 'It', at: [80, 180], size: [600, 480], x: [-2, 2], y: [-2, 2], z: [0, 4], turn, tilt: 0 }, ...items], tall: { room: {} } });
+  const labels = (scene: object) => { const f = kit.sceneFilm(scene), art = f.frame(f.end, false); return ['near', 'far'].filter(n => art.includes(`>${n}<`)); }, says = (scene: object, pattern: RegExp) => assert.match(kit.checkScene(scene).join('\n'), pattern);
+  assert.deepEqual(kit.checkScene(make([face('near', -1), face('far', 1)])), []);
+  assert.deepEqual(labels(make([face('near', -1), face('far', 1)])), ['near']); assert.deepEqual(labels(make([face('near', -1), face('far', 1)], 180)), ['far'], 'from the other side it is the other one');
+  assert.deepEqual(labels(make([face('near', -1, { clear: true, label: undefined }), face('far', 1)])), ['far'], 'glass covers nothing'); assert.deepEqual(labels(make([face('near', 0)], 90)), [], 'nobody can read a side from its edge');
+  says(make([face('near', 0, { corners: [[0, 0, 0], [1, 0, 0]] })]), /three corners or more/); says(make([face('near', 0, { corners: [[0, 0], [1, 0], [1, 1]] })]), /three numbers/); says(make([face('near', 'n * 3' as any)]), /near leaves its space/);
+});
 test('the directions of a space keep their names in sight', () => {
   const make = (space: object) => ({ id: 'test', alt: 'A test', values: { turn: 0 }, steps: [{ name: 'One' }], items: [{ id: 'room', kind: 'space', name: 'Room', about: 'It', at: [80, 180], size: [600, 480], x: [0, 4], y: [0, 4], z: [0, 4], tilt: 25, turn: 'turn', labels: ['wide', 'deep', 'tall'], ...space }], tall: { room: {} } });
   const names = (space: object) => { const f = kit.sceneFilm(make(space)); return ['wide', 'deep', 'tall'].filter(n => f.frame(f.end, false).includes(`>${n}<`)); };

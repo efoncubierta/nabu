@@ -32,6 +32,8 @@ export interface Board {
   plane(corners: P[]): string;
   /** A curved surface in a space, as cells in the order they have to be drawn. */
   surface(cells: Patch[], role: string): string;
+  /** One flat side of a solid in a space, and how much light falls on it, from 0 to 1. clear is for glass. Without this, a style can't draw solids. */
+  face?(corners: P[], light: number, role: string, clear: boolean): string;
   /** A point in a space. The nearer it is, the larger r. */
   ball(at: P, r: number, role: string): string;
   /** Fraction bars, brackets and roots, at a size of text. */

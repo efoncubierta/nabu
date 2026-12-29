@@ -40,6 +40,7 @@ const board = {
   plane: c => `<path d="${dPath(c, null, true)}" fill="${v('raised')}" stroke="${v('muted')}" stroke-width="${v('line-edge')}" stroke-linejoin="round"/>`,
   // The lighter, the nearer to the page.
   surface: (cells, role) => cells.map(({ at, light, high }) => { const c = `color-mix(in srgb,color-mix(in srgb,${v(role)} ${Math.round(30 + 70 * clamp(high))}%,${v('raised')}),${v('outline')} ${Math.round(38 * (1 - clamp(light)))}%)`; return `<path d="${dPath(at, null, true)}" fill="${c}" stroke="${c}" stroke-width="1"/>`; }).join(''),
+  face: (c, light, role, clear) => `<path d="${dPath(c, null, true)}" fill="color-mix(in srgb,${v(role)} ${Math.round(100 - 45 * (1 - clamp(light)))}%,#20242e)"${clear ? ' fill-opacity="0.22"' : ''} stroke="${v('outline')}" stroke-width="${v('line-edge')}" stroke-linejoin="round"/>`,
   ball: ([x, y], r, role) => disc([x, y], r, role, 'line-edge') + `<circle cx="${f1(x - r * .3)}" cy="${f1(y - r * .3)}" r="${f1(r * .22)}" fill="${v('bg')}"/>`,
   bar: (x, y, w, h, role) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${v(role)}" stroke="${v('outline')}" stroke-width="${v('line-edge')}" stroke-linejoin="round"/>`,
   area: (top, bottom, role, dark) => `<path d="${dPath([...top, ...[...bottom].reverse()], null, true)}" fill="${dark ? `color-mix(in srgb,${v(role)} 25%,#20242e)` : v(role)}" opacity="${dark ? .85 : .6}"/>`,

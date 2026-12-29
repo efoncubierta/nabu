@@ -47,6 +47,7 @@ const board = {
   plane: c => `<path d="${dPath(c, null, true)}" fill="${v('raised')}"/>` + crayon([...c, c[0]], 'plane', 'ink', v('line-edge'), .8),
   // Coloured in, with pencil where the light doesn't reach.
   surface: (cells, role) => cells.map(({ at, light, high }) => { const c = `color-mix(in srgb,${v(role)} ${Math.round(18 + 60 * clamp(high))}%,${v('raised')})`, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return `<path d="${dPath(at, null, true)}" fill="${c}" stroke="${c}" stroke-width="1.2"/>` + (light < .62 ? `<path d="${dPath([mid(at[0], at[1]), mid(at[2], at[3])])}${light < .45 ? dPath([at[0], at[3]]) : ''}" fill="none" stroke="${v('outline')}" stroke-width="1.1" opacity="0.45"/>` : ''); }).join(''),
+  face: (c, light, role, clear) => `<path d="${dPath(c, null, true)}" fill="color-mix(in srgb,${v(role)} ${Math.round(100 - 45 * (1 - clamp(light)))}%,#20242e)"${clear ? ' fill-opacity="0.22"' : ''}/>` + crayon([...c, c[0]], 'face', 'outline', v('line-edge'), .8),
   ball([x, y], r, role) {
     const round = (k, from, to) => Array.from({ length: 25 }, (_, i) => { const a = from + (to - from) * i / 24; return [x + k * r * Math.cos(a), y + k * r * Math.sin(a)]; });
     return `<circle cx="${f1(x + 1.5)}" cy="${f1(y + 1)}" r="${f1(r)}" fill="${v(role)}"/>` + crayon(round(1, 0, 2 * Math.PI), 'ball', 'outline', v('line-main'), 1) + crayon(round(.55, 3.3, 4.6), 'shine', 'raised', f1(r * .2), .4);

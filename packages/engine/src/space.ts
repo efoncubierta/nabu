@@ -70,3 +70,10 @@ export function patches(g: Ground, lens: Lens, z: P): Patch[] {
   }
   return out.sort((a, b) => b.deep - a.deep);
 }
+
+/** How a flat side stands: how much light falls on it, and how much of it the viewer sees, from 0 for its edge to 1 for straight on. It has light on whichever of its two sides the viewer sees. */
+export function slant(all: P3[], mid: P3, lens: Lens): { light: number; open: number } {
+  // The way that it faces, worked out from every corner, so that two corners in one place do no harm.
+  const n = all.reduce<P3>((s, a, k) => { const b = all[(k + 1) % all.length]; return [s[0] + (a[1] - b[1]) * (a[2] + b[2]), s[1] + (a[2] - b[2]) * (a[0] + b[0]), s[2] + (a[0] - b[0]) * (a[1] + b[1])]; }, [0, 0, 0]), eye = lens.toward(mid), to = (n[0] * eye[0] + n[1] * eye[1] + n[2] * eye[2]) / (Math.hypot(...n) || 1);
+  return { light: lens.light(to < 0 ? n.map(x => -x) as P3 : n), open: Math.abs(to) };
+}
