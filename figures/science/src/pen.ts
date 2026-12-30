@@ -35,6 +35,11 @@ export function pen({ role }: Pick<Tools, 'role'>) {
       const [a, b, c, d] = [q`${x} - ${w} / 2`, q`${x} + ${w} / 2`, q`${y} - ${h} / 2`, q`${y} + ${h} / 2`], when = more.when === undefined ? {} : { when: more.when };
       return [{ id: `${id}.inside`, kind: 'area', role: colour, mute: !more.name, y: d, base: c, from: a, to: b, ...more }, line(`${id}.low`, [a, c], [b, c], when), line(`${id}.right`, [b, c], [b, d], when), line(`${id}.high`, [b, d], [a, d], when), line(`${id}.left`, [a, d], [a, c], when)];
     },
+    /** A number with as few digits as it needs, and digits at the most: 20 and 27.7, as the words say it. It is there once for each, and one of them shows. */
+    number: (id: string, at: Spot, size: number, value: Num, digits: number, unit: string, more: More = {}): Piece[] => {
+      const all = q`round(${value} * ${10 ** digits})`, rest = (k: number) => q`${all} / ${10 ** k} - floor(${all} / ${10 ** k})`;
+      return Array.from({ length: digits + 1 }, (_, d): Piece => { const fine = d < digits ? q`.001 - ${rest(digits - d)}` : undefined, short = d ? q`${rest(digits - d + 1)} - .001` : undefined; return { id: `${id}.digits${d}`, kind: 'equation', at, size, is: { value, digits: d, unit }, mute: true, ...more, when: both(more.when, fine, short) }; });
+    },
     words: (id: string, at: Spot, size: number, is: Extract<Piece, { kind: 'equation' }>['is'], more: More = {}): Piece => ({ id, kind: 'equation', at, size, is, mute: true, ...more }),
   };
 }

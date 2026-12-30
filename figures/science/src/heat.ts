@@ -56,7 +56,7 @@ function drawOne(w: HeatValues, tools: Tools) {
   items.push(p.words('scale.unit', [x - .15, low + high + .085], .055, w.unit === 'F' ? '°F' : '°C'));
   if (two) { const [a, b] = [fahrenheit(from), fahrenheit(to)], m = marks(a, b), back = (n: number) => at((n - 32) * 5 / 9); scale('other', 1, multiples(a, b, m.small), multiples(a, b, m.each), back); items.push(p.words('other.unit', [x + .15, low + high + .085], .055, '°F')); }
   const right = x + (two ? .24 : .09), top: Num = q`${y} + ${level}`;
-  if (beside) items.push({ ...p.words('value', [right + .13, top], .085, { value: of('temperature'), digits: 0, unit: w.unit === 'F' ? ' °F' : ' °C' }, { when: q`1 - ${of('ask')}` }) }, p.words('ask', [right + .13, top], .1, '?', { when: of('ask') }));
+  if (beside) items.push(...p.number('value', [right + .13, top], .085, of('temperature'), 1, w.unit === 'F' ? ' °F' : ' °C', { when: q`1 - ${of('ask')}` }), p.words('ask', [right + .13, top], .1, '?', { when: of('ask') }));
   items.push(p.line('handle', [x, top], [x, top], { when: 0 }));
   return { size: [right + (beside ? .28 : two ? 0 : .1), low + high + .13] as [number, number], items };
 }

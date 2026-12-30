@@ -42,6 +42,11 @@ test('it says what there is to see, and what it means only if asked', () => {
   assert.doesNotMatch(heard(board({ mirror: { angle: 40 } })), /40/); assert.match(heard(board({ mirror: { angle: 40 }, write: true })), /It leaves at the same angle: 40°/);
 });
 
+test('a number in the picture is the one in the words, with the digits it needs', () => {
+  const s = (object: number, screen: number, height: number, unit = 'cm') => board({ shadow: { object, screen, height }, unit, write: true }), both = (b: object, text: string) => { const svg = live(b); assert.match(heard(b), new RegExp(`Height of the shadow: ${text.replace('.', '\\.')} c?m\\.`)); assert.ok(told(svg.replace(/aria-label="[^"]*"/g, '')).includes(text), text); assert.equal(svg.match(new RegExp(`>${text.replace('.', '\\.')}[ <]`, 'g'))?.length, 1, text); };
+  both(s(40, 100, 20), '50'); both(s(65, 90, 20), '27.7'); both(s(.4, 1, .2, 'm'), '0.5'); both(s(.8, 1, .2, 'm'), '0.25');
+});
+
 test('what a page asks about is told by nothing', () => {
   for (const k of [kit, pencil]) for (const w of [{ shadow: { object: 30, screen: 90, height: 20 } }, { mirror: { angle: 35 } }]) {
     const s = board({ ...w, write: true, ask: 1 }, { tells: 'value', choosable: true }), svg = live(s, {}, false, k); sound(s); assert.match(svg, />\?</); assert.doesNotMatch(told(svg), /60|shadow|Shadow|out\.|leaves/);
