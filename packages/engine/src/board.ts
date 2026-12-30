@@ -4,10 +4,10 @@ import { type Functions, type Maths, type Num, type Scope, type Values, between,
 import { type P3, behind, corners, heightAt, look, patches, slant, survey } from './space.ts';
 import { stepsOf } from './dials.ts';
 import { art as artOf, goesRound, tip } from './kits.ts';
-import type { DialState, Thing, Viewer } from './player.ts';
+import type { DialState, Film, Thing, Viewer } from './player.ts';
 import type { FrameOptions } from './scene.ts';
 import { type Code, type Finding, said } from './problems.ts';
-import type { Motion, Style } from './style.ts';
+import type { Motion, Place, Style } from './style.ts';
 import { wordsIn } from './words.ts';
 
 /**
@@ -612,6 +612,12 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     return found;
   }
   const checkScene = (s: Board): string[] => [...new Set(findings(s).map(said))];
-  const sceneFilm = (s: Board) => { const p = plan(s); return { end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, t, id), ...(s.dials ? { dials: (t: number, viewer?: Viewer, tall?: boolean) => dials(s, t, viewer?.values, tall) } : {}) }; };
+  /** The room that the board takes in some steps, without its caption, and wherever a viewer can move it. */
+  function extent(s: Board, tall: boolean, from: number, to: number): Place {
+    const moved = Object.entries(s.dials ?? {}).flatMap(([v, d]) => Array.from({ length: 5 }, (_, k) => { const r = range(d); return { [v]: r.from + Math.round((r.to - r.from) * k / 4 / r.step) * r.step }; }));
+    const pts = plan(s).beats.slice(from - 1, to).flatMap(b => [undefined, ...moved].flatMap(v => place(s, stateAt(s, b.rest, v), tall, undefined, true).boxes.flatMap(x => x.points))), { W, H } = size(tall); if (!pts.length) return { x: 0, y: 0, w: W, h: H };
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x = Math.min(...xs) - 8, y = Math.min(...ys) - 8; return { x, y, w: Math.max(...xs) + 8 - x, h: Math.max(...ys) + 8 - y };
+  }
+  const sceneFilm = (s: Board): Film => { const p = plan(s); return { bare: { frame: (t, tall, viewer) => sceneFrame(s, t, { tall, viewer, caption: false }), words: (t, viewer) => { const now = Object.keys(within(s, viewer?.values)); let b = p.beats[0]; for (const x of p.beats) if (t >= x.from) b = x; return now.length ? s.dials![now.at(-1)!].say : b.say; }, sayings: (from, to) => [...p.beats.slice(from - 1, to).map(b => b.say), ...Object.values(s.dials ?? {}).map(d => d.say)], extent: (tall, from, to) => extent(s, tall, from, to) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, t, id), ...(s.dials ? { dials: (t: number, viewer?: Viewer, tall?: boolean) => dials(s, t, viewer?.values, tall) } : {}) }; };
   return { sceneFrame, sceneStill, sceneFilm, checkScene, findings };
 }

@@ -1,9 +1,9 @@
 import { type Loose, type Verdict, arrange } from './arrange.ts';
 import { type Box, type Key, caption as lines, inside, letters, size, spread, track, wide } from './boxes.ts';
 import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg, v } from './draw.ts';
-import type { Thing, Viewer } from './player.ts';
+import type { Film, Thing, Viewer } from './player.ts';
 import { type Code, type Finding, said } from './problems.ts';
-import type { Camera, Letters, Motion, Style } from './style.ts';
+import type { Camera, Letters, Motion, Place, Style } from './style.ts';
 
 /**
  * Scenes: a diagram described as data, drawn in any style, wide or tall, at any
@@ -532,9 +532,16 @@ export function engine(style: Style) {
 
   const checkScene = (s: Scene): string[] => [...new Set(findings(s).map(said))];
 
-  const sceneFilm = (s: Scene) => {
+  /** The room that the drawing takes in some steps, without its caption. A camera that moves already chose what is seen, so it keeps the whole frame. */
+  function extent(s: Scene, tall: boolean, from: number, to: number): Place {
+    const { W, H, m } = size(tall), { cam } = fit(s, { tall, caption: false }), all = plan(s).beats.slice(from - 1, to).map(b => stateAt(s, b.rest, tall)); if (all.some(st => st.camera.at(-1)?.on)) return { x: 0, y: 0, w: W, h: H };
+    const pts = all.flatMap(st => place(s, st, tall, cam, undefined, true).boxes.flatMap(b => b.points)), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); if (!pts.length) return { x: 0, y: 0, w: W, h: H };
+    if (legendRows(s, tall)) { xs.push(m, W - m); ys.push(H - 14); }
+    const x = Math.min(...xs) - 8, y = Math.min(...ys) - 8; return { x, y, w: Math.max(...xs) + 8 - x, h: Math.max(...ys) + 8 - y };
+  }
+  const sceneFilm = (s: Scene): Film => {
     const p = plan(s);
-    return { end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, stateAt(s, t, false), id) };
+    return { bare: { frame: (t, tall, viewer) => sceneFrame(s, t, { tall, viewer, caption: false }), words: t => { let b = p.beats[0]; for (const x of p.beats) if (t >= x.from) b = x; return b.say; }, sayings: (from, to) => p.beats.slice(from - 1, to).map(b => b.say), extent: (tall, from, to) => extent(s, tall, from, to) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, stateAt(s, t, false), id) };
   };
   return { sceneFrame, sceneStill, sceneFilm, checkScene, findings, placed };
 }

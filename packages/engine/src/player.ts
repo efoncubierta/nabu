@@ -1,4 +1,5 @@
 import { drags, keyed, sliders } from './dials.ts';
+import type { Place } from './style.ts';
 
 /** What the viewer is doing. A frame depends on it as it does on the time: same viewer, same picture. */
 export interface Viewer { /** The id of the chosen thing. */ chosen?: string; /** Values the viewer has moved, by name. */ values?: Record<string, number>; /** Shows what the viewer sees, with nothing to choose. */ plain?: boolean }
@@ -16,6 +17,8 @@ export interface Film {
   frame(seconds: number, tall: boolean, viewer?: Viewer): string;
   /** What an id means at a moment. A film without it has nothing to choose. */
   thing?(id: string, seconds: number): Thing | undefined;
+  /** The drawing without its words, for whoever has another place for them. extent is the room that the drawing takes in some steps, counting from 1, and wherever a viewer can move it. sayings has every text those steps can say. */
+  bare?: { frame(seconds: number, tall: boolean, viewer?: Viewer): string; words(seconds: number, viewer?: Viewer): string[]; sayings(from: number, to: number): string[][]; extent(tall: boolean, from: number, to: number): Place };
   /** The values a viewer can move, always the same ones in the same order. A film without it has none. */
   dials?(seconds: number, viewer?: Viewer, tall?: boolean): DialState[];
 }

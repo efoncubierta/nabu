@@ -238,6 +238,9 @@
     "change": {
      "$ref": "#/definitions/Change"
     },
+    "fill": {
+     "type": "boolean"
+    },
     "from": {
      "type": "number"
     },
@@ -255,6 +258,9 @@
      ]
     },
     "scene": {
+     "type": "string"
+    },
+    "title": {
      "type": "string"
     },
     "to": {

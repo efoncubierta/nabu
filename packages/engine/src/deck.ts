@@ -1,6 +1,7 @@
 import { size, letters, wide } from './boxes.ts';
 import { CHANGES, type Change } from './change.ts';
 import { T, clamp, ease, esc, rect, svg } from './draw.ts';
+import { type Around, filled, small } from './fill.ts';
 import type { Film } from './player.ts';
 import type { Block, Motion, Place, Style } from './style.ts';
 
@@ -12,7 +13,7 @@ import type { Block, Motion, Place, Style } from './style.ts';
 type Arriving = { /** How what arrives on the slide does so: its points, its marks or its options, or its words if it has none of those. Leave it out for most slides. Lines of code only fade, or are drawn. */ motion?: Motion };
 /** What every slide can have: what the speaker reads, and how it comes. */
 type Notes = { /** How it takes the place of the slide before it, if not in the way of the whole deck. */ change?: Change; /** What the speaker reads. One text for the slide, or one for each stop. */ notes?: string | string[] };
-export interface SceneSlide extends Notes { /** The id of a scene. */ scene: string; /** The first and last step to play, counting from 1. */ from?: number; to?: number }
+export interface SceneSlide extends Notes { /** The id of a scene. */ scene: string; /** The first and last step to play, counting from 1. */ from?: number; to?: number; /** The drawing gets as large as the slide allows, and what each step says goes to a band at the foot. */ fill?: boolean; /** A title above the drawing. It needs fill. */ title?: string }
 export interface WordSlide<Part extends string = string> extends Notes, Arriving {
   layout: 'title' | 'section' | 'statement' | 'points' | 'close';
   /** Lines break by themselves. A line break in the title is kept in the wide version. */
@@ -82,6 +83,8 @@ export function decks(style: Style, films: Record<string, Film>) {
     return out;
   }
 
+  /** What goes around a scene that fills its slide. Its title has the place that titles have in the style. */
+  const outside = (s: SceneSlide, from: number, to: number): Around => ({ from, to, say: style.letters.say, ...(s.title ? { title: (tall: boolean) => { const { title: block } = style.slides.points({ count: 1, tall }); return { block, rows: wrap(s.title!, block) }; } } : {}) });
   /** The least room that holds some pieces. */
   function around(all: Piece[]): Place {
     const each = all.flatMap(({ b, rows = [], y = 0, place }): Place[] => [...(place ? [place] : []), ...(b && rows.length ? [{ x: b.at[0], y: y - b.size, w: Math.max(...rows.map(r => wide(r, b.size, b.letters))), h: (rows.length - 1) * b.gap + b.size * 1.3 }] : [])]);
@@ -132,6 +135,11 @@ export function decks(style: Style, films: Record<string, Film>) {
         const from = s.from ?? 1, to = s.to ?? film.beats.length;
         if (!(from >= 1 && from <= to && to <= film.beats.length)) return say(`${s.scene} has steps 1 to ${film.beats.length}, not ${from} to ${to}`);
         stops = to - from + 1;
+        if (s.title && !s.fill) say('a scene has a title only if it fills the slide', true);
+        if (s.fill) {
+          for (const why of small(film, outside(s, from, to))) say(why, true);
+          if (s.title) for (const tall of [false, true]) { const { block: b, rows } = outside(s, from, to).title!(tall); if (b.at[1] + (rows.length - 1) * b.gap > b.floor || rows.some(r => wide(r, b.size, b.letters) > b.room)) say(`the title in the ${tall ? 'tall' : 'wide'} version is too long: about ${letters(rows.join(''), b.size, b.letters, b.room)} letters fit in a line`, true); }
+        }
       } else {
         if (!Object.hasOwn(style.slides, s.layout)) return say(`there is no layout called ${s.layout}`);
         const drawn = s.layout === 'compare' ? s.sides.flatMap(o => o.parts ?? []) : s.layout === 'code' ? [] : s.part ? [s.part] : [], unknown = drawn.find(p => !Object.hasOwn(style.parts, p));
@@ -165,10 +173,10 @@ export function decks(style: Style, films: Record<string, Film>) {
     const wrong = findings(d).filter(f => !anyway || !f.fits).map(f => f.message); if (wrong.length) throw new Error(`Deck ${d.id}: ${wrong.join('; ')}`);
     const seen: Record<string, number> = {};
     return { id: d.id, title: d.title, slides: d.slides.map((s, n): Slide => {
-      const film = 'scene' in s ? films[s.scene] : wordFilm(s, seen[s.layout] = (seen[s.layout] ?? 0) + 1, d.sign);
+      const own = 'scene' in s ? films[s.scene] : wordFilm(s, seen[s.layout] = (seen[s.layout] ?? 0) + 1, d.sign), film = 'scene' in s && s.fill ? filled(own, outside(s, s.from ?? 1, s.to ?? own.beats.length)) : own;
       const from = 'scene' in s ? s.from ?? 1 : 1, to = 'scene' in s ? s.to ?? film.beats.length : film.beats.length, stops = Array.from({ length: to - from + 1 }, (_, i) => from - 1 + i);
       const how = s.change ?? d.change ?? 'cut';
-      return { film, stops, ...(n && how !== 'cut' ? { change: { how, time: style.motion.change } } : {}), name: 'scene' in s ? (film.beats[from - 1].say ?? []).join(' ') || film.beats[from - 1].name || s.scene : flat(s.title), notes: stops.map((_, i) => (Array.isArray(s.notes) ? s.notes[i] : s.notes) ?? '') };
+      return { film, stops, ...(n && how !== 'cut' ? { change: { how, time: style.motion.change } } : {}), name: 'scene' in s ? s.fill && s.title || (film.beats[from - 1].say ?? []).join(' ') || film.beats[from - 1].name || s.scene : flat(s.title), notes: stops.map((_, i) => (Array.isArray(s.notes) ? s.notes[i] : s.notes) ?? '') };
     }) };
   }
   return { show, checkDeck, findings };
