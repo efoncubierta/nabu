@@ -3,6 +3,7 @@
   "about": "Things to count, cut and compare, which know their numbers and say them.",
   "figures": {
     "fraction": "Equal parts of a bar, a circle or a square, some of them with colour. Also several to compare, and more than one whole.",
-    "clock": "A clock face with its two hands, which go together and can be turned. With 24 hours, the minutes or the time written, if asked for. Also several to compare, or without hands."
+    "clock": "A clock face with its two hands, which go together and can be turned. With 24 hours, the minutes or the time written, if asked for. Also several to compare, or without hands.",
+    "number-line": "A line with numbers, decimals or fractions, below zero too. Points that can be moved, jumps with their size, and numbers that are hidden."
   }
 }

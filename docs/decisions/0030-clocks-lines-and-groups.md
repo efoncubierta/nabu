@@ -13,3 +13,13 @@
 - **`look` says where each hand points**, and `value` the time as people say it: *half past 7*, *halb 8*, *7 heures et demie*. With 24 hours also as 19:30, because nobody can see on a face with twelve numbers which half of the day it is. A quiet slider keeps the time, and not where the hands point: whoever turns them without seeing them has to know that.
 - **The hands stop before the numbers.** On a real clock they cover them. Here every number can be read at any time, and a finger on a hand covers less.
 - **As many clocks as can be read**: six, three with another ring of numbers, one with both.
+
+**The number line.**
+
+- **Its ends and marks don't move.** Points and jumps do. A line whose scale changes while a point stays is another figure.
+- **What is written is the same wide and tall**, because it is also said. Left out, `numbers` is as many as can be read on a tall page.
+- **`look` says places by what can be seen**: *2 marks after 5*, or *between 5 and 10* where there is no mark. `value` says the number.
+- **A hidden number is given away by nothing.** Pieces are counted from the left, and never called by their number, and `hidden1` is counted apart, so that no number in the list is missing. A point on it is said by its marks, also with `value`, and writing the number of that point is refused. Who counts the marks finds it, seen or heard: that is the exercise.
+- **Numbers are written as in each language**: 0.5 and 50,000, 0,5 and 50 000, 0,5 and 50.000. A live number in any equation can have a `group` for that now.
+- **A number is never rounded in silence.** A point that would write 7 at 6.5 is refused, and it says to give it more digits.
+- **Marks are quiet unless they can be chosen**, so that the keyboard doesn't stop at a hundred of them on its way to a point.
