@@ -112,8 +112,8 @@ export function unfold(s: Board, { tall, role, nature, lang, ...stock }: { tall:
   // Where something is wrong, the rest of the board can still be checked: an empty place stands for the figure.
   const lost = figures.filter(f => !made.has(f.id)), stub = (f: FigureItem): Made[] => [{ id: f.id, kind: 'axes', name: f.id, about: f.id, at: [0, 0], size: [1, 1], x: [0, 1], y: [0, 1], when: 0 } satisfies Axes & { when: 0 } as Made], gone = (id: string) => lost.some(f => id.startsWith(`${f.id}.`));
   const ids = [...of.keys()], under = (id: string) => ids.filter(i => i.startsWith(`${id}.`));
-  /** A figure, a row of one, or something else that has a name. */
-  const spread = (list: string[] | undefined, but: string[] = []) => list?.filter(id => !gone(id)).flatMap(id => { const all = under(id); return all.length ? all.filter(i => !but.includes(i)) : [id]; });
+  /** A figure, a row of one, or something else that has a name. In a step that shows and hides, the one that is named more closely decides: all of it but one row. */
+  const spread = (list: string[] | undefined, but: string[] = []) => list?.filter(id => !gone(id)).flatMap(id => { const all = under(id); return all.length ? all.filter(i => !but.some(b => b.length > id.length && `${i}.`.startsWith(`${b}.`))) : [id]; });
   const steps = s.steps.map((q): BoardStep => { const said = { show: q.show, hide: q.hide, highlight: q.highlight }, out = { ...q }; for (const k of ['show', 'hide', 'highlight'] as const) if (said[k]) out[k] = spread(said[k], k === 'show' ? q.hide : k === 'hide' ? q.show : []); return out; });
   const dials = s.dials && Object.fromEntries(Object.entries(s.dials).map(([v, d]) => {
     const out = { ...d }, home = made.has(d.with) ? d.with : of.get(d.with); if (home) out.with = `${home}.axes`;

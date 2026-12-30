@@ -42,6 +42,8 @@ test('a figure can ask for a colour that is warm or cool by nature, and for what
       // The colour that an author gives is the one of what it shows, and a style without them has one colour for all.
       assert.deepEqual(colours(of({ role: style.nature.cool })), [false, true]); delete style.nature; assert.deepEqual(kit.checkScene({ ...of(), id: `${name} plain` }), []);
       style.nature = was; assert.equal(alt(kit, { ...of(), id: `${name} steps`, steps: [{ hide: ['f.far'] }] }), 'light,sea');
+      // What is named more closely decides, whatever group it is in.
+      assert.equal(alt(kit, { ...of(), id: `${name} all but one`, steps: [{ show: ['f'], hide: ['f.far'] }] }), 'light,sea');
     } finally { style.nature = was; undo(); }
   }
 });
