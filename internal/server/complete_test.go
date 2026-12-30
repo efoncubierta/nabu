@@ -214,3 +214,29 @@ func TestABackgroundOfAKit(t *testing.T) {
 		t.Errorf("the sheet of the kit: %v", err)
 	}
 }
+
+// A figure says itself, so its board needs no alt text and no places, and the pieces it is made of are nowhere in the answers.
+func TestAFigureSaysItself(t *testing.T) {
+	if _, err := chrome.Find(""); err != nil {
+		t.Skip("needs Google Chrome")
+	}
+	_, c := start(t)
+	ctx := t.Context()
+	board := func(taken string) api.Which {
+		return api.Which{Style: "clean", Scene: json.RawMessage(`{"nabu":1,"id":"part","items":[{"id":"f","kind":"figure","figure":"fraction","with":{"parts":8,"taken":` + taken + `}}],"steps":[{"name":"One"}]}`)}
+	}
+	if a, err := c.Check(ctx, api.CheckRequest{Which: board("3")}); err != nil || !a.OK {
+		t.Fatalf("a fraction: %+v %v", a, err)
+	}
+	if a, err := c.Check(ctx, api.CheckRequest{Which: board("9")}); err != nil || a.OK || !strings.Contains(a.Problems[0].Message, "9 of 8 parts") {
+		t.Errorf("too many: %+v %v", a, err)
+	}
+	const said = "A bar. Equal parts: 8. Coloured: 3."
+	o, err := c.Render(ctx, api.RenderRequest{Which: board("3"), Format: "outline", Theme: "light", Scale: 1})
+	if err != nil || !strings.Contains(string(o.Outline), `"alt":"`+said+`"`) || !strings.Contains(string(o.Outline), "f ("+said+")") || strings.Contains(string(o.Outline), "part8") {
+		t.Errorf("outline: %s %v", o.Outline, err)
+	}
+	if p, err := c.Render(ctx, api.RenderRequest{Which: board("3"), Format: "png", Theme: "light", Scale: 1}); err != nil || len(p.Data) == 0 || p.Alt != said {
+		t.Errorf("picture: %q %v", p.Alt, err)
+	}
+}
