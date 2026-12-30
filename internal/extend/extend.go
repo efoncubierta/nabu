@@ -20,7 +20,7 @@ import (
 )
 
 // Format is the version of extension.json and of what its code gets and gives.
-const Format = 3
+const Format = 4
 
 // Entry is one extension in the settings.
 type Entry struct {

@@ -72,9 +72,13 @@ If a server for this folder was already running, the new settings wait until it 
 
 **It worked if** `nabu extensions` lists it, `nabu style clean -for <kind>` shows your guide, and `nabu check` tells the problems of your rules.
 
+## From version 3
+
+Write `"nabu": 4`. If your code reads boards: `alt` and `tall` can be missing, because a board with a `figure` says itself and finds its place. That is a new kind of item, without `name` or `about`. An `equation` can have `on`, and then its place can be sums, which are texts. Nothing else changed.
+
 ## From version 2
 
-Write `"nabu": 3`. If your code reads the shapes of a kit, look at what it does with them: `turn` can be the name of a value, a text, where it was a number, and it can be on any shape, with `about`. `repeat` draws a shape several times. A part says what it takes in `takes`. If your code reads boards, there is a new kind of item, `part`, which may have no `on`. Nothing else changed.
+Write `"nabu": 4`, and read the part above too. If your code reads the shapes of a kit, look at what it does with them: `turn` can be the name of a value, a text, where it was a number, and it can be on any shape, with `about`. `repeat` draws a shape several times. A part says what it takes in `takes`. If your code reads boards, there is a new kind of item, `part`, which may have no `on`. Nothing else changed.
 
 ## From version 1
 
