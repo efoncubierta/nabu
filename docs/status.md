@@ -28,7 +28,7 @@
 
 [The plan](plan.md) has five steps: better decks, a talk as a video, one idea taken all the way, the first release, and a website.
 
-1. **Better decks**: [the design](designs/better-decks.md) waits for the owner. Nothing of it is built.
+1. **Better decks**: [the design](designs/better-decks.md) is approved, and being built.
 2. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
 
 ## Known, and not done

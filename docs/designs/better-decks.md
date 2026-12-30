@@ -1,6 +1,6 @@
 # Better decks
 
-**30 December 2026.** A design, waiting for the owner. Nothing of it is built.
+**30 December 2026.** Approved by the owner. `status.md` says what is built.
 
 **Why.** A deck of Nabu is right and plain. One slide replaces another at once. A scene sits in the middle of an empty slide. There are seven layouts, and none for a photo, a screenshot or a big number. The point is a deck that somebody is glad to show, which an agent can still write in one file.
 
