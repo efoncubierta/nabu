@@ -7,7 +7,7 @@ import type { Piece, Project } from './project.ts';
 /** What the catalogue shows: the pieces of the pack, then every scene of the project. */
 export const catalogue = (p: Project): Piece[] => [...p.pack.pieces, ...Object.entries(p.scenes).map(([id, s]) => {
   const steps = s.steps?.length ?? 1;
-  return { name: pieceName(id), group: 'Scenes', width: 960, height: 1480, subtitle: `${steps} step${steps === 1 ? '' : 's'}`, about: s.alt };
+  return { name: pieceName(id), group: 'Scenes', width: 960, height: 1480, subtitle: `${steps} step${steps === 1 ? '' : 's'}`, about: s.alt ?? '' };
 })];
 
 /** The engine, one pack and one project's scenes, as a classic script that sets window[namespace]. */

@@ -94,7 +94,10 @@ for (const project of await loadProjects([])) {
       // A board can keep axes that it only uses for a place, and never shows.
       const drawn = 'items' in scene ? scene.items.filter(x => film.beats.some((b: any) => film.thing(x.id, b.rest))) : [...scene.nodes, ...(scene.groups ?? [])], arrows = 'items' in scene ? 0 : (scene.edges ?? []).length;
       for (const x of drawn) assert.ok(ids.has(x.id), `${x.id} can never be chosen`);
-      assert.equal(ids.size, drawn.length + arrows);
+      // A figure is chosen by its pieces, which are nowhere in the file.
+      const figures = 'items' in scene ? scene.items.filter(x => x.kind === 'figure') : [], pieces = [...ids].filter(id => figures.some(f => id.startsWith(`${f.id}.`)));
+      for (const f of figures) assert.ok(pieces.some(id => id.startsWith(`${f.id}.`)), `no piece of ${f.id} can be chosen`);
+      assert.equal(ids.size, drawn.length + arrows + pieces.length);
     });
     check(`${id}: nothing overlaps, hides or leaves the frame, in any step, wide or tall`, () => assert.deepEqual(kit.checkScene(scene), []));
     check(`${id}: drawing depends only on the time, and never breaks`, () => {
@@ -126,7 +129,7 @@ for (const project of await loadProjects([])) {
     });
     check(`${id}: its file holds only what it uses`, () => {
       const file = site(project)[`slides/${id}.html`], used = new Set(deck.slides.flatMap(s => 'scene' in s ? [s.scene] : []));
-      for (const s of Object.values(scenes)) assert.equal(file.includes(JSON.stringify(s.alt)), used.has(s.id), s.id);
+      for (const s of Object.values(scenes)) assert.equal(file.includes(s.alt ? JSON.stringify(s.alt) : `"id":${JSON.stringify(s.id)}`), used.has(s.id), s.id);
       assert.doesNotMatch(file.replace(/<script>[\s\S]*?<\/script>/g, ''), /<script src|href="(?!https:|data:)/);
     });
   }

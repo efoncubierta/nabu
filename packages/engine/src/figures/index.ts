@@ -1,0 +1,104 @@
+import type { Axes, Board, BoardStep, Item } from '../board.ts';
+import { size } from '../boxes.ts';
+import { type Num, type Values, num, scope } from '../maths.ts';
+import { stepsOf } from '../dials.ts';
+import { LANGS, type Lang, langOf } from '../words.ts';
+import { type Figure, type Made, type Piece, uses } from './figure.ts';
+import { type FractionItem, fraction } from './fraction.ts';
+
+/** Every figure there is. A new one is a file beside this one, a line here and its values in FigureItem. */
+export const FIGURES: Record<string, Figure> = { fraction };
+export type FigureItem = FractionItem;
+
+/** A board without figures: they are items now, for the wide version or for the tall one. */
+export type Plain = Omit<Board, 'items' | 'tall'> & { items: Made[]; tall: NonNullable<Board['tall']> };
+/** What a figure says at a moment, for the values that a board has then. */
+export type Told = { id: string; /** On screen while this is. */ with: string; says(raw: Values, on: Record<string, number>): string };
+export type Unfolded = { board: Plain; wrong: string[]; told: Told[] };
+
+const isFigure = (i: Item): i is FigureItem => i.kind === 'figure';
+/** How far a drawing keeps from the caption and the sides, and how wide it is at the most. */
+const PAGE = { wide: { x: 70, y: 180, w: 1140, h: 500 }, tall: { x: 45, y: 210, w: 630, h: 700 } }, WIDEST = 900, EDGE = .02;
+/** Letters of an equation, in pixels. */
+const LETTERS = [26, 56];
+/** More places than this for sliders that move together, and only some of each are looked at. */
+const PLACES = 4000;
+
+/** All the values a board can have when nothing is moving: after each step, and wherever the sliders that matter can be then. */
+function* places(s: Board, matter: Set<string>): Generator<{ values: Values; where: string }> {
+  const now = { ...s.values }, dials = Object.entries(s.dials ?? {}).filter(([v]) => matter.has(v) && Object.hasOwn(now, v)).map(([v, d]) => {
+    const [from, to, step] = d.kind === 'switch' ? [0, 1, 1] : [d.from!, d.to!, d.step!], { all } = stepsOf({ from, to, step }, from); return { v, at: (n: number) => n >= all ? to : from + n * step, all };
+  });
+  const few = dials.reduce((n, d) => n * (d.all + 1), 1) > PLACES ? Math.max(2, Math.floor(PLACES ** (1 / dials.length)) - 1) : Infinity, ways = dials.map(d => { const n = Math.min(d.all, few); return Array.from({ length: n + 1 }, (_, k) => Math.round(d.at(Math.round(d.all * k / n)) * 1e9) / 1e9); });
+  for (const [i, q] of s.steps.entries()) {
+    const old = scope(s.functions, { ...now }); for (const [k, n] of Object.entries(q.set ?? {})) now[k] = num(n, old);
+    yield { values: { ...now }, where: `step ${i + 1}` };
+    const spin = function* (k: number, moved: Values): Generator<Values> { if (k === dials.length) { if (k) yield moved; return; } for (const n of ways[k]) yield* spin(k + 1, { ...moved, [dials[k].v]: n }); };
+    for (const moved of spin(0, {})) yield { values: { ...now, ...moved }, where: `step ${i + 1} with ${Object.entries(moved).map(([v, n]) => `${v} at ${n}`).join(' and ')}` };
+  }
+}
+
+/** Turns the figures of a board into items. Without any, the board comes back as it was. */
+export function unfold(s: Board, { tall, role, lang }: { tall: boolean; role: string; lang?: string }): Unfolded {
+  const figures = s.items.filter(isFigure), of = new Map<string, string>(), wrong: string[] = [], told: Told[] = [];
+  if (!figures.length) return { board: (s.tall ? s : { ...s, tall: {} }) as Plain, wrong, told };
+  const values = new Set(Object.keys(s.values ?? {})), functions = { ...s.functions }, own = (LANGS as readonly string[]).includes(langOf(lang)) ? langOf(lang) as Lang : 'en';
+  const taken = [...values, ...Object.keys(functions)]; let first = 'fig'; while (taken.some(n => n.startsWith(first))) first += '_';
+  const loose = figures.filter(f => !(tall ? s.tall?.[f.id]?.at : f.at)), page = PAGE[tall ? 'tall' : 'wide'], made = new Map<string, Made[]>();
+  /** The dials that keep a value quiet. */
+  const quiet = new Set(Object.entries(s.dials ?? {}).filter(([, d]) => d.quiet).map(([v]) => v));
+
+  figures.forEach((f, n) => {
+    const say = (text: string) => { wrong.push(`${f.id} ${text}`); }, figure: Figure = FIGURES[f.figure];
+    if (!figure) return say(`is a ${f.figure}, and there is no figure called that. There is ${Object.keys(FIGURES).join(', ')}`);
+    const bad = figure.wrong(f.with); if (bad.length) return bad.forEach(say);
+    const all = figure.values(f.with), matter = new Set<string>();
+    // A sum that can't be read, or that uses what is not there.
+    try { for (const v of all) for (const u of uses(v.is, functions)) { if (!values.has(u)) return say(`uses ${u}, which has no value`); matter.add(u); } } catch (e) { return void wrong.push(`${f.id}: ${(e as Error).message}`); }
+    const most = new Map<string, number>(), least = new Map<string, number>(), seen = new Set<string>(), once = (key: string, text: string) => { if (!seen.has(key)) { seen.add(key); say(text); } };
+    try {
+      for (const { values: now, where } of places(s, matter)) {
+        const v = scope(s.functions, now), at: Values = {}; let fine = true;
+        for (const { name, called, is, from, to, whole, hint } of all) {
+          const x = num(is, v), near = Math.round(x), here = `the ${called} of ${f.id} is ${Math.round(x * 1000) / 1000}, in ${where}`; at[name] = whole ? near : x;
+          if (!Number.isFinite(x) || whole && Math.abs(x - near) > 1e-6 || x < from - 1e-6 || x > to + 1e-6) { fine = false; if (!seen.has(name)) { seen.add(name); wrong.push(`${here}. It takes ${whole ? 'a whole number' : 'a number'} ${to === Infinity ? `from ${from} up` : `from ${from} to ${to}`}${x > to && hint ? `. ${hint}` : ''}`); } continue; }
+          most.set(name, Math.max(most.get(name) ?? -Infinity, at[name])); least.set(name, Math.min(least.get(name) ?? Infinity, at[name]));
+        }
+        const odd = fine && figure.odd(at, f.with); if (odd) once('odd', `${odd}. Seen in ${where}`);
+      }
+    } catch (e) { return void wrong.push(`${f.id}: ${(e as Error).message}`); }
+    if (seen.size || !most.size) return;
+
+    // Its values become functions, because a function reads the values of the board whatever letters the sum around it uses.
+    const mark = `${first}${n}_`, define = (name: string, takes: string[], body: string) => { functions[`${mark}${name}(${takes.join(', ')})`] = body; return `${mark}${name}`; };
+    const sums = new Map(all.map(({ name, is, whole }): [string, Num] => { const steady = !uses(is, functions).length, k = steady && num(is, scope(s.functions, {})); return [name, typeof k === 'number' ? whole ? Math.round(k) : k : `${define(name, [`${mark}x`], whole === 'builds' ? `round(${is})` : `${is}`)}(0)`]; }));
+    const { size: [w, h], items } = figure.draw(f.with, { tall, role: f.role ?? role, lang: own, of: k => sums.get(k)!, most: k => most.get(k)!, least: k => least.get(k)!, define });
+    // Those without a place share the page: side by side if it is wide, one below the other if it is tall.
+    const k = Math.max(0, loose.indexOf(f)), parts = Math.max(1, loose.length), gap = 50, cell = tall ? { x: page.x, y: page.y + k * (page.h + gap) / parts, w: page.w, h: (page.h + gap) / parts - gap } : { x: page.x + k * (page.w + gap) / parts, y: page.y, w: (page.w + gap) / parts - gap, h: page.h };
+    const there = tall ? s.tall?.[f.id] : f, fit = Math.min(cell.w, WIDEST, cell.h * w / h), high = typeof there?.size === 'number' ? there.size : fit, unit = high / w, [x, y] = there?.at ?? [cell.x + cell.w / 2, cell.y + cell.h / 2], edge = EDGE * Math.max(w, h);
+    const axes: Made = { id: `${f.id}.axes`, kind: 'axes', name: f.figure, about: f.figure, at: [x - (w / 2 + edge) * unit, y - (h / 2 + edge) * unit], size: [(w + 2 * edge) * unit, (h + 2 * edge) * unit], x: [-edge, w + edge], y: [-edge, h + edge], ticks: [0, 0], when: 0, mute: true, figure: f.id };
+    const full = (i: Piece): Made => ({ name: f.figure, about: f.figure, ...i, id: `${f.id}.${i.id}`, on: axes.id, figure: f.id, ...(i.kind === 'equation' ? { size: Math.round(Math.max(LETTERS[0], Math.min(LETTERS[1], (i.size ?? .1) * unit))) } : {}), ...(f.choosable && !i.mute ? { choosable: true } : {}) }) as Made;
+    // What is never there is left out, except for what a slider takes hold of.
+    const out = [axes, ...items.filter(i => typeof i.when !== 'number' || i.when > 0 || /(^|\.)handle$/.test(i.id)).map(full)]; made.set(f.id, out); for (const i of out) of.set(i.id, f.id);
+
+    const hushed = new Set(all.filter(v => uses(v.is, s.functions).some(u => quiet.has(u))).map(v => v.name));
+    told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { lang: own, value: f.tells === 'value', hushed, written: out.some(i => i.kind === 'equation' && on[i.id] > 0) }); } });
+  });
+
+  // Where something is wrong, the rest of the board can still be checked: an empty place stands for the figure.
+  const lost = figures.filter(f => !made.has(f.id)), stub = (f: FigureItem): Made[] => [{ id: f.id, kind: 'axes', name: f.id, about: f.id, at: [0, 0], size: [1, 1], x: [0, 1], y: [0, 1], when: 0 } satisfies Axes & { when: 0 } as Made], gone = (id: string) => lost.some(f => id.startsWith(`${f.id}.`));
+  const ids = [...of.keys()], under = (id: string) => ids.filter(i => i.startsWith(`${id}.`));
+  /** A figure, a row of one, or something else that has a name. */
+  const spread = (list: string[] | undefined, but: string[] = []) => list?.filter(id => !gone(id)).flatMap(id => { const all = under(id); return all.length ? all.filter(i => !but.includes(i)) : [id]; });
+  const steps = s.steps.map((q): BoardStep => { const said = { show: q.show, hide: q.hide, highlight: q.highlight }, out = { ...q }; for (const k of ['show', 'hide', 'highlight'] as const) if (said[k]) out[k] = spread(said[k], k === 'show' ? q.hide : k === 'hide' ? q.show : []); return out; });
+  const dials = s.dials && Object.fromEntries(Object.entries(s.dials).map(([v, d]) => {
+    const out = { ...d }, home = made.has(d.with) ? d.with : of.get(d.with); if (home) out.with = `${home}.axes`;
+    if (d.grab !== undefined && gone(d.grab)) delete out.grab;
+    const held = d.grab !== undefined && !lost.some(f => f.id === d.grab) ? under(d.grab).filter(i => i.endsWith('.handle')) : []; if (lost.some(f => f.id === d.grab)) delete out.grab;
+    if (held.length > 1) { wrong.push(`the slider for ${v} takes hold of ${d.grab}, which has more than one place for that. You have to say which: ${held.map(i => i.slice(0, -7)).join(' or ')}`); delete out.grab; }
+    else if (held.length) { const i = made.get(of.get(held[0])!)!.find(x => x.id === held[0])!; if (i.kind === 'line' && !i.to.some(n => uses(n, functions).includes(v))) wrong.push(`the slider for ${v} takes hold of ${d.grab}, and nothing there moves with ${v}`); out.grab = held[0]; }
+    return [v, out];
+  }));
+  const items = s.items.flatMap((i): Made[] => isFigure(i) ? made.get(i.id) ?? stub(i) : [i]);
+  return { board: { ...s, functions, items, steps, ...(dials ? { dials } : {}), tall: { ...s.tall, ...Object.fromEntries(items.flatMap(i => i.kind === 'axes' && (of.has(i.id) || lost.some(f => f.id === i.id)) ? [[i.id, { at: i.at, size: i.size }]] : [])) } }, wrong, told };
+}

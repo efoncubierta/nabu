@@ -26,13 +26,14 @@ export function shape(root: Schema, doc: unknown): Problem[] {
     const say = (message: string, p = path) => out.push({ code: 'shape', path: p, message }), here = path || 'the file';
     const all = flat(schema);
     if (all.length > 1) {
-      const might = all.filter(s => fits(s, x)); if (!might.length) return void say(`${here} should be ${or([...new Set(all.map(wants))])}, not ${typeof x === 'string' ? `"${x}"${near(x, all.flatMap(s => (s.enum ?? [s.const]).filter(c => typeof c === 'string') as string[]))}` : kind(x)}`);
-      // A field with one fixed value, such as kind, says which of the formats was meant.
-      if (kind(x) === 'an object') for (const tag of ['kind', 'layout', 'does']) if (might.some(s => s.properties?.[tag])) {
+      let might = all.filter(s => fits(s, x)); if (!might.length) return void say(`${here} should be ${or([...new Set(all.map(wants))])}, not ${typeof x === 'string' ? `"${x}"${near(x, all.flatMap(s => (s.enum ?? [s.const]).filter(c => typeof c === 'string') as string[]))}` : kind(x)}`);
+      // A field with one fixed value, such as kind, says which of the formats was meant. Every figure is of one kind, so there the next one says it.
+      if (kind(x) === 'an object') for (const tag of ['kind', 'figure', 'layout', 'does']) if (might.some(s => s.properties?.[tag])) {
         const values = (s: Schema) => { const t = s.properties?.[tag]; return t ? flat(t).flatMap(q => q.const !== undefined ? [q.const] : q.enum ?? []) : []; }, known = [...new Set(might.flatMap(values))];
         if (x[tag] === undefined && might.some(s => !s.properties?.[tag] && s.required?.every(r => r in x))) break;
         if (x[tag] === undefined) return void say(`${here} needs a ${tag}: ${or(known)}`);
-        const chosen = might.find(s => values(s).includes(x[tag])); if (!chosen) return void say(`there is no ${tag} called ${x[tag]}${near(String(x[tag]), known.map(String))} There is ${or(known)}`.replace(/ There/, near(String(x[tag]), known.map(String)) ? ' There' : '. There'), step(path, tag));
+        const [chosen, other] = might.filter(s => values(s).includes(x[tag])); if (!chosen) return void say(`there is no ${tag} called ${x[tag]}${near(String(x[tag]), known.map(String))} There is ${or(known)}`.replace(/ There/, near(String(x[tag]), known.map(String)) ? ' There' : '. There'), step(path, tag));
+        if (other && tag === 'kind') { might = might.filter(s => values(s).includes(x[tag])); continue; }
         return walk(chosen, x, path, out);
       }
       // Otherwise the format with the fewest problems is the one that was meant.

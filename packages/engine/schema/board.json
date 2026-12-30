@@ -356,6 +356,7 @@
      "description": "The format this is written in. Without it, it is 1, the first one"
     },
     "alt": {
+     "description": "What it shows, for whoever can't see it. A board needs it, unless it has a figure, which says itself. Beside a figure, write only what that can't know.",
      "type": "string"
     },
     "background": {
@@ -450,7 +451,7 @@
       },
       "type": "object"
      },
-     "description": "Where axes, spaces, photos, equations and the parts on the page go in the portrait version.",
+     "description": "Where axes, spaces, photos, equations, figures and the parts on the page go in the portrait version. Only a figure finds its own place there.",
      "type": "object"
     },
     "values": {
@@ -462,10 +463,8 @@
    },
    "required": [
     "id",
-    "alt",
     "items",
-    "steps",
-    "tall"
+    "steps"
    ],
    "type": "object"
   },
@@ -844,6 +843,107 @@
    ],
    "type": "object"
   },
+  "FigureItem": {
+   "$ref": "#/definitions/FractionItem"
+  },
+  "FractionItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "fraction",
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/FractionValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
+  "FractionValues": {
+   "additionalProperties": false,
+   "properties": {
+    "as": {
+     "description": "The shape of a whole. A bar is the usual one.",
+     "enum": [
+      "bar",
+      "circle",
+      "square"
+     ],
+     "type": "string"
+    },
+    "compare": {
+     "description": "Two to six fractions, one below the other, to compare. It takes the place of parts and taken.",
+     "items": {
+      "$ref": "#/definitions/Share"
+     },
+     "type": "array"
+    },
+    "parts": {
+     "$ref": "#/definitions/Num"
+    },
+    "taken": {
+     "$ref": "#/definitions/Num"
+    },
+    "wholes": {
+     "description": "How many wholes there are, for a fraction that is more than one. Left out, 1. They are side by side, and bars one below the other unless they are compared.",
+     "type": "number"
+    },
+    "write": {
+     "description": "Writes each fraction beside it. It is the piece called value, so a step can show it later.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
   "Functions": {
    "additionalProperties": {
     "type": "string"
@@ -900,6 +1000,9 @@
   },
   "Item": {
    "anyOf": [
+    {
+     "$ref": "#/definitions/FigureItem"
+    },
     {
      "$ref": "#/definitions/PartItem"
     },
@@ -1366,6 +1469,23 @@
     "name",
     "size",
     "source"
+   ],
+   "type": "object"
+  },
+  "Share": {
+   "additionalProperties": false,
+   "description": "A fraction: equal parts, and how many of them have colour.",
+   "properties": {
+    "parts": {
+     "$ref": "#/definitions/Num"
+    },
+    "taken": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "required": [
+    "parts",
+    "taken"
    ],
    "type": "object"
   },

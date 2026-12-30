@@ -16,6 +16,8 @@ export interface Film {
   frame(seconds: number, tall: boolean, viewer?: Viewer): string;
   /** What an id means at a moment. A film without it has nothing to choose. */
   thing?(id: string, seconds: number): Thing | undefined;
+  /** What it says at a moment to whoever can't see it, and every figure by itself. Only a board with figures has it: the text of any other is always the same. */
+  heard?(seconds: number): { alt: string; figures: Record<string, string> };
   /** The values a viewer can move, always the same ones in the same order. A film without it has none. */
   dials?(seconds: number, viewer?: Viewer, tall?: boolean): DialState[];
 }

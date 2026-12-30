@@ -119,8 +119,8 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
     if (kindOf(d) === 'deck') { let step = 0; const show = talk(scenes).show(strip(d) as any as Deck, true), { id, title } = show; return { id, title, steps: show.slides.flatMap((s, i) => s.stops.map((stop, j) => ({ step: ++step, slide: i + 1, name: s.film.beats[stop].name ?? s.name, says: s.film.beats[stop].say, notes: s.notes[j] || undefined }))) }; }
     const s = strip(d) as any, film = kit.sceneFilm(s), list = [...(s.nodes ?? []), ...(s.edges ?? []), ...(s.groups ?? []), ...(s.items ?? [])], ids = list.map((x: Doc) => x.id ?? `${x.from}->${x.to}`) as string[];
     let before: string[] = [];
-    return { id: s.id, alt: s.alt, seconds: Math.round(film.end * 10) / 10, steps: film.beats.map((b: any, i: number) => {
-      const things = ids.map(id => film.thing(id, b.rest)).filter(Boolean) as { id: string; name: string }[], on = things.map(t => t.id), step = s.steps?.[i] ?? {};
+    return { id: s.id, alt: film.heard?.(film.beats.at(-1).rest).alt ?? s.alt, seconds: Math.round(film.end * 10) / 10, steps: film.beats.map((b: any, i: number) => {
+      const figures = film.heard?.(b.rest).figures ?? {}, things = ids.map(id => Object.hasOwn(figures, id) ? { id, name: figures[id] } : film.thing(id, b.rest)).filter(Boolean) as { id: string; name: string }[], on = things.map(t => t.id), step = s.steps?.[i] ?? {};
       const out = { step: i + 1, name: b.name, says: b.say, shows: things.map(t => t.name.toLowerCase() === t.id ? t.id : `${t.id} (${t.name})`), arrived: i ? on.filter(id => !before.includes(id)) : undefined, left: i ? before.filter(id => !on.includes(id)) : undefined, moved: step.move && Object.keys(step.move), became: step.become, set: step.set };
       before = on; return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
     }) };
@@ -164,9 +164,9 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
       const play = talk(scenes).show(s as any as Deck, true); alt = play.title; frames = play.slides.flatMap(x => x.stops.map(n => x.film.frame(x.film.beats[n].rest, !!o.tall)));
       if (!o.all) { stage.innerHTML = frames.at((o.step || 0) - 1)!; await document.fonts.ready; const { W, H } = size(!!o.tall); return { width: W, height: H, alt: stage.querySelector('svg')!.getAttribute('aria-label') }; }
     } else {
-      page.put(s); alt = s.alt;
+      page.put(s);
       if (!o.all) return page.still({ step: o.step ?? 0, tall: o.tall, caption: o.caption });
-      const film = kit.sceneFilm(s); frames = film.beats.map((b: any) => film.frame(b.rest, !!o.tall));
+      const film = kit.sceneFilm(s); alt = film.heard?.(film.beats.at(-1)!.rest).alt ?? (s as Doc).alt; frames = film.beats.map((b: any) => film.frame(b.rest, !!o.tall));
     }
     const width = 1280, one = (width - 24) / 2, { W, H } = size(!!o.tall), rows = Math.ceil(frames.length / 2);
     stage.className = 'sheet'; stage.innerHTML = frames.join('');

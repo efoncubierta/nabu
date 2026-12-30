@@ -1,0 +1,69 @@
+import type { Item } from '../board.ts';
+import { type Functions, type Num, type Values, compile, num, signature } from '../maths.ts';
+import type { Lang } from '../words.ts';
+
+/**
+ * A figure is a small program that turns a few values into items that a board has already, before anything else looks at the board.
+ * So it knows nothing of styles, steps or time, and they know nothing of it. Each one is a file here and a line in index.ts.
+ */
+
+/** What every figure has in a board, besides its own values. */
+export interface FigureBase {
+  id: string; kind: 'figure';
+  /** Its middle on the page, in pixels. Left out, it finds its own place, wide and tall. */ at?: [x: number, y: number];
+  /** How wide it is, in pixels. Left out, as large as fits. */ size?: number;
+  /** The colour of what it shows. Left out, the first one of the style. */ role?: string;
+  /** What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it. */ tells?: 'look' | 'value';
+  /** True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer. */ choosable?: boolean;
+}
+
+/** One number that a figure takes. */
+export interface Value {
+  /** Its name for the figure, such as parts2. */ name: string;
+  /** What a person calls it: 'parts', or 'parts of row 2'. */ called: string;
+  is: Num; from: number; to: number;
+  /** A whole number wherever it stops. 'moves' is for one that flows from one number to the next, and 'builds' for one that decides how many things there are, so it goes in whole steps on the way too. Left out, it can be any number. */ whole?: 'moves' | 'builds';
+  /** What to do when it is outside. */ hint?: string;
+}
+
+type Known = Exclude<Item, { kind: 'figure' }>;
+type Loose<A> = A extends unknown ? Omit<A, 'on' | 'name' | 'about'> & { name?: string; about?: string } : never;
+/** What the engine knows about an item that came out of a figure, and no document can say. */
+export interface Extra {
+  /** It is there while this is more than 0. */ when?: Num;
+  /** How much of its colour an area has, from 0 to 1. Without colour it can still be chosen. */ paint?: Num;
+  /** Nobody can choose it: a line, or words. */ mute?: boolean;
+  /** The id of the figure it is a piece of. */ figure?: string;
+}
+export type Made = Known & Extra;
+/** An item in the units of the figure. Its id is only its own name, such as part3. An equation has its size in those units too. */
+export type Piece = Loose<Known> & Extra;
+
+/** What a figure can use while it draws. */
+export interface Tools {
+  tall: boolean; role: string; lang: Lang;
+  /** One of its values, as a sum for its items. */ of(name: string): Num;
+  /** The most and the least that one of its values can be, in any step and wherever a slider goes. */ most(name: string): number; least(name: string): number;
+  /** Makes a function for its sums, and gives its name. */ define(name: string, takes: string[], body: string): string;
+}
+export interface Drawing { /** How wide and high it is, in units of its own. */ size: [number, number]; /** From 0, 0 at the bottom left. The one called handle, or row2.handle, is a line whose end a slider can take hold of, and is never seen. */ items: Piece[] }
+
+export interface Figure<W = any> {
+  /** What is wrong with how it is written, before any number is worked out. */
+  wrong(w: W): string[];
+  values(w: W): Value[];
+  /** What makes no sense about numbers that are fine one by one. */
+  odd(now: Values, w: W): string | undefined;
+  draw(w: W, tools: Tools): Drawing;
+  /** What it says of itself. hushed are the values that a quiet slider keeps to itself, and written is true while its own words are in the picture. */
+  says(now: Values, w: W, o: { lang: Lang; value: boolean; hushed: Set<string>; written: boolean }): string;
+}
+
+/** A sum, worked out now if it uses no value. It can be written inside another one, so it never has an exponent. */
+export const sum = (text: Num): Num => { if (typeof text === 'string' && compile(text).uses.length) return text; const n = Math.round(num(text, {}) * 1e9) / 1e9; return Math.abs(n) < 1e-6 ? 0 : n; };
+
+/** Every value that a sum uses, also through the functions of the board. */
+export function uses(n: Num, functions: Functions = {}, seen = new Set<string>()): string[] {
+  if (typeof n !== 'string') return [];
+  return compile(n).uses.flatMap(u => { if (!u.endsWith('()')) return [u]; if (seen.has(u)) return []; seen.add(u); const f = Object.keys(functions).find(k => k.startsWith(u.slice(0, -1))); if (!f) return []; const { takes } = signature(f); return uses(functions[f], functions, seen).filter(v => !takes.includes(v)); });
+}
