@@ -53,7 +53,7 @@
 - **`pictures` on the deck**, by name, so that one can be on several slides and is kept once.
 - **An author, or an agent, writes the name of a file.** The command and the MCP server read it from the folder of the deck, and nowhere else. The server makes it smaller, and writes it out inside the file, as [a photo on a board](../decisions/0024-photos.md) already is. Nothing is fetched from an address.
 - `alt` is needed. So is whose it is, `by`, with its licence, or `"own": true`.
-- At most 2,000 dots across, and 12 MB for a whole deck. The command says which are the heaviest.
+- At most 2,000 dots across, and 6,000,000 letters, some 4.5 MB, for a whole deck: a request to the server can have 8 MB. The command says which are the heaviest.
 - **The layout `picture`**: alone and to the edges, or with a title. `frame` puts it in a `window`, a `phone` or `none`.
 - **`marks` point at a part of it**, one at each stop, as in code: the rest gets darker, the picture comes nearer, and the words are beside it. This is how a screenshot is explained.
 - `picture` on `title`, `section`, `statement` and `close` lies behind the words, with as much of the page's colour over it as the words need to be read. The engine works that out, not the author.

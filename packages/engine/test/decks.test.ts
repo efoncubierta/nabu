@@ -12,7 +12,7 @@ import { wide } from '../src/boxes.ts';
 import { CHANGES, between } from '../src/change.ts';
 import { decks } from '../src/deck.ts';
 import { counted, layouts } from '../src/layouts.ts';
-import { WASH } from '../src/picture.ts';
+import { WASH } from '../src/photos.ts';
 import type { Style } from '../src/style.ts';
 
 const STYLES = [clean, sketchbook].map(k => k.style as Style), make = (style = STYLES[0]!, films = {}) => decks(style, films), deck = (slides: object[], more: object = {}): any => ({ id: 'test', title: 'A test', slides, ...more });
@@ -70,6 +70,12 @@ test('a number, a quote and cards hold the longest words that the checker lets t
     if (checkDeck(deck([slide])).length) continue; const { film } = show(deck([slide], { sign: 'The sign' })).slides[0]!;
     for (const tall of [false, true]) { const all = wordsAt(film.frame(film.beats.at(-1)!.rest, tall)), sign = all.find(w => w.says === 'The sign')!, rest = all.filter(w => w !== sign && w.says.trim()); assert.ok(rest.length > 1); for (const w of rest) assert.ok(w.y > 40 && w.y < sign.y - 16, `${i} ${layout} ${tall}: ${w.says} at ${w.y}, the sign at ${sign.y}`); }
   }
+});
+test('a style that puts no parts on a board draws the ones of cards as in a flat scene, and one that has neither says so', () => {
+  const style = STYLES[0]!, cards = deck([{ layout: 'cards', title: 'x', cards: [{ name: 'a', part: 'note' }, { name: 'b' }] }]), board = { ...style.board, part: undefined }, flat = { ...style, board } as Style, frame = (s: Style) => { const { film } = make(s).show(cards).slides[0]!; return film.frame(film.end, false); };
+  assert.ok(frame(flat).includes(style.views.flat!.part({ s: 1.7 } as any, [0, 0], 'note', { here: 1, rise: 1, face: 1 }).match(/<path[^>]*>/)![0]));
+  assert.deepEqual(make(flat).checkDeck(cards), []);
+  assert.match(make({ ...flat, views: {} } as Style).checkDeck(cards).join(), /draws no parts on cards/);
 });
 test('cards arrive one at a time, and there are two to four', () => {
   const card = (name: string) => ({ name, text: 'It is so', part: 'note' }), cards = ['Ann', 'Bob', 'Cid'].map(card), { film, stops } = make().show(deck([{ layout: 'cards', title: 'Three', cards }])).slides[0]!; assert.deepEqual(stops, [0, 1, 2]);
@@ -129,9 +135,10 @@ test('words over a picture can be read, on a white one and on a black one', asyn
 
 /** The places that a change gives to what both slides have. */
 const goes = (svg: string) => [...svg.matchAll(/<g transform="translate\((\S+) (\S+)\) scale\((\S+)\) translate\((\S+) (\S+)\)">/g)].map(m => ({ to: [+m[1]!, +m[2]!], k: +m[3]!, from: [-m[4]!, -m[5]!] }));
-test('what is in a picture is all of the picture', async () => {
+test('what is in a picture is all of the picture, and the long example has no problems', async () => {
   const all: Record<string, any> = { ...await opened('hands-on'), ...await opened('little-science'), ...await opened('how-it-works') };
   for (const film of Object.values(all)) for (const tall of [false, true]) for (const t of [film.beats[0].rest, film.beats.at(-1).from + .3, film.end]) assert.ok(film.frame(t, tall).endsWith(`>${film.bits(t, tall).map((b: any) => b.art).join('')}</svg>`));
+  const { kit } = open(await loadProject(`${root}/projects/why-caches-lie`)) as any, talk = JSON.parse(await readFile(`${root}/projects/why-caches-lie/decks/why-caches-lie.json`, 'utf8')); assert.equal(talk.slides.length, 15); assert.deepEqual(decks(kit.style, kit.films).checkDeck(talk), []);
   const words = make().show(deck([two, fresh(4, 'cards'), fresh(4, 'quote'), { layout: 'code', title: 'x', code: 'a\nb', marks: [{ lines: 1, say: 'y' }] }])).slides; for (const { film } of words) assert.ok(film.frame(.4, false).endsWith(`>${film.bits!(.4, false).map(b => b.art).join('')}</svg>`));
 });
 test('what both slides have goes in a straight line to its new place and size, and the rest fades', () => {

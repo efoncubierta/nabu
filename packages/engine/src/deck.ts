@@ -2,8 +2,8 @@ import { size, letters, wide } from './boxes.ts';
 import { type Bit, CHANGES, type Change } from './change.ts';
 import { T, clamp, ease, esc, rect, svg } from './draw.ts';
 import { type Around, filled, small } from './fill.ts';
-import { counted, fitted, layouts } from './layouts.ts';
-import { FRAMES, type Frame, type Picture, QUIET, amiss, behind, chip, cover, framed, inside, placed, pointed, rim } from './picture.ts';
+import { counted, fitted, layouts, lone } from './layouts.ts';
+import { FRAMES, type Frame, type Picture, QUIET, amiss, behind, chip, cover, framed, inside, placed, pointed, rim } from './photos.ts';
 import type { Film } from './player.ts';
 import type { Block, Motion, Place, Style } from './style.ts';
 
@@ -221,6 +221,7 @@ export function decks(style: Style, films: Record<string, Film>) {
           if (s.sides.some(o => (o.parts?.length ?? 0) > 3)) return say('an option has more than three parts');
         } else if (s.layout === 'cards') {
           if (s.cards.length < 2 || s.cards.length > 4) return say(`it has ${s.cards.length} cards, and there is room for two to four`);
+          if (!style.more?.cards && !lone(style) && s.cards.some(c => c.part)) return say('this style draws no parts on cards: leave them out');
         } else if (s.layout === 'number') {
           if (!s.number.trim()) return say('it has no number');
           for (const tall of [false, true]) { const b = fitted(s.number, more.number({ tall }).number); if (b.size < (tall ? 80 : 110)) say(`the number in the ${tall ? 'tall' : 'wide'} version is too long: put its unit in the title`, true); }

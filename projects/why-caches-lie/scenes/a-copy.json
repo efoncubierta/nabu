@@ -1,0 +1,129 @@
+{
+ "nabu": 1,
+ "id": "a-copy",
+ "alt": "A reader opens a page. The page asks the cache, and only then the database, which leaves a copy.",
+ "nodes": [
+  {
+   "id": "user",
+   "kind": "user",
+   "at": [
+    0,
+    0
+   ],
+   "label": "Reader",
+   "about": "Somebody who opens the page."
+  },
+  {
+   "id": "shop",
+   "kind": "service",
+   "at": [
+    1,
+    0
+   ],
+   "label": "Page",
+   "about": "The program that makes the page."
+  },
+  {
+   "id": "cache",
+   "kind": "cache",
+   "at": [
+    2,
+    0
+   ],
+   "label": "Cache",
+   "name": "above",
+   "about": "A copy kept near."
+  },
+  {
+   "id": "db",
+   "kind": "database",
+   "at": [
+    2,
+    1
+   ],
+   "label": "Database",
+   "about": "Where the truth is, and slow to ask."
+  }
+ ],
+ "edges": [
+  {
+   "id": "ask",
+   "from": "user",
+   "to": "shop",
+   "kind": "flows"
+  },
+  {
+   "id": "look",
+   "from": "shop",
+   "to": "cache",
+   "kind": "flows"
+  },
+  {
+   "id": "slow",
+   "from": "shop",
+   "to": "db",
+   "kind": "flows",
+   "bend": "y"
+  },
+  {
+   "id": "copy",
+   "from": "db",
+   "to": "cache",
+   "kind": "flows"
+  }
+ ],
+ "tall": {
+  "at": {
+   "user": [
+    0,
+    0
+   ],
+   "shop": [
+    0,
+    1
+   ],
+   "cache": [
+    1,
+    1
+   ],
+   "db": [
+    1,
+    2
+   ]
+  }
+ },
+ "steps": [
+  {
+   "name": "Look near first",
+   "say": [
+    "Now it looks in the cache first."
+   ],
+   "show": [
+    "user",
+    "shop",
+    "ask",
+    "cache",
+    "look"
+   ]
+  },
+  {
+   "name": "Nothing there",
+   "say": [
+    "Nothing there? Then the database."
+   ],
+   "show": [
+    "db",
+    "slow"
+   ]
+  },
+  {
+   "name": "A copy",
+   "say": [
+    "And a copy stays for the next one."
+   ],
+   "show": [
+    "copy"
+   ]
+  }
+ ]
+}

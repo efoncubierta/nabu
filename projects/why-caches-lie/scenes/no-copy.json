@@ -1,0 +1,91 @@
+{
+ "nabu": 1,
+ "id": "no-copy",
+ "alt": "A reader opens a page. The page asks the database each time.",
+ "nodes": [
+  {
+   "id": "user",
+   "kind": "user",
+   "at": [
+    0,
+    0
+   ],
+   "label": "Reader",
+   "about": "Somebody who opens the page."
+  },
+  {
+   "id": "shop",
+   "kind": "service",
+   "at": [
+    1,
+    0
+   ],
+   "label": "Page",
+   "about": "The program that makes the page."
+  },
+  {
+   "id": "db",
+   "kind": "database",
+   "at": [
+    2,
+    1
+   ],
+   "label": "Database",
+   "about": "Where the truth is, and slow to ask."
+  }
+ ],
+ "edges": [
+  {
+   "id": "ask",
+   "from": "user",
+   "to": "shop",
+   "kind": "flows"
+  },
+  {
+   "id": "slow",
+   "from": "shop",
+   "to": "db",
+   "kind": "flows",
+   "bend": "y"
+  }
+ ],
+ "tall": {
+  "at": {
+   "user": [
+    0,
+    0
+   ],
+   "shop": [
+    0,
+    1
+   ],
+   "db": [
+    1,
+    2
+   ]
+  }
+ },
+ "steps": [
+  {
+   "name": "A reader",
+   "say": [
+    "Somebody opens the page."
+   ],
+   "show": [
+    "user",
+    "shop",
+    "ask"
+   ]
+  },
+  {
+   "name": "The database",
+   "say": [
+    "So it asks the database. Every time."
+   ],
+   "show": [
+    "db",
+    "slow"
+   ]
+  }
+ ]
+}

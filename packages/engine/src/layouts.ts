@@ -12,11 +12,18 @@ export interface More {
   cards?(o: { cards: (string | undefined)[]; tall: boolean; sign?: string; /** How high a box has to be for its words. Without it, as high as there is room for. */ high?: number }): { art: string; title: Block; cards: CardLook[] };
 }
 
+/** How a style draws one part among words: as on a board, or else as in a flat scene. Some styles have neither. */
+export function lone(style: Style): ((kind: string, at: P, s: number) => string) | undefined {
+  const { board } = style, flat = Object.values(style.views).find(v => !v.solid);
+  return board.part ? (kind, at, s) => board.part!(kind, at, s) : flat && ((kind, at, s) => flat.part({ x: 0, y: 0, s }, at, kind, { here: 1, rise: 1, face: 1 }));
+}
+
 /** Quiet numbers from the design system would do, but they are the engine's: the same words fit in every style that has its own letters. */
 export function layouts(style: Style): Required<More> {
   const base = (tall: boolean, sign?: string) => style.slides.points({ count: 1, tall, sign, plain: true });
   /** The role that a style names first is the one it is known by. */
   const role = () => Object.values(style.parts)[0]?.[1], accent = () => role() ? `${role()}-text` : undefined;
+  const drawn = lone(style);
   return {
     number: o => {
       const { art, title, text } = base(o.tall, o.sign), x = title.at[0], room = title.room;
@@ -31,7 +38,7 @@ export function layouts(style: Style): Required<More> {
       return { art, title, cards: o.cards.map((part, i): CardLook => {
         const w = o.tall ? title.room : (1280 - 2 * x0 - (n - 1) * gap) / n, most = o.tall ? (690 - (n - 1) * gap) / n : some ? 450 : 380, h = Math.min(most, Math.max(o.high ?? most, o.tall && some ? 130 : 0)), x = o.tall ? x0 : x0 + i * (w + gap), y = o.tall ? 200 + i * (h + gap) : 406 - h / 2, s = o.tall ? .95 : Math.min(1.7, (w - 40) / 150);
         const box: P[] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], left = o.tall && some ? x + 176 : x + 26, top = o.tall ? y + 50 : some ? y + 250 : y + 62, size = o.tall ? 30 : n === 4 ? 28 : 32, note = o.tall ? 25 : n === 4 ? 24 : 27, room = x + w - 22 - left;
-        return { art: style.boundary(box, 0) + (part && style.board.part ? style.board.part(part, o.tall ? [x + 92, y + h / 2] : [x + w / 2, y + 116], s) : ''), place: { x, y, w, h }, name: { at: [left, top], size, gap: size * 1.2, room, floor: y + h - 24, letters: title.letters }, text: { ...text, at: [left, top], size: note, gap: note * 1.32, room, floor: y + h - 22 } };
+        return { art: style.boundary(box, 0) + (part && drawn ? drawn(part, o.tall ? [x + 92, y + h / 2] : [x + w / 2, y + 116], s) : ''), place: { x, y, w, h }, name: { at: [left, top], size, gap: size * 1.2, room, floor: y + h - 24, letters: title.letters }, text: { ...text, at: [left, top], size: note, gap: note * 1.32, room, floor: y + h - 22 } };
       }) };
     },
     ...style.more,
