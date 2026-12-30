@@ -6,7 +6,7 @@ import { BOLD_WIDTHS, WIDTHS } from './widths.js';
 // Seconds. The same values as the motion tokens; a test keeps them equal.
 const MOTION = { fall: .45, grow: .6, change: 1.6, beat: 4.5 };
 const panel = (x, y, w, h, fill = 'raised', stroke = 'line') => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="12" fill="${v(fill)}" stroke="${v(stroke)}" stroke-width="${v('line-edge')}"/>`;
-const disc = ([x, y], r, role, w = 'line-main') => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="${v(role)}" stroke="${v('outline')}" stroke-width="${v(w)}"/>`;
+const disc = ([x, y], r, role, w = 'line-main', paint = 1) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="${v(role)}"${paint < 1 ? ` fill-opacity="${Math.round(paint * 100) / 100}"` : ''} stroke="${v('outline')}" stroke-width="${v(w)}"/>`;
 
 /** The page. There is one view, and up is up. */
 const flat = {
@@ -35,7 +35,7 @@ const board = {
   rule: (points, main) => line(points, main ? 1.75 : 1, main ? 'muted' : 'line'),
   curve: (points, role, thick, thin) => thin ? line(points, 3, 'outline') : lined(points, role, thick ? 12 : 4),
   vector: (a, b, role) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d], at = (k, s) => [b[0] - u[0] * k - u[1] * s, b[1] - u[1] * k + u[0] * s]; return lined([a, at(16, 0)], role, 4) + `<path d="${dPath([b, at(21, 12), at(21, -12)], null, true)}" fill="${v(role)}" stroke="${v('outline')}" stroke-width="2" stroke-linejoin="round"/>`; },
-  dot: (at, role) => disc(at, 9, role),
+  dot: (at, role, r = 9, paint = 1) => disc(at, r, role, 'line-main', paint),
   part: placed,
   plane: c => `<path d="${dPath(c, null, true)}" fill="${v('raised')}" stroke="${v('muted')}" stroke-width="${v('line-edge')}" stroke-linejoin="round"/>`,
   // The lighter, the nearer to the page.

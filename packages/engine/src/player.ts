@@ -7,7 +7,8 @@ export interface Viewer { /** The id of the chosen thing. */ chosen?: string; /*
 /** A value the viewer can move, as it is at a moment. on is false while there is nothing on screen to move. A switch is 0 or 1, and has no text. */
 export interface DialState { value: string; name: string; /** A slider, unless it says it is a switch. */ kind?: 'switch'; role?: string; from: number; to: number; step: number; /** Dragging the picture sideways moves it too. */ drag?: true | 'round'; at: number; text: string; /** Said in place of the number, for a slider that keeps it to itself. Its text is empty. */ quiet?: string; on: boolean;
   /** A point of the picture that the viewer can take hold of and move: where it is, and where it would be at another value, in the units of the picture. */
-  handle?: { at: [number, number]; where(to: number): [number, number] } }
+  handle?: Handle; /** Other points that move with it, such as the other hand of a clock. */ more?: Handle[] }
+export interface Handle { at: [number, number]; where(to: number): [number, number] }
 export interface Thing { id: string; what: 'part' | 'arrow' | 'group'; name: string; about: string }
 
 /** Something that can be played: a pure function of time, with steps. rest is when a step has settled. */
@@ -76,7 +77,7 @@ export function player(el: HTMLElement, film: Film, words: Words = WORDS): Contr
   const page = () => el.getRootNode() as Document | ShadowRoot;
   const idOf = (n: Element | null | undefined) => n && screen.contains(n) ? n.closest<SVGElement>('[data-id]')?.dataset.id : undefined;
   /** What the keyboard is on in the picture: a part, or the handle of a slider. */
-  const markOf = (n: Element | null | undefined) => { const g = n && screen.contains(n) ? n.closest<SVGElement>('[data-id],[data-dial]') : null; return g && (g.dataset.id !== undefined ? `id:${g.dataset.id}` : `dial:${g.dataset.dial}`); };
+  const markOf = (n: Element | null | undefined) => { const g = n && screen.contains(n) ? n.closest<SVGElement>('[data-id],[data-dial]') : null; return g && (g.dataset.id !== undefined ? `id:${g.dataset.id}` : `dial:${g.dataset.dial}:${g.dataset.grip ?? 0}`); };
 
   const show = () => {
     // Drawing replaces everything on screen, so give the keyboard its place back.

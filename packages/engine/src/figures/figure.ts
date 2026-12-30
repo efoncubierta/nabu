@@ -35,7 +35,7 @@ type Loose<A> = A extends unknown ? Omit<A, 'on' | 'name' | 'about'> & { name?: 
 /** What the engine knows about an item that came out of a figure, and no document can say. */
 export interface Extra {
   /** It is there while this is more than 0. */ when?: Num;
-  /** How much of its colour an area has, from 0 to 1. Without colour it can still be chosen. */ paint?: Num;
+  /** How much of its colour an area, a dot, a part or a line has, from 0 to 1. Without colour it can still be chosen: a dot keeps its edge, and a part or a line is faint. */ paint?: Num;
   /** An area in the colour that its role has for words, which stands out on the pale one: dark on a white page, and bright on a dark one. */ strong?: boolean;
   /** Nobody can choose it: a line, or words. */ mute?: boolean;
   /** The id of the figure it is a piece of. */ figure?: string;
@@ -44,27 +44,31 @@ export type Made = Known & Extra;
 /** An item in the units of the figure. Its id is only its own name, such as part3. An equation has its size in those units too. */
 export type Piece = Loose<Known> & Extra;
 
+export interface Room { w: number; h: number; given?: boolean }
 /** What a figure can use while it draws. */
 export interface Tools {
   tall: boolean; role: string; lang: Lang;
-  /** The room there is for it, in pixels: less if another figure shares the page. Its letters are never less than 26 high. */ room: { w: number; h: number };
+  /** The room there is for it, in pixels: less if another figure shares the page. Its letters are never less than 26 high. given is true if the author said how wide it is. Then it is as wide as that whatever its height, and h is only the shape that suits the page. */ room: Room;
   /** How another figure of this kind is written, which is on screen whenever this one is and comes before it. So what both would say, such as a note, can be there once. */ before?: Record<string, any>;
   /** Colours for what has one by nature: light and fire, water and a clear sky. The style says which of its own they are. warm is the one an author gave, if there is one. A style that says nothing has one colour for all, so never tell two things apart by these alone. */ warm: string; cool: string;
+  /** Another colour than role, for two things that are alike, such as the hands of a clock: the one of those two that role is not. */ second: string;
+  /** The author lets viewers choose its pieces. What nobody would choose otherwise, such as each of a hundred marks, is mute without it, so that the keyboard doesn't stop at all of them. */ choosable: boolean;
   /** One of its values, as a sum for its items. */ of(name: string): Num;
   /** The most and the least that one of its values can be, in any step and wherever a slider goes. */ most(name: string): number; least(name: string): number;
   /** Makes a function for its sums, and gives its name. */ define(name: string, takes: string[], body: string): string;
 }
-export interface Drawing { /** How wide and high it is, in units of its own. */ size: [number, number]; /** It can be as wide as the page. Left out, some room stays free at the sides of a wide one. */ full?: boolean; /** From 0, 0 at the bottom left. The one called handle, or row2.handle, is a line whose end a slider can take hold of, and is never seen. */ items: Piece[] }
+export interface Drawing { /** How wide and high it is, in units of its own. */ size: [number, number]; /** From 0, 0 at the bottom left. The one called handle, or row2.handle, is a line whose end a slider can take hold of, and is never seen. Another one that moves with it is handle2, and its name says what it is. */ items: Piece[] }
 
 export interface Figure<W = any> {
+  /** It can be as wide as the page, and its room is too. Left out, some of a wide page stays free at the sides. */ full?: boolean;
   /** What is wrong with how it is written, before any number is worked out. */
   wrong(w: W): string[];
   values(w: W): Value[];
   /** What makes no sense about numbers that are fine one by one. */
   odd(now: Values, w: W): string | undefined;
   draw(w: W, tools: Tools): Drawing;
-  /** What it says of itself. hushed are the values that a quiet slider keeps to itself, written is true while its own words are in the picture, and there says if a piece is on screen, or anything whose name starts with that one, so that what a step hides is not told. */
-  says(now: Values, w: W, o: { lang: Lang; value: boolean; hushed: Set<string>; written: boolean; there(name: string): boolean }): string;
+  /** What it says of itself. hushed are the values that a quiet slider keeps to itself, and there says if a piece is on screen, or anything whose name starts with that one, such as row2 or value. So what a step hides is not told, and what is written is. */
+  says(now: Values, w: W, o: { /** Which version is on screen, and its room, for a figure that draws less where there is less. */ tall: boolean; room: Room; lang: Lang; value: boolean; hushed: Set<string>; there(name: string): boolean; /** What a part of the style or its kits is called. */ called(part: string): string }): string;
 }
 
 /** Some figures that belong together. A set is a folder, figures/<id>, whose src/index.ts gives this as `set`. */

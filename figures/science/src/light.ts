@@ -65,7 +65,7 @@ function drawShadow(w: LightValues, tools: Tools) {
     row('far1', object, table - .04, q`${of('object')} - ${of('lamp')}`); row('far2', screen, table - .16, q`${of('screen')} - ${of('lamp')}`);
     items.push(...p.number('high1.number', [q`min(${object} - .1, ${screen} - ${wide * ACROSS + .15})`, q`${Y} + ${h} / 2 + .06`], .072, of('height'), digits, unit), ...p.number('high2.number', [q`${screen} + ${wide * ACROSS + .17}`, Y], .072, q`${of('height')} * ${grown}`, digits, unit, { when: known }));
   }
-  return { size, full: true, items };
+  return { size, items };
 }
 
 function drawMirror(w: LightValues, tools: Tools) {
@@ -78,10 +78,11 @@ function drawMirror(w: LightValues, tools: Tools) {
   items.push(arc('in.angle', -1), arc('out.angle', 1, known), p.words('out.ask', [x + .5, y + .45], .16, '?', { when: ask }), ...lampAt(p, lamp, warm, { name: t.names.lamp, about: t.about.lamp }), p.line('handle', lamp, lamp, { when: 0 }));
   // Between the lines while there is room, and beside the ray where the angle is small.
   if (w.write) { const mid = q`pick(1 + floor(${of('angle')} / 44), ${of('angle')} + 17, ${of('angle')} / 2, ${of('angle')} / 2) * pi / 180`; for (const [id, side, when] of [['in.number', -1, undefined], ['out.number', 1, known]] as const) items.push(...p.number(id, [q`${x} + ${side * .4} * sin(${mid})`, q`${y} + .4 * cos(${mid})`], .075, of('angle'), 1, '°', when === undefined ? {} : { when })); }
-  return { size: [2 * x, y + Math.max(.77, far * Math.cos(tools.least('angle') * Math.PI / 180) + .1)] as [number, number], full: true, items };
+  return { size: [2 * x, y + Math.max(.77, far * Math.cos(tools.least('angle') * Math.PI / 180) + .1)] as [number, number], items };
 }
 
 export const light: Figure<LightValues> = {
+  full: true,
   wrong: w => !w.shadow === !w.mirror ? ['needs shadow or mirror, and one of them only, such as "with": { "shadow": { "object": 30, "screen": 90, "height": 20 } }'] : [],
   values(w) {
     const ask: Value = { name: 'ask', called: 'ask', is: w.ask ?? 0, from: 0, to: 1, whole: 'moves' }, s = w.shadow; if (!s) return [{ name: 'angle', called: 'angle', is: w.mirror!.angle, from: 0, to: 80, hint: 'It is counted from the line that stands upright on the mirror, and further down the ray would lie on it' }, ask];
@@ -95,11 +96,11 @@ export const light: Figure<LightValues> = {
     if (far - near < .08 * far) return `has the object so near the screen that they touch in the picture. Keep it at least ${said(Math.ceil(far * .8) / 10, 1, 'en')} before the screen`;
   },
   draw: (w, tools) => w.shadow ? drawShadow(w, tools) : drawMirror(w, tools),
-  says(now, w, { lang, value, hushed, there, written }) {
+  says(now, w, { lang, value, hushed, there }) {
     const t = WORDS[lang], unit = ` ${w.unit ?? 'cm'}`, secret = now.ask >= .5, long = (n: number) => said(n, fine(w), lang) + unit;
-    if (!w.shadow) { const n = `${said(now.angle, 1, lang)}°`, tell = (value || written) && !hushed.has('angle'); return [t.mirror, ...(tell ? [put(t.angle, { n })] : []), ...(secret || !there('out') ? [] : [t.back, ...(tell ? [put(t.same, { n })] : [])])].join(' '); }
+    if (!w.shadow) { const n = `${said(now.angle, 1, lang)}°`, tell = (value || there('in.number')) && !hushed.has('angle'); return [t.mirror, ...(tell ? [put(t.angle, { n })] : []), ...(secret || !there('out') ? [] : [t.back, ...(tell ? [put(t.same, { n })] : [])])].join(' '); }
     const near = now.object - now.lamp, far = now.screen - now.lamp, secrets = (...names: string[]) => quiet(hushed, ...names);
     return [t.scene, ...(secrets('lamp', 'object') ? [] : [put(t.object, { n: long(near) })]), ...(secrets('lamp', 'screen') ? [] : [put(t.screen, { n: long(far) })]), ...(secrets('height') ? [] : [put(t.height, { n: long(now.height) })]),
-      ...(secret || !there('shadow') ? [] : [t.shadow, ...(secrets('lamp', 'object', 'screen', 'height') || !(value || written) ? [] : [put(t.high, { n: long(shadowOf(now.height, near, far)) })]), ...(value && !secrets('lamp', 'object', 'screen') ? [put(t.times, { n: said(far / near, 1, lang) })] : [])])].join(' ');
+      ...(secret || !there('shadow') ? [] : [t.shadow, ...(secrets('lamp', 'object', 'screen', 'height') || !(value || there('high2.number')) ? [] : [put(t.high, { n: long(shadowOf(now.height, near, far)) })]), ...(value && !secrets('lamp', 'object', 'screen') ? [put(t.times, { n: said(far / near, 1, lang) })] : [])])].join(' ');
   },
 };

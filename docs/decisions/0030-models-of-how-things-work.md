@@ -26,7 +26,7 @@
 - **`passed` in `heat` is a share of the heat, and not a time.** With a time it would have to say how fast, which depends on much that isn't there.
 - **A bulb needs a way**: a branch without one would be a short circuit, and is refused with the reason. A child could copy it.
 
-**Changed in the engine for it**, each of use to any figure: a switch can be held in the picture; a style says which of its colours are warm and cool by nature; a figure hears what a step hides; a step can show a figure and hide a group of its pieces; a figure hears how much room it has, can be as wide as the page, and leaves out what another one beside it says already; and a shadow is dark on the blackboard of Sketchbook.
+**Changed in the engine for it**, each of use to any figure: a switch can be held in the picture; a style says which of its colours are warm and cool by nature; a figure hears what a step hides; a step can show a figure and hide a group of its pieces; a figure hears how much room it has, also while it says itself, can be as wide as the page, and leaves out what another one beside it says already; and a shadow is dark on the blackboard of Sketchbook.
 
 **Weighed.**
 

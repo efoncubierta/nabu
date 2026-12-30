@@ -58,3 +58,9 @@ test('what makes no sense is refused, and it says what to change', () => {
 });
 
 test('it says itself in six languages', () => sixTongues([board({ temperature: 24 }), board({ temperature: 21 }), board(two(1, 80, 2, 20)), board(two(1, 30, 2, 30))]));
+
+test('a thermometer that shares the page writes fewer numbers, and says itself by those', () => {
+  const one = board({ temperature: 30, from: 0, to: 100, write: true }), s = { ...one, id: 'shared', items: [one.items[0], { ...one.items[0], id: 'g' }] }; sound(s); sound({ ...one, items: [{ ...one.items[0], size: 200 }] });
+  const says = (tall: boolean) => live(s, {}, tall).match(/aria-label="([^"]*)"/)![1];
+  assert.match(says(false), /at 30\b/); assert.match(says(true), /above 20\b/, 'where 30 is not written');
+});

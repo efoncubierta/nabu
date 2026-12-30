@@ -1,0 +1,15 @@
+{
+  "nabu": 1,
+  "id": "number-line",
+  "values": { "times": 1, "p": 8 },
+  "dials": {
+    "p": { "name": "The point", "with": "line", "grab": "line.point1", "from": -5, "to": 15, "step": 1, "say": ["Move the point."] }
+  },
+  "items": [
+    { "id": "line", "kind": "figure", "figure": "number-line", "with": { "from": -5, "to": 15, "marks": 1, "numbers": 5, "points": [{ "at": "p", "name": "A" }], "jumps": [{ "from": 0, "by": 4, "times": "times", "write": true }] } }
+  ],
+  "steps": [
+    { "name": "A jump of four", "say": ["One jump of four,", "from zero."], "show": ["line"] },
+    { "name": "Two more", "say": ["Three jumps of four", "end at the point."], "set": { "times": 3, "p": 12 } }
+  ]
+}

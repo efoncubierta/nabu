@@ -13,7 +13,7 @@
 - **The catalogue**: `nabu catalogue` opens a page to look at every workspace, with its projects, kits and styles. It only reads. [How](runbooks/run-a-server.md#look-at-what-is-in-it).
 - **Boards a viewer can move**: a slider can take hold of a dot or the tip of a line in the picture, for a point on a number line or a hand that turns, with the mouse, a finger or the keys. See `projects/hands-on`. A slider can also be a switch with two states, or quiet: then its number is neither written nor spoken.
 - **Parts on a board**: a drawing of the style or a kit, which can follow a value: a hand that turns, or counters that grow in number. Everyday has the face of a clock, its two hands and a ten frame. [Why](decisions/0022-values-drive-parts.md).
-- **Figures**: an item that says what it is and gives its values, and draws and describes itself. They come in sets that a project asks for after its style, such as `clean,maths`. The first one is `fraction`, in the set `maths`. The set `science` has four small models, whose results are worked out: `circuit`, `light`, `day` and `heat`. [Which models, and what they leave out](decisions/0030-models-of-how-things-work.md). [What a figure is](decisions/0026-figures.md), [why sets](decisions/0029-sets-of-figures.md), and [how to add one](runbooks/make-a-figure.md).
+- **Figures**: an item that says what it is and gives its values, and draws and describes itself. They come in sets that a project asks for after its style, such as `clean,maths,science`. `fraction`, `clock`, `number-line` and `groups` are in the set `maths`. `circuit`, `light`, `day` and `heat` are in `science`: small models, whose results are worked out. [What a figure is](decisions/0026-figures.md), [why sets](decisions/0029-sets-of-figures.md), [which models, and what they leave out](decisions/0030-models-of-how-things-work.md), [what the ones of maths take, say and refuse](decisions/0031-clocks-lines-and-groups.md), and [how to add one](runbooks/make-a-figure.md).
 - **Solids in a space**, side by side, that fold and turn with a value. [Why](decisions/0023-flat-sides.md).
 - **Photos on a board**, written out in the file, with whose they are below. Lines and circles can point at them. [Why](decisions/0024-photos.md).
 - **Choosing on a board**: items can be marked `choosable`, so that a page can ask which of some of them a viewer picks.
@@ -55,6 +55,8 @@
 - A value that goes on by itself, such as an Earth that turns, is not built: today a value moves in a step or when a viewer moves it.
 - The page of the catalogue doesn't list the sets of figures. `nabu figures` does.
 - A figure can be chosen by its pieces, and not as a whole. Where a slider goes further than a figure can, `min` stops the picture, and the number beside the slider goes on.
+- The ends of a number line can't move, and it is always level. What is shared out in `groups` goes with a slider, and not with a finger on each thing.
+- The words of the figures in five languages were written by a model until a person reads them.
 
 ## To be decided by the owner
 

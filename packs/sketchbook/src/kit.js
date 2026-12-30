@@ -42,7 +42,7 @@ const board = {
   rule: (points, main) => crayon(points, 'rule', main ? 'muted' : 'line', v('line-edge'), .8),
   curve: (points, role, thick, thin) => (thin ? '' : crayon(points, 'curve', role, thick ? 24 : 11)) + crayon(points, 'curve', 'outline', v(thin ? 'line-main' : 'line-edge')),
   vector: (a, b, role) => crayon([a, b], 'vector', role, 12) + crayon([a, b], 'vector', 'outline', v('line-main')) + chevron(a, b, 20, 13, 'outline', v('line-main')),
-  dot: ([x, y], role) => { const o = Array.from({ length: 25 }, (_, i) => [x + 11 * Math.cos(i * Math.PI / 12), y + 11 * Math.sin(i * Math.PI / 12)]); return `<circle cx="${f1(x + 1.5)}" cy="${f1(y + 1)}" r="11" fill="${v(role)}"/>` + crayon(o, 'dot', 'outline', v('line-main'), 1); },
+  dot: ([x, y], role, r = 11, paint = 1) => { const o = Array.from({ length: 25 }, (_, i) => [x + r * Math.cos(i * Math.PI / 12), y + r * Math.sin(i * Math.PI / 12)]); return `<circle cx="${f1(x + 1.5)}" cy="${f1(y + 1)}" r="${f1(r)}" fill="${v(role)}"${paint < 1 ? ` fill-opacity="${Math.round(paint * 100) / 100}"` : ''}/>` + crayon(o, 'dot', 'outline', v('line-main'), 1); },
   part: placed,
   plane: c => `<path d="${dPath(c, null, true)}" fill="${v('raised')}"/>` + crayon([...c, c[0]], 'plane', 'ink', v('line-edge'), .8),
   // Coloured in, with pencil where the light doesn't reach.
@@ -58,9 +58,13 @@ const board = {
     return out + crayon([[x, y + h], [x, y], [x + w, y], [x + w, y + h]], 'edge', 'outline', v('line-main'), 1);
   },
   area(top, bottom, role, dark) {
-    if (top.at(-1)[0] - top[0][0] < 8) return ''; // Too thin for a crayon.
-    const step = Math.max(1, Math.round(13 / ((top.at(-1)[0] - top[0][0]) / (top.length - 1) || 1))); let out = '';
-    for (let k = 1; k < top.length; k += step) if (Math.abs(bottom[k][1] - top[k][1]) > 8) out += crayon([[top[k][0], top[k][1] + 5], [bottom[k][0], bottom[k][1] - 4]], 'area' + k, role, 10, .8);
+    const x0 = top[0][0], x1 = top.at(-1)[0], room = x1 - x0; if (room < 4) return ''; // Too thin for a crayon.
+    // Up and down strokes that keep inside. A crayon is 10 wide, so each one starts and ends where all of its width does.
+    const w = Math.min(10, room - 2), n = Math.max(1, Math.round((room - w) / 13) + 1); let out = '';
+    for (let k = 0; k < n; k++) {
+      const x = n === 1 ? (x0 + x1) / 2 : x0 + w / 2 + (room - w) * k / (n - 1), under = p => Math.abs(p[0] - x) <= w * .12 + room / top.length, from = Math.max(...top.filter(under).map(p => p[1])) + w * .4, to = Math.min(...bottom.filter(under).map(p => p[1])) - w * .35;
+      if (to > from - 1) out += crayon([[x, from], [x, to]], 'area' + k, role, f1(w), Math.min(.8, w / 12));
+    }
     // A shadow is dark on a blackboard too, where the outline is chalk, and nothing of what it falls on shows between the strokes.
     const under = dark ? `<path d="${dPath([...top, ...[...bottom].reverse()], null, true)}" fill="color-mix(in srgb,${v(role)} 8%,#141d2c)" opacity=".8"/>` : '';
     return `<g opacity="${dark ? .85 : .55}">${under}${dark ? out.replaceAll(`stroke="${v(role)}"`, `stroke="color-mix(in srgb,${v(role)} 15%,#141d2c)"`) : out}</g>`;

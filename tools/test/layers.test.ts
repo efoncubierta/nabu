@@ -14,6 +14,8 @@ const text = (f: string) => readFileSync(f, 'utf8');
 
 // The engine has its own meaning for these: the code font, and a box in the checker.
 const shared = ['code', 'solid'];
+// And this one is a list in a scene, so the path of a problem has it. As the name of a figure it is still not allowed.
+const words = ['groups'];
 
 test('the engine and the site name no pack, part, arrow, view, role or font', () => {
   for (const f of [...files(join(root, 'packages/engine/src')), ...files(join(root, 'apps/site/src'))]) {
@@ -31,11 +33,12 @@ test('the engine and the site name no pack, part, arrow, view, role or font', ()
 test('a set of figures knows the engine and nothing else, and the engine knows no set', () => {
   const sets = setFolders();
   for (const s of sets) for (const f of files(join(s.folder, 'src'))) for (const [, from] of text(f).matchAll(/from '([^']+)'/g)) assert.match(from, /^(\.\/|nabu\/engine\/)/, `${f} imports ${from}`);
+  // A class of the player, such as the clock beside its bar, is not a figure.
   for (const f of files(join(root, 'packages/engine/src'))) for (const s of sets) {
     assert.doesNotMatch(text(f), new RegExp(`from '[^']*/${s.id}/`), f);
     // A line that names both themes is about themes, and says nothing of a figure called light.
-    const said = text(f).split('\n').filter(l => !/'light'.*'dark'/.test(l)).join('\n');
-    for (const name of Object.keys(s.figures)) assert.doesNotMatch(said, new RegExp(`['"]${name}['"]`), `${f} mentions '${name}'`);
+    const said = text(f).replace(/class="[^"]*"/g, '').replace(/get\('\.[^']*'\)/g, '').split('\n').filter(l => !/'light'.*'dark'/.test(l)).join('\n');
+    for (const name of Object.keys(s.figures)) assert.doesNotMatch(said, new RegExp(`${words.includes(name) ? 'figure[^\\n]{0,20}' : ''}['"]${name}['"]`), `${f} mentions '${name}'`);
   }
 });
 

@@ -38,6 +38,7 @@ export function hoursOfLight(latitude: number, month: number): number {
 export const sunAt = (latitude: number, month: number, hour: number): number => { const s = height(month); return Math.sin(latitude * RAD) * s + Math.cos(latitude * RAD) * Math.sqrt(1 - s * s) * Math.cos((hour - 12) * 15 * RAD); };
 
 export const day: Figure<DayValues> = {
+  full: true,
   wrong: w => w.latitude === undefined ? ['needs latitude, such as "with": { "latitude": 40, "month": 6, "hour": 12 }'] : [],
   values: (w): Value[] => [{ name: 'latitude', called: 'latitude', is: w.latitude, from: -90, to: 90 }, { name: 'month', called: 'month', is: w.month ?? 6, from: 1, to: 12, whole: 'moves' }, { name: 'hour', called: 'hour', is: w.hour ?? 12, from: 0, to: 24 }, { name: 'ask', called: 'ask', is: w.ask ?? 0, from: 0, to: 1, whole: 'moves' }],
   odd: () => undefined,
@@ -103,7 +104,7 @@ export const day: Figure<DayValues> = {
       for (const h of [0, 6, 12, 18, 24]) items.push(p.line(`bar.mark${h}`, [at(h), floor - px(.2 * P)], [at(h), floor]), p.words(`bar.hour${h}`, [at(h), hours], px(.8 * P), String(h)));
       items.push({ id: 'bar.now', kind: 'dot', role: warm, at: [at(of('hour')), (top + floor) / 2], mute: true }, p.words('bar.hours', wide ? [column, down(2.3)] : [size[0] - px(longest(lit) / 2 + .3 * P), top1], letters, [t.hours, { value: q`${light} * 24 / pi`, digits: 1, unit: ' h' }], { when: known }));
     }
-    return { size, full: true, items };
+    return { size, items };
   },
   says(now, w, { lang, value, hushed, there }) {
     const t = WORDS[lang], side = w.seen === 'side', { latitude, month, hour } = now, out = [side ? t.side : t.above[latitude < 0 ? 1 : 0]], secret = now.ask >= .5, s = height(month), sun = sunAt(latitude, month, hour), m = Math.round(month);

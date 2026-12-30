@@ -36,3 +36,4 @@ A decision is never rewritten when it changes. The new one says which it replace
 | [0028](0028-an-engine-of-our-own.md) | An engine of our own, and libraries for what is hard | Accepted |
 | [0029](0029-sets-of-figures.md) | Figures come in sets that a project asks for | Accepted |
 | [0030](0030-models-of-how-things-work.md) | The set `science` is made of small models, and each says what it leaves out | Accepted |
+| [0031](0031-clocks-lines-and-groups.md) | Clocks, number lines and groups: what they take, say and refuse | Accepted |

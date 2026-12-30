@@ -41,3 +41,21 @@ for (const s of all) {
     }
   });
 }
+
+test('figures of several sets go on one page, move with one value, and each says itself', async () => {
+  const sets: FigureSet[] = await Promise.all(all.map(async s => (await import(pathToFileURL(s.entry).href)).set)), it = (id: string, figure: string, w: object) => ({ id, kind: 'figure', figure, with: w });
+  const day: any = { id: 'both', items: [it('c', 'clock', { time: 'h * 60' }), it('d', 'day', { latitude: 40, month: 6, hour: 'h' })], values: { h: 12 }, dials: { h: { name: 'Hour', with: 'd', grab: 'd', from: 0, to: 24, step: .5, digits: 1, drag: 'round', say: ['Turn the Earth.'] } }, steps: [{ name: 'Noon', show: ['c', 'd'] }, { name: 'Evening', set: { h: 21 } }] };
+  const lit: any = { id: 'lit', items: [it('f', 'fraction', { parts: 4, taken: '1 + 2 * on' }), it('e', 'circuit', { bulbs: 1, switch: 'on' })], values: { on: 0 }, dials: { on: { kind: 'switch', name: 'Switch', with: 'e', grab: 'e.switch', say: ['Press it.'] } }, steps: [{ name: 'One' }] };
+  for (const raw of styles) { const undo = dress(raw.style, { figures: sets }); try {
+    const kit: any = connect({ ...raw, films: {} }, {}), alt = (svg: string) => svg.match(/aria-label="([^"]*)"/)![1];
+    for (const s of [day, lit]) assert.deepEqual(kit.checkScene(s), [], s.id);
+    for (const tall of [false, true]) {
+      const film = kit.sceneFilm(day), at = (h: number) => alt(film.frame(film.beats[0].rest, tall, { values: { h } }));
+      // The clock comes first on the page, so it is heard first, and the Earth after it.
+      for (const h of [6, 21]) { const said = at(h); assert.match(said, new RegExp(`^A clock.*short hand.*${h % 12}`)); assert.match(said, /Earth/); } assert.notEqual(at(6), at(21));
+      assert.match(film.frame(film.beats[0].rest, tall, { values: { h: 6 } }), /data-dial="h"[^>]*aria-valuenow="6"/);
+      const loop = kit.sceneFilm(lit), page = (on: number): string => loop.frame(loop.beats[0].rest, tall, { values: { on } });
+      assert.match(page(1), /data-dial="on" role="switch"[^>]*aria-checked="true"/); assert.match(alt(page(0)), /Coloured: 1\./); assert.match(alt(page(1)), /Coloured: 3\./);
+    }
+  } finally { undo(); } }
+});

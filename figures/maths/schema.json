@@ -2,6 +2,114 @@
  "$ref": "#/definitions/Item",
  "$schema": "http://json-schema.org/draft-07/schema#",
  "definitions": {
+  "ClockItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "clock",
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/ClockValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
+  "ClockValues": {
+   "additionalProperties": false,
+   "properties": {
+    "colours": {
+     "additionalProperties": false,
+     "description": "A colour for each hand. Left out, the short one has the colour of the clock, and the long one the second colour of the style.",
+     "properties": {
+      "long": {
+       "type": "string"
+      },
+      "short": {
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "compare": {
+     "description": "Two to six clocks, each with its time. It takes the place of time.",
+     "items": {
+      "$ref": "#/definitions/Num"
+     },
+     "type": "array"
+    },
+    "hours": {
+     "description": "24 adds the hours from 13 to 24 inside the others. With this, or with the minutes, there is room for three clocks, and with both for one.",
+     "enum": [
+      12,
+      24
+     ],
+     "type": "number"
+    },
+    "minutes": {
+     "description": "Writes the minutes, 5 to 60, round the outside.",
+     "type": "boolean"
+    },
+    "time": {
+     "$ref": "#/definitions/Num",
+     "description": "What time it is: \"7:25\", or a sum that counts minutes from midnight, such as t for a slider or a step. 445 is 7:25. Left out, the clock has no hands."
+    },
+    "write": {
+     "description": "Writes the time below, as 7:25, or 19:25 with \"hours\": 24. It is the piece called value, so a step can show it later.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
   "FractionItem": {
    "additionalProperties": false,
    "properties": {
@@ -84,10 +192,36 @@
      "type": "array"
     },
     "parts": {
-     "$ref": "#/definitions/Num"
+     "$ref": "#/definitions/Num",
+     "description": "In how many equal parts one whole is cut. A whole number, or a sum that gives one."
+    },
+    "second": {
+     "additionalProperties": false,
+     "description": "How many of the parts after those have another colour, and which colour.",
+     "properties": {
+      "role": {
+       "type": "string"
+      },
+      "taken": {
+       "$ref": "#/definitions/Num"
+      }
+     },
+     "required": [
+      "taken",
+      "role"
+     ],
+     "type": "object"
     },
     "taken": {
-     "$ref": "#/definitions/Num"
+     "$ref": "#/definitions/Num",
+     "description": "How many of the parts have colour, from the first one on. A whole number, or a sum that gives one."
+    },
+    "which": {
+     "description": "Which parts have colour, such as [1, 4, 6], where they are not the first ones. It takes the place of taken.",
+     "items": {
+      "type": "number"
+     },
+     "type": "array"
     },
     "wholes": {
      "description": "How many wholes there are, for a fraction that is more than one. Left out, 1. They are side by side, and bars one below the other unless they are compared.",
@@ -100,9 +234,258 @@
    },
    "type": "object"
   },
+  "GroupsItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "groups",
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/GroupsValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
+  "GroupsValues": {
+   "additionalProperties": false,
+   "properties": {
+    "as": {
+     "description": "On plates, in rows one below the other, or loose. Plates are the usual ones.",
+     "enum": [
+      "plates",
+      "rows",
+      "loose"
+     ],
+     "type": "string"
+    },
+    "each": {
+     "$ref": "#/definitions/Num",
+     "description": "How many in each group."
+    },
+    "groups": {
+     "$ref": "#/definitions/Num",
+     "description": "How many groups. A whole number, or a sum that gives one."
+    },
+    "of": {
+     "description": "Something to count from the style or its kits, such as apple. Left out, plain counters.",
+     "type": "string"
+    },
+    "over": {
+     "$ref": "#/definitions/Num",
+     "description": "How many are left over, beside the groups."
+    },
+    "shared": {
+     "$ref": "#/definitions/Num",
+     "description": "With things: how many have been shared out so far, one by one, for steps or a slider. Left out, all of them."
+    },
+    "taken": {
+     "$ref": "#/definitions/Num",
+     "description": "How many have colour, from the first one on, such as 3 of 8. Left out, all of them."
+    },
+    "things": {
+     "$ref": "#/definitions/Num",
+     "description": "How many there are in all, to share them out equally. It takes the place of each and over, which are worked out."
+    },
+    "write": {
+     "description": "Writes it below, such as 3 × 4 + 1 = 13, or 13 = 3 × 4 + 1 with things. It is the piece called value, so a step can show it later.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
   "Item": {
-   "$ref": "#/definitions/FractionItem",
+   "anyOf": [
+    {
+     "$ref": "#/definitions/FractionItem"
+    },
+    {
+     "$ref": "#/definitions/ClockItem"
+    },
+    {
+     "$ref": "#/definitions/NumberLineItem"
+    },
+    {
+     "$ref": "#/definitions/GroupsItem"
+    }
+   ],
    "description": "How each one is written in a board. npm run schemas makes schema.json from this."
+  },
+  "LineJumps": {
+   "additionalProperties": false,
+   "properties": {
+    "by": {
+     "$ref": "#/definitions/Num",
+     "description": "How far each one goes. Below zero it goes back."
+    },
+    "from": {
+     "$ref": "#/definitions/Num",
+     "description": "Where the first one starts."
+    },
+    "role": {
+     "description": "Another colour.",
+     "type": "string"
+    },
+    "times": {
+     "$ref": "#/definitions/Num",
+     "description": "How many there are, one after the other. Left out, 1."
+    },
+    "write": {
+     "description": "Writes the size of each one over it, such as +4.",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "from",
+    "by"
+   ],
+   "type": "object"
+  },
+  "LinePoint": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "$ref": "#/definitions/Num",
+     "description": "Where it is, in the numbers of the line. A sum lets a step or a slider move it."
+    },
+    "digits": {
+     "description": "How many decimals that number has. Left out, as many as the numbers of the line.",
+     "type": "number"
+    },
+    "name": {
+     "description": "A short name, written with it, such as A.",
+     "type": "string"
+    },
+    "role": {
+     "description": "Another colour.",
+     "type": "string"
+    },
+    "write": {
+     "description": "Writes its number with it. It is the piece point1.value, so a step can show it later.",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "at"
+   ],
+   "type": "object"
+  },
+  "LineValues": {
+   "additionalProperties": false,
+   "properties": {
+    "as": {
+     "description": "'fraction' writes them as fractions, for marks such as \"1/4\".",
+     "enum": [
+      "decimal",
+      "fraction"
+     ],
+     "type": "string"
+    },
+    "from": {
+     "$ref": "#/definitions/Num",
+     "description": "The numbers at its ends: 0 and 10 if they are left out."
+    },
+    "hidden": {
+     "description": "Numbers that have a question mark in their place.",
+     "items": {
+      "$ref": "#/definitions/Num"
+     },
+     "type": "array"
+    },
+    "jumps": {
+     "description": "Up to four rows of jumps over the line.",
+     "items": {
+      "$ref": "#/definitions/LineJumps"
+     },
+     "type": "array"
+    },
+    "marks": {
+     "$ref": "#/definitions/Num",
+     "description": "From one mark to the next, such as 1, 0.1 or \"1/4\". Left out, a distance that suits."
+    },
+    "numbers": {
+     "anyOf": [
+      {
+       "const": "ends",
+       "type": "string"
+      },
+      {
+       "const": "none",
+       "type": "string"
+      },
+      {
+       "$ref": "#/definitions/Num"
+      },
+      {
+       "items": {
+        "$ref": "#/definitions/Num"
+       },
+       "type": "array"
+      }
+     ],
+     "description": "Which numbers are written: from one to the next, such as 5, or a list of them, or 'ends' or 'none'. Left out, as many as can be read."
+    },
+    "points": {
+     "description": "Up to six points.",
+     "items": {
+      "$ref": "#/definitions/LinePoint"
+     },
+     "type": "array"
+    },
+    "to": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "type": "object"
   },
   "Num": {
    "description": "A number, or a sum such as '1 / n' or 'cos(turn) * 2' that uses the values of the scene.",
@@ -111,20 +494,107 @@
     "string"
    ]
   },
+  "NumberLineItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "number-line",
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/LineValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
   "Share": {
    "additionalProperties": false,
    "description": "A fraction: equal parts, and how many of them have colour.",
    "properties": {
     "parts": {
-     "$ref": "#/definitions/Num"
+     "$ref": "#/definitions/Num",
+     "description": "In how many equal parts one whole is cut. A whole number, or a sum that gives one."
+    },
+    "second": {
+     "additionalProperties": false,
+     "description": "How many of the parts after those have another colour, and which colour.",
+     "properties": {
+      "role": {
+       "type": "string"
+      },
+      "taken": {
+       "$ref": "#/definitions/Num"
+      }
+     },
+     "required": [
+      "taken",
+      "role"
+     ],
+     "type": "object"
     },
     "taken": {
-     "$ref": "#/definitions/Num"
+     "$ref": "#/definitions/Num",
+     "description": "How many of the parts have colour, from the first one on. A whole number, or a sum that gives one."
+    },
+    "which": {
+     "description": "Which parts have colour, such as [1, 4, 6], where they are not the first ones. It takes the place of taken.",
+     "items": {
+      "type": "number"
+     },
+     "type": "array"
     }
    },
    "required": [
-    "parts",
-    "taken"
+    "parts"
    ],
    "type": "object"
   }

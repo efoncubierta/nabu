@@ -1,0 +1,16 @@
+{
+  "nabu": 1,
+  "id": "groups",
+  "values": { "shared": 0 },
+  "dials": {
+    "shared": { "name": "Shared out", "with": "plates", "from": 0, "to": 13, "step": 1, "say": ["Give them out one by one."] }
+  },
+  "items": [
+    { "id": "plates", "kind": "figure", "figure": "groups", "with": { "groups": 4, "things": 13, "shared": "shared", "write": true } }
+  ],
+  "steps": [
+    { "name": "Thirteen to share", "say": ["Thirteen things,", "and four plates."], "show": ["plates"], "hide": ["plates.value"] },
+    { "name": "Once round", "say": ["One for each plate."], "set": { "shared": 4 } },
+    { "name": "Until it isn't fair", "say": ["Three on each plate,", "and one is left over."], "set": { "shared": 12 }, "show": ["plates.value"] }
+  ]
+}

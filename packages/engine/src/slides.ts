@@ -64,7 +64,7 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
   const now = () => { const s = show.slides[at.slide]; return { film: s.film, beat: s.film.beats[s.stops[at.stop]] }; };
   const page = () => el.getRootNode() as Document | ShadowRoot;
   const idOf = (n: Element | null | undefined) => n && screen.contains(n) ? n.closest<SVGElement>('[data-id]')?.dataset.id : undefined;
-  const markOf = (n: Element | null | undefined) => { const g = n && screen.contains(n) ? n.closest<SVGElement>('[data-id],[data-dial]') : null; return g && (g.dataset.id !== undefined ? `id:${g.dataset.id}` : `dial:${g.dataset.dial}`); };
+  const markOf = (n: Element | null | undefined) => { const g = n && screen.contains(n) ? n.closest<SVGElement>('[data-id],[data-dial]') : null; return g && (g.dataset.id !== undefined ? `id:${g.dataset.id}` : `dial:${g.dataset.dial}:${g.dataset.grip ?? 0}`); };
   const tell = (name: string, detail: object) => el.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
 
   const draw = () => {

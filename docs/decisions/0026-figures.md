@@ -29,4 +29,4 @@
 
 **What the format needs.** No entry in `UPGRADES`: old boards say what they said. `alt` and `tall` can be missing now, a place of an equation can be a sum, and there is a kind of item that extensions haven't seen, so `extend.Format` went from 3 to 4. An older Nabu refuses a board with a figure.
 
-**What it leaves out.** Parts with colour that are not the first ones, more than one colour, a square cut into other rows and columns than its own, 3 of 8 apples, and choosing a whole figure among several. The words in five languages were written by a model until a person reads them.
+**What it leaves out.** A square cut into other rows and columns than its own, and choosing a whole figure among several. Parts with colour that are not the first ones, a second colour, and 3 of 8 apples came with [0031](0031-clocks-lines-and-groups.md). The words in five languages were written by a model until a person reads them.

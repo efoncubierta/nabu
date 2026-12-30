@@ -595,6 +595,11 @@
    "additionalProperties": false,
    "description": "A value that viewers can move with a slider, or turn on and off with a switch. Pictures and video never show it.",
    "properties": {
+    "as": {
+     "const": "time",
+     "description": "'time' is for a value that counts minutes from midnight. It is written and said as a time of day: 445 is 7:25. Leave out digits and unit.",
+     "type": "string"
+    },
     "digits": {
      "type": "number"
     },
@@ -619,7 +624,7 @@
     },
     "kind": {
      "const": "switch",
-     "description": "A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, quiet and drag, and say what is true in both states. With grab it is on that item too, and a tap there turns it over. A slider is the default.",
+     "description": "A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, as, quiet and drag, and say what is true in both states. With grab it is on that item too, and a tap there turns it over. A slider is the default.",
      "type": "string"
     },
     "name": {
@@ -712,6 +717,9 @@
     },
     "role": {
      "type": "string"
+    },
+    "size": {
+     "type": "number"
     }
    },
    "required": [
@@ -1191,6 +1199,9 @@
      "properties": {
       "digits": {
        "type": "number"
+      },
+      "group": {
+       "type": "string"
       },
       "unit": {
        "type": "string"

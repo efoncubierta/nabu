@@ -99,6 +99,37 @@ func TestAProjectAsksForASet(t *testing.T) {
 	}
 }
 
+// Figures of two sets share a page, and one value moves both of them. What is missing is asked for by its name.
+func TestFiguresOfTwoSetsOnOnePage(t *testing.T) {
+	if _, err := chrome.Find(""); err != nil {
+		t.Skip("needs Google Chrome")
+	}
+	_, c := start(t)
+	ctx := t.Context()
+	board := json.RawMessage(`{"nabu":1,"id":"noon","values":{"h":12},"dials":{"h":{"name":"Hour","with":"d","grab":"d","from":0,"to":24,"step":0.5,"digits":1,"drag":"round","say":["Turn the Earth."]}},"items":[{"id":"c","kind":"figure","figure":"clock","with":{"time":"h * 60"}},{"id":"d","kind":"figure","figure":"day","with":{"latitude":40,"month":6,"hour":"h"}}],"steps":[{"name":"Noon","show":["c","d"]}]}`)
+	look := api.Which{Style: "clean,maths,science", Scene: board}
+	if a, err := c.Check(ctx, api.CheckRequest{Which: look}); err != nil || !a.OK {
+		t.Fatalf("both sets: %+v %v", a, err)
+	}
+	p, err := c.Render(ctx, api.RenderRequest{Which: look, Format: "png", Theme: "light", Scale: 1})
+	if err != nil || len(p.Data) == 0 || !strings.HasPrefix(p.Alt, "A clock.") || !strings.Contains(p.Alt, "Earth") {
+		t.Errorf("the picture says both: %q %v", p.Alt, err)
+	}
+	if a, err := c.Check(ctx, api.CheckRequest{Which: api.Which{Style: "clean,maths", Scene: board}}); err != nil || a.OK || len(a.Problems) != 1 || a.Problems[0].Path != "/items/1/figure" || !strings.Contains(a.Problems[0].Message, "science") {
+		t.Errorf("without one of them: %+v %v", a, err)
+	}
+	f, err := c.Schema(ctx, "clean,maths,science", "board")
+	if err != nil || !strings.Contains(string(f), `"const":"clock"`) || !strings.Contains(string(f), `"const":"day"`) {
+		t.Errorf("the format has both: %v", err)
+	}
+	if _, err := c.PutProject(ctx, "p", api.ProjectRequest{Style: "clean,maths,science"}); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := c.Save(ctx, "p", "noon", api.SaveRequest{Content: board}); err != nil || !s.OK {
+		t.Errorf("saved with both: %+v %v", s, err)
+	}
+}
+
 // Slides in one file have the figures inside, in the language of the talk.
 func TestSlidesWithAFigure(t *testing.T) {
 	run := talkingIn(t, "clean,maths", `{"id":"talk","title":"Talk","slides":[{"scene":"part"}]}`, string(part("3")))
@@ -113,13 +144,17 @@ func TestASetFromAnExtension(t *testing.T) {
 	if _, err := chrome.Find(""); err != nil {
 		t.Skip("needs Google Chrome")
 	}
-	files := map[string]string{}
-	for _, f := range []string{"set.json", "schema.json", "guide.md", "src/index.ts", "src/fraction.ts"} {
+	// The fraction of maths under another name, by itself.
+	files := map[string]string{
+		"figures/ours/set.json":     `{"title":"Ours","about":"One figure.","figures":{"share":"Equal parts."}}`,
+		"figures/ours/src/index.ts": "import type { FigureSet } from 'nabu/engine/figures/figure.ts';\nimport { fraction } from './fraction.ts';\nexport const set: FigureSet = { id: 'ours', figures: { share: fraction } };\n",
+	}
+	for _, f := range []string{"schema.json", "guide.md", "src/fraction.ts"} {
 		b, err := nabu.Files.ReadFile("figures/maths/" + f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		files["figures/ours/"+f] = strings.NewReplacer(`"fraction":`, `"share":`, `"const": "fraction"`, `"const": "share"`, `id: 'maths', figures: { fraction }`, `id: 'ours', figures: { share: fraction }`).Replace(string(b))
+		files["figures/ours/"+f] = strings.ReplaceAll(string(b), `"const": "fraction"`, `"const": "share"`)
 	}
 	c, ctx := extended(t, map[string]any{"extensions": []any{map[string]string{"from": folder(t, map[string]any{"nabu": 4, "id": "ours", "title": "Ours", "version": "1"}, files)}}}), t.Context()
 	if x, err := c.Extensions(ctx); err != nil || len(x) != 1 || len(x[0].Figures) != 1 {

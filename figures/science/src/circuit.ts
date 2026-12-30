@@ -42,6 +42,7 @@ export function currents(cells: number, branches: { bulbs: number; closed: boole
 }
 
 export const circuit: Figure<CircuitValues> = {
+  full: true,
   wrong(w) {
     const out: string[] = [], of = pieces(w);
     if (w.branches && w.bulbs !== undefined) out.push('has bulbs and branches, and it can\'t be both. Say how many bulbs each branch has');
@@ -111,7 +112,7 @@ export const circuit: Figure<CircuitValues> = {
         if (w.write) items.push(p.words(`${id}.number`, [x, y - (symbols ? .14 : .09)], .072, { value: r ? q`${of('bulbs1')} + ${i}` : i }, { when }));
       }
     });
-    return { size: [W, high], full: true, items };
+    return { size: [W, high], items };
   },
   says(now, w, { lang, value, hushed, there }) {
     const t = WORDS[lang], branches = ways(w), stuff = pieces(w), out = [w.branches ? t.two : t.one]; let count = 0;
