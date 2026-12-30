@@ -126,3 +126,11 @@ test('the format knows a figure, and a board without one is drawn from the same 
   const schema = withFigures(JSON.parse(read('packages/engine/schema/board.json')), [{ id: 'maths', schema: JSON.parse(read('figures/maths/schema.json')) }]), wrong = (s: object) => shape(schema, s).map(p => p.message).join('\n');
   assert.equal(wrong({ nabu: 1, ...board({ parts: 8, taken: 3 }, { at: [640, 400], size: 700 }) }), ''); assert.match(wrong(board({ parts: 8, taken: 3, as: 'pie' })), /bar/); assert.match(wrong(board({ parts: 8, takes: 3 })), /did you mean taken/);
 });
+
+test('the crayon of a style stays inside a small circle, up to its left edge', () => {
+  const s = board({ parts: 5, taken: 5, as: 'circle' }, { at: [640, 400], size: 80 }, { tall: { f: { at: [360, 500], size: 80 } } });
+  for (const [tall, cx, cy] of [[false, 640, 400], [true, 360, 500]] as const) {
+    const strokes = [...live(s, {}, tall, pencil).matchAll(/<path d="(M[^"]+)" fill="none" stroke="var\(--(?!outline|ink|muted)[^"]*" stroke-width="([\d.]+)"/g)]; assert.ok(strokes.length > 10);
+    for (const [, d, w] of strokes) for (const p of d.match(/-?[\d.]+ -?[\d.]+/g)!) { const [x, y] = p.split(' ').map(Number); assert.ok(Math.hypot(x - cx, y - cy) + +w * .3 <= 40 + 1.5, `${x} ${y}`); }
+  }
+});

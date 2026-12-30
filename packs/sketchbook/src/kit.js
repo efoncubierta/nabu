@@ -58,9 +58,13 @@ const board = {
     return out + crayon([[x, y + h], [x, y], [x + w, y], [x + w, y + h]], 'edge', 'outline', v('line-main'), 1);
   },
   area(top, bottom, role, dark) {
-    if (top.at(-1)[0] - top[0][0] < 8) return ''; // Too thin for a crayon.
-    const step = Math.max(1, Math.round(13 / ((top.at(-1)[0] - top[0][0]) / (top.length - 1) || 1))); let out = '';
-    for (let k = 1; k < top.length; k += step) if (Math.abs(bottom[k][1] - top[k][1]) > 8) out += crayon([[top[k][0], top[k][1] + 5], [bottom[k][0], bottom[k][1] - 4]], 'area' + k, dark ? 'outline' : role, 10, .8);
+    const x0 = top[0][0], x1 = top.at(-1)[0], room = x1 - x0; if (room < 4) return ''; // Too thin for a crayon.
+    // Up and down strokes that keep inside. A crayon is 10 wide, so each one starts and ends where all of its width does.
+    const w = Math.min(10, room - 2), n = Math.max(1, Math.round((room - w) / 13) + 1); let out = '';
+    for (let k = 0; k < n; k++) {
+      const x = n === 1 ? (x0 + x1) / 2 : x0 + w / 2 + (room - w) * k / (n - 1), under = p => Math.abs(p[0] - x) <= w * .12 + room / top.length, from = Math.max(...top.filter(under).map(p => p[1])) + w * .4, to = Math.min(...bottom.filter(under).map(p => p[1])) - w * .35;
+      if (to > from - 1) out += crayon([[x, from], [x, to]], 'area' + k, dark ? 'outline' : role, f1(w), Math.min(.8, w / 12));
+    }
     return `<g opacity="${dark ? .8 : .55}">${out}</g>`;
   },
   stroke: (points, px, colour) => crayon(points, 'stroke', colour, f1(Math.max(2, px * .06)), .7)
