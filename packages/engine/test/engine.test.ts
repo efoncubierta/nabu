@@ -124,7 +124,7 @@ test('the checker catches mistakes on a board', () => {
 });
 
 test('an area can be dark, for a shadow, in every style', () => {
-  for (const [name, style] of [['clean', clean], ['sketchbook', sketchbook]] as [string, any][]) { const make = (dark?: boolean) => style.style.board.area([[0, 0], [100, 0], [200, 0]], [[0, 90], [100, 90], [200, 90]], 'main', dark); assert.notEqual(make(true), make(), name); assert.equal(make(false), make(), name); }
+  for (const [name, style] of [['clean', clean], ['sketchbook', sketchbook]] as [string, any][]) { const make = (dark?: boolean) => style.style.board.area([[0, 0], [100, 0], [200, 0]], [[0, 90], [100, 90], [200, 90]], 'main', dark); assert.notEqual(make(true), make(), name); assert.equal(make(false), make(), name); assert.doesNotMatch(make(true), /stroke="var|fill="var/, `${name}: a colour of the theme may be a light one`); }
 });
 
 test('axes can have fine lines behind what is on them, and a line can be one dark, narrow line', () => {

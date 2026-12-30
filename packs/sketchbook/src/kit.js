@@ -60,8 +60,9 @@ const board = {
   area(top, bottom, role, dark) {
     if (top.at(-1)[0] - top[0][0] < 8) return ''; // Too thin for a crayon.
     const step = Math.max(1, Math.round(13 / ((top.at(-1)[0] - top[0][0]) / (top.length - 1) || 1))); let out = '';
-    for (let k = 1; k < top.length; k += step) if (Math.abs(bottom[k][1] - top[k][1]) > 8) out += crayon([[top[k][0], top[k][1] + 5], [bottom[k][0], bottom[k][1] - 4]], 'area' + k, dark ? 'outline' : role, 10, .8);
-    return `<g opacity="${dark ? .8 : .55}">${out}</g>`;
+    for (let k = 1; k < top.length; k += step) if (Math.abs(bottom[k][1] - top[k][1]) > 8) out += crayon([[top[k][0], top[k][1] + 5], [bottom[k][0], bottom[k][1] - 4]], 'area' + k, role, 10, .8);
+    // A shadow is dark on a blackboard too, where the outline is chalk.
+    return `<g opacity="${dark ? .85 : .55}">${dark ? out.replaceAll(`stroke="${v(role)}"`, `stroke="color-mix(in srgb,${v(role)} 15%,#141d2c)"`) : out}</g>`;
   },
   stroke: (points, px, colour) => crayon(points, 'stroke', colour, f1(Math.max(2, px * .06)), .7)
 };
