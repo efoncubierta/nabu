@@ -132,3 +132,30 @@ func TestATallFilmIsPaperToItsEdges(t *testing.T) {
 		}
 	}
 }
+
+// The limit is for what the code does, and not for a computer that is slow to open its page. Every way of getting stuck still ends.
+func TestOpeningAPageIsNotTheFaultOfItsCode(t *testing.T) {
+	e := ready(t, t.TempDir())
+	code := func(js string) Code {
+		return Code{fstest.MapFS{"extension.js": {Data: []byte(js)}}, []string{"check"}}
+	}
+	slow := func(key string, c Code, limit time.Duration) error {
+		var out any
+		return e.closed(t.Context(), key, c, limit, func() { time.Sleep(limit + limit/2) }, "check", &out, map[string]string{})
+	}
+	if err := slow("well", code(`export const check = () => [];`), 4*time.Second); err != nil {
+		t.Errorf("a slow computer: %v", err)
+	}
+	for where, js := range map[string]string{"asked": `export const check = () => { for (;;); };`, "loading": `for (;;); export const check = () => [];`} {
+		began := time.Now()
+		if err := slow(where, code(js), 4*time.Second); err == nil || !strings.Contains(err.Error(), "took more than 4s") {
+			t.Errorf("stuck while %s: %v", where, err)
+		}
+		if took := time.Since(began); took > opening {
+			t.Errorf("stuck while %s: it took %s to say so", where, took)
+		}
+	}
+	if err := slow("asked", code(`export const check = () => [];`), 4*time.Second); err != nil {
+		t.Errorf("after one that was stuck: %v", err)
+	}
+}

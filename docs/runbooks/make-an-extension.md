@@ -38,7 +38,7 @@ Both also get `options` (from the settings) and `project` (`id`, `title`, `style
 - **It can import** its own files, `nabu`, `nabu/player.css` and `nabu/slides.css`. `nabu` is [the library](../decisions/0012-what-others-use.md) of the server it runs in, so they never differ. A `.css`, `.html`, `.svg`, `.txt` or `.md` gives its text. To use anything else, or TypeScript with packages, build it into one `extension.js` first and leave `nabu` out of it.
 - A problem with the code `shape` means that a document of your kind can't be kept. Any other is saved and told, with the name of your extension in front.
 - To refuse an export, throw an error with a sentence that helps.
-- There are 10 seconds for a check and 10 minutes for an export, and 100 MB for its files.
+- There are 10 seconds for a check and 10 minutes for an export, and 100 MB for its files. Opening the page isn't counted, but what the code does while it loads has as long as a check.
 - If your code fails, the request fails and names you.
 - **Remember nothing.** Each workspace has a page of its own, and Nabu closes it when it wants to.
 

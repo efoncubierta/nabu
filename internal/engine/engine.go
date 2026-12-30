@@ -377,8 +377,11 @@ func (e *Engine) in(ctx context.Context, key, stamp string, open func(context.Co
 		}
 	}
 	if p.tab != nil {
-		var there bool // its own code can have taken it somewhere else
-		if err := p.tab.Eval(ctx, "'nabu' in window", &there); err != nil || !there || p.stamp != stamp {
+		var there bool // its own code can have taken it somewhere else, or can be busy since the last answer
+		soon, cancel := context.WithTimeout(ctx, 10*time.Second)
+		err := p.tab.Eval(soon, "'nabu' in window", &there)
+		cancel()
+		if err != nil || !there || p.stamp != stamp {
 			p.tab.Stop()
 			p.tab = nil
 		}
@@ -393,7 +396,7 @@ func (e *Engine) in(ctx context.Context, key, stamp string, open func(context.Co
 		p.stamp = stamp
 	}
 	err = do(p.tab)
-	if ctx.Err() != nil || errors.Is(err, chrome.ErrClosed) { // the page is stuck or gone, so the next question gets a new one
+	if ctx.Err() != nil || errors.Is(err, chrome.ErrClosed) || errors.As(err, new(errStuck)) { // the page is stuck or gone, so the next question gets a new one
 		p.tab.Stop()
 		p.tab = nil
 		if err == nil || ctx.Err() != nil {
