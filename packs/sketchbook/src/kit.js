@@ -42,7 +42,7 @@ const board = {
   rule: (points, main) => crayon(points, 'rule', main ? 'muted' : 'line', v('line-edge'), .8),
   curve: (points, role, thick, thin) => (thin ? '' : crayon(points, 'curve', role, thick ? 24 : 11)) + crayon(points, 'curve', 'outline', v(thin ? 'line-main' : 'line-edge')),
   vector: (a, b, role) => crayon([a, b], 'vector', role, 12) + crayon([a, b], 'vector', 'outline', v('line-main')) + chevron(a, b, 20, 13, 'outline', v('line-main')),
-  dot: ([x, y], role) => { const o = Array.from({ length: 25 }, (_, i) => [x + 11 * Math.cos(i * Math.PI / 12), y + 11 * Math.sin(i * Math.PI / 12)]); return `<circle cx="${f1(x + 1.5)}" cy="${f1(y + 1)}" r="11" fill="${v(role)}"/>` + crayon(o, 'dot', 'outline', v('line-main'), 1); },
+  dot: ([x, y], role, r = 11, paint = 1) => { const o = Array.from({ length: 25 }, (_, i) => [x + r * Math.cos(i * Math.PI / 12), y + r * Math.sin(i * Math.PI / 12)]); return `<circle cx="${f1(x + 1.5)}" cy="${f1(y + 1)}" r="${f1(r)}" fill="${v(role)}"${paint < 1 ? ` fill-opacity="${Math.round(paint * 100) / 100}"` : ''}/>` + crayon(o, 'dot', 'outline', v('line-main'), 1); },
   part: placed,
   plane: c => `<path d="${dPath(c, null, true)}" fill="${v('raised')}"/>` + crayon([...c, c[0]], 'plane', 'ink', v('line-edge'), .8),
   // Coloured in, with pencil where the light doesn't reach.

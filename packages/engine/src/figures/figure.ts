@@ -35,7 +35,7 @@ type Loose<A> = A extends unknown ? Omit<A, 'on' | 'name' | 'about'> & { name?: 
 /** What the engine knows about an item that came out of a figure, and no document can say. */
 export interface Extra {
   /** It is there while this is more than 0. */ when?: Num;
-  /** How much of its colour an area has, from 0 to 1. Without colour it can still be chosen. */ paint?: Num;
+  /** How much of its colour an area, a dot or a part has, from 0 to 1. Without colour it can still be chosen: a dot keeps its edge, and a part is faint. */ paint?: Num;
   /** Nobody can choose it: a line, or words. */ mute?: boolean;
   /** The id of the figure it is a piece of. */ figure?: string;
 }
@@ -60,7 +60,7 @@ export interface Figure<W = any> {
   odd(now: Values, w: W): string | undefined;
   draw(w: W, tools: Tools): Drawing;
   /** What it says of itself. hushed are the values that a quiet slider keeps to itself, and written is true while the piece called value, or row2.value, is in the picture. */
-  says(now: Values, w: W, o: { lang: Lang; value: boolean; hushed: Set<string>; written: boolean }): string;
+  says(now: Values, w: W, o: { lang: Lang; value: boolean; hushed: Set<string>; written: boolean; /** What a part of the style or its kits is called. */ called(part: string): string }): string;
 }
 
 /** Some figures that belong together. A set is a folder, figures/<id>, whose src/index.ts gives this as `set`. */

@@ -57,3 +57,13 @@ test('a figure can have several handles that move together, and a hand that goes
     assert.match(plain.checkScene(s({ as: 'time', unit: 'm' })).join(), /has no digits and no unit/);
   } finally { undo(); }
 });
+
+test('a dot can be something to count, with a size of its own, and it and a part can have some of their colour', () => {
+  const tray: Figure<{ n: number | string }> = { wrong: () => [], values: w => [{ name: 'n', called: 'number', is: w.n, from: 0, to: 2, whole: 'moves' }], odd: () => undefined, says: (_, _w, o) => `Each one: ${o.called('person')}.`, draw: (_, o) => ({ size: [4, 2], items: [{ id: 'a', kind: 'dot', at: [1, 1], size: 1, role: o.role, paint: o.of('n') }, { id: 'b', kind: 'part', part: 'person', at: [3, 1], size: 1, paint: `${o.of('n')} - 1` }] }) };
+  const undo = dress(raw.style, { figures: [{ id: 'trays', figures: { tray, nobody: { ...tray, draw: () => ({ size: [1, 1], items: [1, 2].map(n => ({ id: `x${n}`, kind: 'part', part: 'aple', at: [0, 0], size: 1 })) }) } } }] });
+  try {
+    const s = (n: number, figure = 'tray'): any => ({ id: `t${n}${figure}`, items: [{ id: 'f', kind: 'figure', figure, with: { n } }], steps: [{}] }); for (const n of [0, 1, 2]) assert.deepEqual(plain.checkScene(s(n)), []);
+    const r = plain.sceneStill(s(2)).match(/<circle[^>]* r="([\d.]+)" fill="var\(--main\)" stroke/); assert.ok(+r[1] > 60, 'as wide as a unit of its axes'); assert.match(plain.sceneStill(s(0)), /fill-opacity="0"/); assert.equal(alt(plain, s(1)), 'Each one: Person.'); assert.match(plain.sceneStill(s(1)), /<g opacity="0?\.25"/); assert.doesNotMatch(plain.sceneStill(s(2)), /opacity/);
+    assert.deepEqual(plain.checkScene(s(1, 'nobody')), ['f is made of aple, and there is no part called that in this style or its kits']);
+  } finally { undo(); }
+});

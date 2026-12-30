@@ -717,6 +717,9 @@
     },
     "role": {
      "type": "string"
+    },
+    "size": {
+     "type": "number"
     }
    },
    "required": [

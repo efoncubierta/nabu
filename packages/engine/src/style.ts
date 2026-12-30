@@ -23,7 +23,7 @@ export interface Board {
   /** thick is for a line that asks for it, and thin for one that is a single dark, narrow line without its colour. A style without them draws them all alike. */
   curve(points: P[], role: string, thick?: boolean, thin?: boolean): string;
   vector(from: P, to: P, role: string): string;
-  dot(at: P, role: string): string;
+  /** A point. With r, a thing to count of that radius, and paint is how much of its colour it has, from 0 to 1: without any, only its edge. */ dot(at: P, role: string, r?: number, paint?: number): string;
   /** A part, as wide as s times its room, with its middle at a point of the page. The pen stays as thick as for the rest of the board. art is there for a part that is data, as its values make it now. Without this, a style can't put parts on a board. */
   part?(kind: string, at: P, s: number, art?: Art): string;
   /** One bar of a chart: its top left corner and its size. */

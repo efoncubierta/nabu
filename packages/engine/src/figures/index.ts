@@ -7,7 +7,7 @@ import type { Schema } from '../shape.ts';
 import { type Figure, type FigureItem, type Made, type Piece, uses } from './figure.ts';
 
 /** The figures that there are to draw with, and those that are in a set nobody asked for, each with the name of its set. */
-export interface Stock { figures?: Record<string, Figure>; elsewhere?: Record<string, string> }
+export interface Stock { figures?: Record<string, Figure>; elsewhere?: Record<string, string>; /** What there is to draw with in the style and its kits, with what it is called first. */ parts?: Record<string, readonly [name: string, ...unknown[]]> }
 const has = <A>(all: Record<string, A> | undefined, name: string): A | undefined => all && Object.hasOwn(all, name) ? all[name] : undefined;
 
 /** Why a figure can't be drawn here, and which set to ask for. Nothing if it can. */
@@ -106,11 +106,12 @@ export function unfold(s: Board, { tall, role, lang, ...stock }: { tall: boolean
     const there = tall ? s.tall?.[f.id] : f, fit = Math.min(cell.w, WIDEST, cell.h * w / h), high = typeof there?.size === 'number' ? there.size : fit, unit = high / w, [x, y] = there?.at ?? [cell.x + cell.w / 2, cell.y + cell.h / 2], edge = EDGE * Math.max(w, h);
     const axes: Made = { id: `${f.id}.axes`, kind: 'axes', name: f.figure, about: f.figure, at: [x - (w / 2 + edge) * unit, y - (h / 2 + edge) * unit], size: [(w + 2 * edge) * unit, (h + 2 * edge) * unit], x: [-edge, w + edge], y: [-edge, h + edge], ticks: [0, 0], when: 0, mute: true, figure: f.id };
     const full = (i: Piece): Made => ({ name: f.figure, about: f.figure, ...i, id: `${f.id}.${i.id}`, on: axes.id, figure: f.id, ...(i.kind === 'equation' ? { size: Math.round(Math.max(LETTERS[0], Math.min(LETTERS[1], (i.size ?? .1) * unit))) } : {}), ...(f.choosable && !i.mute ? { choosable: true } : {}) }) as Made;
+    const missing = new Set(items.flatMap(i => i.kind === 'part' && !has(stock.parts, i.part) ? [i.part] : [])); for (const m of missing) say(`is made of ${m}, and there is no part called that in this style or its kits`); if (missing.size) return;
     // What is never there is left out, except for what a slider takes hold of.
     const out = [axes, ...items.filter(i => typeof i.when !== 'number' || i.when > 0 || HANDLE.test(i.id)).map(full)]; made.set(f.id, out); for (const i of out) of.set(i.id, f.id);
 
     const hushed = new Set(all.filter(v => uses(v.is, s.functions).some(u => quiet.has(u))).map(v => v.name));
-    told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { lang: own, value: f.tells === 'value', hushed, written: out.some(i => /\.value$/.test(i.id) && on[i.id] > 0) }); } });
+    told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { lang: own, value: f.tells === 'value', hushed, written: out.some(i => /\.value$/.test(i.id) && on[i.id] > 0), called: part => has(stock.parts, part)?.[0] ?? part }); } });
   });
 
   // Where something is wrong, the rest of the board can still be checked: an empty place stands for the figure.
