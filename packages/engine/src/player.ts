@@ -1,4 +1,6 @@
 import { drags, keyed, sliders } from './dials.ts';
+import type { Bit } from './change.ts';
+import type { Place } from './style.ts';
 
 /** What the viewer is doing. A frame depends on it as it does on the time: same viewer, same picture. */
 export interface Viewer { /** The id of the chosen thing. */ chosen?: string; /** Values the viewer has moved, by name. */ values?: Record<string, number>; /** Shows what the viewer sees, with nothing to choose. */ plain?: boolean }
@@ -18,6 +20,10 @@ export interface Film {
   thing?(id: string, seconds: number): Thing | undefined;
   /** What it says at a moment to whoever can't see it, and every figure by itself. Only a board with figures has it: the text of any other is always the same. */
   heard?(seconds: number): { alt: string; figures: Record<string, string> };
+  /** All that is in the picture, from back to front. Together it is the picture. A change from one slide to the next moves what both have. */
+  bits?(seconds: number, tall: boolean): Bit[];
+  /** The drawing without its words, for whoever has another place for them. extent is the room that the drawing takes in some steps, counting from 1, and wherever a viewer can move it. sayings has every text those steps can say. */
+  bare?: { bits(seconds: number, tall: boolean, viewer?: Viewer): Bit[]; frame(seconds: number, tall: boolean, viewer?: Viewer): string; words(seconds: number, viewer?: Viewer): string[]; sayings(from: number, to: number): string[][]; extent(tall: boolean, from: number, to: number): Place };
   /** The values a viewer can move, always the same ones in the same order. A film without it has none. */
   dials?(seconds: number, viewer?: Viewer, tall?: boolean): DialState[];
 }
@@ -47,6 +53,12 @@ export interface Control {
 }
 
 let uid = 0;
+/** Puts a picture on the screen. A photograph that is there already stays: read again sixty times a second, it would flicker. */
+export function redraw(screen: Element, art: string): void {
+  const kept = new Map([...screen.querySelectorAll('image')].map(i => [i.getAttribute('href'), i])); screen.innerHTML = art;
+  for (const i of kept.size ? screen.querySelectorAll('image') : []) { const old = kept.get(i.getAttribute('href')); if (old) { kept.delete(i.getAttribute('href')); for (const n of ['x', 'y', 'width', 'height']) old.setAttribute(n, i.getAttribute(n)!); i.replaceWith(old); } }
+}
+
 /**
  * Play, step and scrub any film, choose what is in it, and move the values it offers.
  * It reports with three events that bubble from el, `choose`, `step` and `turn`, and keeps no record: what they mean is up to the page.
@@ -69,9 +81,7 @@ export function player(el: HTMLElement, film: Film, words: Words = WORDS): Contr
   const show = () => {
     // Drawing replaces everything on screen, so give the keyboard its place back.
     const held = on ? undefined : markOf(page().activeElement);
-    // A photograph that is there already stays: read again sixty times a second, it would flicker.
-    const kept = new Map([...screen.querySelectorAll('image')].map(i => [i.getAttribute('href'), i]));
-    screen.innerHTML = film.frame(t, tall, on || !(film.thing || values) ? undefined : { chosen, values }); for (const i of kept.size ? screen.querySelectorAll('image') : []) { const old = kept.get(i.getAttribute('href')); if (old) { kept.delete(i.getAttribute('href')); for (const n of ['x', 'y', 'width', 'height']) old.setAttribute(n, i.getAttribute(n)!); i.replaceWith(old); } } screen.classList.toggle('playing', on);
+    redraw(screen, film.frame(t, tall, on || !(film.thing || values) ? undefined : { chosen, values })); screen.classList.toggle('playing', on);
     if (held) [...screen.querySelectorAll<SVGElement>('[tabindex]')].find(n => markOf(n) === held)?.focus({ preventScroll: true });
     bar.value = String(t); clock.textContent = Math.floor(t) + ' / ' + Math.round(END) + ' s';
     if (film.dials) turned?.(film.dials(t, { values }, tall));

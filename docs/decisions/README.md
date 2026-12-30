@@ -32,3 +32,5 @@ A decision is never rewritten when it changes. The new one says which it replace
 | [0024](0024-photos.md) | A photo can lie on a board | Accepted |
 | [0025](0025-numbers-in-a-part.md) | A number inside a part is drawn as lines | Accepted |
 | [0026](0026-figures.md) | A figure says what it is, and becomes items | Accepted |
+| [0027](0027-better-decks.md) | Decks that can stand in front of a room | Accepted |
+| [0028](0028-an-engine-of-our-own.md) | An engine of our own, and libraries for what is hard | Accepted |

@@ -1,0 +1,39 @@
+import { apart, clamp, ease, f1, rect, svg } from './draw.ts';
+import type { Place } from './style.ts';
+
+/** How one slide takes the place of another. */
+export type Change = 'cut' | 'fade' | 'push' | 'zoom' | 'carry';
+export const CHANGES: Change[] = ['cut', 'fade', 'push', 'zoom', 'carry'];
+
+/** Something in a picture. With an id and a place it can be found again in another picture, where like says if it is the same thing: the same drawing, or the same words. */
+export interface Bit { id?: string; like?: string; place?: Place; /** How much of it is there, from 0 to 1, as its art already shows it. */ on?: number; art: string }
+/** What two pictures have in common, each with where it was. */
+const common = (a: Bit[], b: Bit[]): Map<Bit, Bit> => { const was = new Map(a.filter(x => x.id).map(x => [x.id, x])); return new Map(b.flatMap(x => { const y = x.id === undefined ? undefined : was.get(x.id); return y && y.like === x.like ? [[x, y] as [Bit, Bit]] : []; })); };
+
+const seen = (on: number, body: string) => `<g opacity="${Math.round(on * 100) / 100}">${body}</g>`;
+
+/**
+ * The moment between two pictures of the same size: here goes from 0, the first one, to 1, the second.
+ * It is made of the two pictures and nothing else, so a page and a film show the same. zoom and carry look better with what is in each picture: without anything in common, carry is a fade.
+ */
+export function between(from: string, to: string, how: Change, here: number, back = false, parts?: { from: Bit[]; to: Bit[] }): string {
+  if (here >= 1 || how === 'cut') return to; if (here <= 0) return from;
+  const a = apart(from), b = apart(to), k = ease(here), { W, H } = b, all = (body: string) => svg(W, H, b.label, body);
+  if (how === 'push') { const side = back ? 1 : -1; return all(`<g transform="translate(${f1(side * k * W)} 0)">${a.body}</g><g transform="translate(${f1(side * (k - 1) * W)} 0)">${b.body}</g>`); }
+  const same = parts ? common(parts.from, parts.to) : new Map<Bit, Bit>(), moving = [...same].filter(([x, y]) => x.place && y.place);
+  if (how === 'carry' && moving.length) {
+    const kept = new Set(same.values()), gone = 1 - ease(clamp(here * 2)), come = ease(clamp(here * 2 - 1)), rest = (on: number, art: string) => on <= 0 || !art ? '' : on >= 1 ? art : seen(on, art), move = (n: number, m: number) => n + (m - n) * k;
+    return all(rect(0, 0, W, H, 'bg') + parts!.from.filter(x => !kept.has(x)).map(x => rest(gone, x.art)).join('') + parts!.to.map(x => {
+      const y = same.get(x); if (!y) return rest(come, x.art); const p = x.place, q = y.place; if (!p || !q) return x.art;
+      // Of the two, the one that is more there, made as quiet as this moment asks.
+      const was = y.on ?? 1, is = x.on ?? 1, loud = Math.max(was, is), [own, art] = was > is ? [q, y.art] : [p, x.art], on = loud ? move(was, is) / loud : 1;
+      const large = (o: Place) => Math.max(o.w, o.h) || 1, s = Math.round(move(large(q), large(p)) / large(own) * 1e4) / 1e4, [ox, oy] = [own.x + own.w / 2, own.y + own.h / 2], mid = (o: Place) => [o.x + o.w / 2, o.y + o.h / 2] as const, [px, py] = mid(p), [qx, qy] = mid(q);
+      return `<g transform="translate(${f1(move(qx, px))} ${f1(move(qy, py))}) scale(${s}) translate(${f1(-ox)} ${f1(-oy)})">${on > .995 ? art : seen(on, art)}</g>`;
+    }).join(''));
+  }
+  if (how === 'zoom') {
+    // Into the part that both have, if there is one.
+    const it = moving.find(([x]) => x.id!.startsWith('part:')), mid = (o?: Place) => o ? [o.x + o.w / 2, o.y + o.h / 2] as const : [W / 2, H / 2] as const, near = (s: number, body: string, [x, y]: readonly [number, number]) => `<g transform="translate(${f1(x)} ${f1(y)}) scale(${Math.round(s * 1000) / 1000}) translate(${f1(-x)} ${f1(-y)})">${body}</g>`; return all(rect(0, 0, W, H, 'bg') + near(1 + .7 * k, a.body, mid(it?.[1].place)) + seen(k, rect(0, 0, W, H, 'bg') + near(.86 + .14 * k, b.body, mid(it?.[0].place))));
+  }
+  return all(a.body + seen(k, b.body));
+}

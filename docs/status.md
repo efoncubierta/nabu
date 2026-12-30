@@ -17,6 +17,7 @@
 - **Solids in a space**, side by side, that fold and turn with a value. [Why](decisions/0023-flat-sides.md).
 - **Photos on a board**, written out in the file, with whose they are below. Lines and circles can point at them. [Why](decisions/0024-photos.md).
 - **Choosing on a board**: items can be marked `choosable`, so that a page can ask which of some of them a viewer picks.
+- **Decks for a room**: scenes that fill the slide, slides for a number, a quote, cards and a picture with marks, and four ways to go from one slide to the next. See `projects/why-caches-lie`. [Why](decisions/0027-better-decks.md).
 - **The player**, to show materials in any web page.
 - **Two styles**: Clean, which the kits and the examples start from, and Sketchbook, a pencil.
 - **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software, Business, Home energy and Euros come with Nabu, 81 drawings in six languages. A clock face and money have [numbers inside](decisions/0025-numbers-in-a-part.md), as lines. A kit can also bring [backgrounds](decisions/0016-backgrounds.md).
@@ -27,10 +28,10 @@
 
 ## Next
 
-The engine comes first: whatever is built with Nabu waits for it.
+[The plan](plan.md) has five steps. The first, better decks, is built. Then come a talk as a video, one idea taken all the way, the first release, and a website.
 
-1. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
-2. **The first release**: a package and an image, with the notices of what is compiled into them.
+1. **A talk as a video**, from the same deck.
+2. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
 
 ## Known, and not done
 
@@ -45,8 +46,8 @@ The engine comes first: whatever is built with Nabu waits for it.
 - Nothing says that an installed kit has a newer version at its address.
 - The two styles share only one arrow, so a scene that changes style may need others.
 - A part that takes a value follows it on boards only. In a scene and on a slide it stays as it is at the end of its range.
-- The design system doesn't show boards of maths or the seven layouts of a slide.
-- One slide follows another without a motion, and what is drawn beside the words of a slide is there from the start.
+- The design system doesn't show boards of maths or the layouts of a slide.
+- What is drawn beside the words of a slide is there from the start.
 - In a tall film, a background with a pattern or a tint ends where the drawing does, and plain paper goes on above and below.
 - The format is still at 1, so bringing something up to date was only tried with a format 2 made up in the tests.
 - An agent made a good kit from the design system alone. What it stumbled on is [put right](../evals/README.md), and has not been tried again.

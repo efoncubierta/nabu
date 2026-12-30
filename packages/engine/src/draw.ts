@@ -35,6 +35,8 @@ export const dPath = (p: P[], pr?: ((q: P) => P) | null, close?: boolean): strin
 export const upTo = (art: string, x: number): string => { const n = f1(x), id = `up-to-${String(n).replace('.', '_')}`; return `<clipPath id="${id}"><path d="M-4000 -4000H${n}V4000H-4000Z"/></clipPath><g clip-path="url(#${id})">${art}</g>`; };
 export type TextOptions = { /** Font token, without font-. */ f?: string; s?: number; w?: number; c?: string; a?: string; halo?: string };
 export const svg = (w: number, h: number, label: string, body: string): string => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}">${body}</svg>`;
+/** A whole picture taken apart: what it measures, what it says to a screen reader, and what is drawn. */
+export const apart = (picture: string): { W: number; H: number; label: string; body: string } => { const [, w, h, label, body] = picture.match(/^<svg viewBox="0 0 (\S+) (\S+)" role="\w+" aria-label="([^"]*)">([^]*)<\/svg>$/)!; return { W: +w, H: +h, label, body }; };
 export const T = (x: number, y: number, s: string, o: TextOptions = {}): string =>
   `<text x="${f1(x)}" y="${f1(y)}" font-family="${v('font-' + (o.f || 'body'))}" font-size="${o.s || 16}" font-weight="${o.w || 400}" fill="${v(o.c || 'ink')}" text-anchor="${o.a || 'start'}"${o.f === 'code' ? ' font-variant-ligatures="none"' : ''} xml:space="preserve"${o.halo ? ` paint-order="stroke" stroke="${v(o.halo)}" stroke-width="5" stroke-linejoin="round"` : ''}>${s}</text>`;
 export const lines = (x: number, y: number, a: string[], gap: number, o?: TextOptions): string => a.map((t, i) => T(x, y + i * gap, t, o)).join('');
