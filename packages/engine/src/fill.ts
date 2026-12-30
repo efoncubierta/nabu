@@ -1,5 +1,6 @@
 import { size, wide } from './boxes.ts';
 import { type P, T, apart, esc, f1, rect, svg } from './draw.ts';
+import type { Bit } from './change.ts';
 import type { Film, Viewer } from './player.ts';
 import type { Block, Letters, Place } from './style.ts';
 
@@ -26,13 +27,24 @@ function room(film: Film, tall: boolean, o: Around) {
 export function filled(film: Film, o: Around): Film {
   const { bare } = film; if (!bare) return film;
   const kept: Record<string, ReturnType<typeof room>> = {}, at = (tall: boolean) => kept[String(tall)] ??= room(film, tall, o);
+  const moved = (tall: boolean, art: string) => { const { k, dx, dy } = at(tall); return `<g transform="translate(${f1(dx)} ${f1(dy)}) scale(${Math.round(k * 1e4) / 1e4})">${art}</g>`; };
+  const titled = (tall: boolean): Bit[] => {
+    const it = o.title?.(tall); if (!it) return []; const { block: b, rows } = it;
+    return [{ id: 'title', like: rows.join('\n'), place: { x: b.at[0], y: b.at[1] - b.size, w: Math.max(...rows.map(r => wide(r, b.size, b.letters))), h: (rows.length - 1) * b.gap + b.size * 1.3 }, art: rows.map((r, i) => T(b.at[0], b.at[1] + i * b.gap, esc(r), { f: b.letters.font, s: b.size, w: b.letters.weight, c: b.colour })).join('') }];
+  };
+  /** The band stays when slides change, and only its words are others. */
+  const foot = (t: number, tall: boolean, viewer?: Viewer): Bit[] => {
+    const { W, H } = size(tall), { band } = at(tall), { px, gap } = saying(tall), rows = linesOf(bare.words(t, viewer), tall, o.say);
+    return band ? [{ id: 'band', like: '', place: { x: 0, y: H - band, w: W, h: band }, art: rect(0, H - band, W, band, 'ink') }, { art: rows.map((r, i) => T(W / 2, H - band / 2 + (i - (rows.length - 1) / 2) * gap + px * .35, esc(r), { f: o.say.font, s: px, w: o.say.weight, a: 'middle', c: 'bg' })).join('') }] : [];
+  };
   return {
     ...film, bare: undefined,
+    ...(bare.bits ? { bits(t: number, tall: boolean): Bit[] {
+      const { W, H } = size(tall), { k, dx, dy } = at(tall), ground = rect(0, 0, W, H, 'bg'), over = titled(tall);
+      return [{ id: 'ground', like: ground, art: ground }, ...bare.bits!(t, tall).filter(b => b.art).map((b): Bit => { const art = moved(tall, b.art), p = b.place; return p ? { ...b, art, place: { x: p.x * k + dx, y: p.y * k + dy, w: p.w * k, h: p.h * k } } : b.id === 'ground' ? { art } : { ...b, like: art, art }; }), ...over, ...foot(t, tall)];
+    } } : {}),
     frame(t, tall, viewer) {
-      const { W, H } = size(tall), { px, gap } = saying(tall), { band, k, dx, dy } = at(tall), { label, body } = apart(bare.frame(t, tall, viewer)), words = linesOf(bare.words(t, viewer), tall, o.say), over = o.title?.(tall), b = over?.block;
-      const picture = svg(W, H, label, rect(0, 0, W, H, 'bg') + `<g transform="translate(${f1(dx)} ${f1(dy)}) scale(${Math.round(k * 1e4) / 1e4})">${body}</g>`
-        + (b ? over!.rows.map((r, i) => T(b.at[0], b.at[1] + i * b.gap, esc(r), { f: b.letters.font, s: b.size, w: b.letters.weight, c: b.colour })).join('') : '')
-        + (band ? rect(0, H - band, W, band, 'ink') + words.map((r, i) => T(W / 2, H - band / 2 + (i - (words.length - 1) / 2) * gap + px * .35, esc(r), { f: o.say.font, s: px, w: o.say.weight, a: 'middle', c: 'bg' })).join('') : ''));
+      const { W, H } = size(tall), { label, body } = apart(bare.frame(t, tall, viewer)), picture = svg(W, H, label, rect(0, 0, W, H, 'bg') + moved(tall, body) + [...titled(tall), ...foot(t, tall, viewer)].map(b => b.art).join(''));
       return viewer && !viewer.plain ? picture.replace('role="img"', 'role="group"') : picture;
     },
     ...(film.dials ? { dials: (t: number, viewer?: Viewer, tall = false) => {

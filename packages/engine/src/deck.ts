@@ -1,5 +1,5 @@
 import { size, letters, wide } from './boxes.ts';
-import { CHANGES, type Change } from './change.ts';
+import { type Bit, CHANGES, type Change } from './change.ts';
 import { T, clamp, ease, esc, rect, svg } from './draw.ts';
 import { type Around, filled, small } from './fill.ts';
 import { counted, fitted, layouts } from './layouts.ts';
@@ -160,24 +160,24 @@ export function decks(style: Style, films: Record<string, Film>) {
     const beat = style.motion.grow + .4, title = called(s, book), say = told(s), shown = 'picture' in s && s.picture ? book[s.picture]!.alt : '';
     const beats = say.map((w, i) => ({ from: i * beat, rest: (i + 1) * beat - .01, name: w || title, say: (i ? [w] : [title, w]).filter(Boolean) }));
     const alt = esc([title, shown === title ? '' : shown, ...(s.layout === 'code' ? rowsOf(s.code) : []), ...say].filter(Boolean).join(s.layout === 'code' ? '\n' : '. '));
-    return {
-      end: say.length * beat, beats,
-      frame(t, tall) {
-        // What stays only for one stop waits until the last one has left, so their words never mix.
-        const { W, H } = size(tall), part = (n: number) => clamp((t - n * beat) / style.motion.grow), come = (n: number) => ease(part(n)), after = (n: number) => ease((part(n) - .45) / .55), gone = (n: number) => ease(part(n) / .45);
-        const { motion } = s, arrive = motion && style.arrive, all = pieces(s, tall, book, { count, sign, here: ease(t / (beat - .01)), come: s.layout === 'picture' ? (s.marks ?? []).map((_, i) => come(i + 1)) : [] }), some = !all.some(p => p.from !== undefined);
-        // On a slide where nothing arrives, its words do.
-        if (arrive && some) for (const p of all) if (p.b) p.from = 0;
-        return svg(W, H, alt, rect(0, 0, W, H, 'bg') + all.map(piece => {
-          const { from, to, art = '', b, rows = [], y = 0, colour, still } = piece;
-          const on = (from === undefined ? 1 : to === undefined ? come(from) : after(from)) * (to === undefined ? 1 : 1 - gone(to + 1)); if (on <= 0) return '';
-          const made = art + (b ? rows.map((r, i) => T(b.at[0], y + i * b.gap, esc(r), { f: b.letters.font, s: b.size, w: b.letters.weight, c: colour ?? b.colour })).join('') : '');
-          // What comes at one stop comes as one thing, and the words of a slide each where they are.
-          if (arrive && from !== undefined) return arrive(made, around(still || some ? [piece] : all.filter(p => p.from === from && !p.still)), on, still && motion !== 'draw' ? 'fade' : motion);
-          return on < 1 ? `<g opacity="${Math.round(on * 100) / 100}">${made}</g>` : made;
-        }).join(''));
-      },
+    /** All that is on the slide at a moment, each with how much of it is there. */
+    const bits = (t: number, tall: boolean): Bit[] => {
+      // What stays only for one stop waits until the last one has left, so their words never mix.
+      const { W, H } = size(tall), part = (n: number) => clamp((t - n * beat) / style.motion.grow), come = (n: number) => ease(part(n)), after = (n: number) => ease((part(n) - .45) / .55), gone = (n: number) => ease(part(n) / .45);
+      const { motion } = s, arrive = motion && style.arrive, all = pieces(s, tall, book, { count, sign, here: ease(t / (beat - .01)), come: s.layout === 'picture' ? (s.marks ?? []).map((_, i) => come(i + 1)) : [] }), some = !all.some(p => p.from !== undefined);
+      // On a slide where nothing arrives, its words do.
+      if (arrive && some) for (const p of all) if (p.b) p.from = 0;
+      const ground = rect(0, 0, W, H, 'bg');
+      return [{ id: 'ground', like: ground, art: ground }, ...all.map((piece): Bit => {
+        const { what, from, to, art = '', b, rows = [], y = 0, colour, still } = piece, known = what === 'the title' ? { id: 'title', like: rows.join('\n'), place: around([piece]) } : what === 'the art' ? { id: 'art', like: art } : {};
+        const on = (from === undefined ? 1 : to === undefined ? come(from) : after(from)) * (to === undefined ? 1 : 1 - gone(to + 1)); if (on <= 0) return { art: '' };
+        const made = art + (b ? rows.map((r, i) => T(b.at[0], y + i * b.gap, esc(r), { f: b.letters.font, s: b.size, w: b.letters.weight, c: colour ?? b.colour })).join('') : '');
+        // What comes at one stop comes as one thing, and the words of a slide each where they are.
+        if (arrive && from !== undefined) return { ...known, art: arrive(made, around(still || some ? [piece] : all.filter(p => p.from === from && !p.still)), on, still && motion !== 'draw' ? 'fade' : motion) };
+        return { ...known, art: on < 1 ? `<g opacity="${Math.round(on * 100) / 100}">${made}</g>` : made };
+      })];
     };
+    return { end: say.length * beat, beats, bits, frame: (t, tall) => { const { W, H } = size(tall); return svg(W, H, alt, bits(t, tall).map(b => b.art).join('')); } };
   }
 
   /** What would go wrong in front of people. Empty means clean. */

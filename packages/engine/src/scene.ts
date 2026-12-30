@@ -1,5 +1,6 @@
 import { type Loose, type Verdict, arrange } from './arrange.ts';
 import { type Box, type Key, caption as lines, inside, letters, size, spread, track, wide } from './boxes.ts';
+import type { Bit } from './change.ts';
 import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg, v } from './draw.ts';
 import type { Film, Thing, Viewer } from './player.ts';
 import { type Code, type Finding, said } from './problems.ts';
@@ -294,8 +295,8 @@ export function engine(style: Style) {
     };
     const area = (p: P[]) => `<path d="${dPath(p, null, true)}" fill="none" pointer-events="all"/>`, band = (p: P[]) => `<path d="${dPath(p)}" fill="none" stroke="none" stroke-width="${tall ? 44 : 32}" pointer-events="stroke"/>`;
     const caption = (id: string, body: string) => viewer ? `<g data-id="${esc(id)}" aria-hidden="true">${body}</g>` : body;
-    let under = '', arrows = '', words = '';
-    const parts: [number, string][] = [];
+    let under = '', words = '', notes = '';
+    const parts: [number, Bit][] = [], said: Bit[] = [], arrows: Bit[] = [], roomOf = (p: P[]): Place => { const xs = p.map(q => q[0]), ys = p.map(q => q[1]), x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }; };
 
     // The floor under a point of the page, to make room around words. Both views are straight, so three points say it all.
     const o = pr([0, 0, 0]), ux = pr([1, 0, 0]), uy = pr([0, 1, 0]), ax = [ux[0] - o[0], ux[1] - o[1]], ay = [uy[0] - o[0], uy[1] - o[1]], det = ax[0] * ay[1] - ay[0] * ax[1];
@@ -355,7 +356,7 @@ export function engine(style: Style) {
       if (flatView && named === 'below' && Math.abs(pts[1][0] - pts[0][0]) < 1 && pts[1][1] > pts[0][1]) pts[0][1] += clamp((pts[1][1] - pts[0][1] - 48 / cam.s) / (Z.name * .2 / cam.s)) * Z.name * .2 / cam.s;
       const line: P[] = pts.map(pr), path = rounded(line), whole = even(path, 4) as P[] & { L: number }, shown = whole.slice(0, Math.max(2, Math.round(whole.length * along)));
       const show = fade(id, fades ? on : 1);
-      if (!bare && whole.L * along > 40) arrows += button(id, band(shown), show(style.arrow(e.kind, along < 1 ? shown : path)));
+      if (!bare && whole.L * along > 40) { const place = roomOf(whole), k = 10 / Math.max(place.w, place.h, 1); arrows.push({ ...(along < 1 ? {} : { id: `arrow:${id}`, like: `${e.kind} ${line.map(q => q.map((n, i) => Math.round((n - line[0][i]) * k)).join()).join(' ')}`, place }), art: button(id, band(shown), show(style.arrow(e.kind, along < 1 ? shown : path))) }); }
       const n = whole.length;
       boxes.push({ what: `the arrow ${id}`, owner: id, kind: 'path', points: whole, short: whole.L <= 40 }, { what: `the head of ${id}`, owner: id, kind: 'head', points: whole.slice(-6) });
       if (st.flow[id] !== undefined) {
@@ -364,7 +365,7 @@ export function engine(style: Style) {
         while (i < fl.length - 1) { const d = Math.hypot(fl[i + 1][0] - fl[i][0], fl[i + 1][1] - fl[i][1]); if (left <= d || i === fl.length - 2) { const r = Math.min(1, left / (d || 1)); spot = [mixed(fl[i][0], fl[i + 1][0], r), mixed(fl[i][1], fl[i + 1][1], r)]; break; } left -= d; i++; }
         const o = Math.min(1, st.flow[id] * 8, (1 - st.flow[id]) * 8), r = role(st.kind[e.from][0]);
         const crate = view.cargo(cam, q, spot, r);
-        parts.push([spot[0] + spot[1], `<g opacity="${Math.round(o * 100) / 100}">${crate}</g>`]);
+        parts.push([spot[0] + spot[1], { art: `<g opacity="${Math.round(o * 100) / 100}">${crate}</g>` }]);
       }
       if (e.label) {
         // The label sits by the longest straight run, on the side asked for.
@@ -373,8 +374,8 @@ export function engine(style: Style) {
         const up = Math.abs(ny) < .1 ? nx > 0 : ny < 0; if (up !== (e.side !== 'below')) { nx = -nx; ny = -ny; }
         const gap = style.arrows[e.kind].room, anchor = nx > .2 ? 'start' : nx < -.2 ? 'end' : 'middle', m = e.nudge ?? [0, 0];
         const x = (a[0] + b[0]) / 2 + nx * gap + m[0], y = (a[1] + b[1]) / 2 + ny * gap + (Math.abs(ny) < .1 ? Z.label * .3 : ny > 0 ? Z.label * .7 : 0) + m[1];
-        words += caption(id, fade(id, clamp(on * 2 - 1))(T(x, y, esc(e.label), { f: LABEL.font, s: Z.label, w: LABEL.weight, a: anchor, halo: 'bg' })));
-        boxes.push(textBox(`the label "${e.label}"`, id, x, y, e.label, Z.label, anchor, LABEL));
+        const room = textBox(`the label "${e.label}"`, id, x, y, e.label, Z.label, anchor, LABEL); boxes.push(room);
+        said.push({ id: `label:${id}`, like: e.label, place: roomOf(room.points), art: caption(id, fade(id, clamp(on * 2 - 1))(T(x, y, esc(e.label), { f: LABEL.font, s: Z.label, w: LABEL.weight, a: anchor, halo: 'bg' }))) });
       }
     }
 
@@ -383,9 +384,9 @@ export function engine(style: Style) {
       const at = st.at[n.id], [kind, rise] = st.kind[n.id], p = floor(at), q = pr(p), show = fade(n.id, Math.min(1, on * 2.5));
       const art = bare ? '' : view.part(cam, q, kind, { here: on, rise: Math.max(.02, rise), face: at[2] ?? 0, motion: st.motion[n.id] });
       const { hull, x, y, a, label, box } = nameOf(n);
-      parts.push([p[0] + p[1], button(n.id, area(hull), show(art))]);
+      parts.push([p[0] + p[1], { id: `part:${n.id}`, like: `${s.view ?? ''} ${kind} ${at[2] ?? 0}`, place: roomOf(hull), art: button(n.id, area(hull), show(art)) }]);
       boxes.push({ what: n.id, owner: n.id, kind: 'solid', points: hull });
-      words += caption(n.id, fade(n.id, clamp(on * 2 - 1) * rise)(T(x, y, esc(label), { f: NAME.font, s: Z.name, w: NAME.weight, c: role(kind) + '-text', a, halo: 'bg' })));
+      said.push({ id: `name:${n.id}`, like: label, place: roomOf(box.points), art: caption(n.id, fade(n.id, clamp(on * 2 - 1) * rise)(T(x, y, esc(label), { f: NAME.font, s: Z.name, w: NAME.weight, c: role(kind) + '-text', a, halo: 'bg' }))) });
       boxes.push(box);
     }
 
@@ -393,11 +394,12 @@ export function engine(style: Style) {
       const on = st.on[n.id]; if (on <= 0) continue;
       const p = floor(st.at[n.on]), h = foot(s, st.kind[n.on][0])[2], q = pr([p[0], p[1], h * .85]), x = q[0] + n.nudge[0], y = q[1] + n.nudge[1], right = n.nudge[0] >= 0, a = right ? 'start' : 'end', show = fade(n.id, on);
       const end: P = [x + (right ? -10 : 10), y - Z.label * .3];
-      words += show(style.leader(end, q) + n.text.map((l, i) => T(x, y + i * Z.label * 1.3, esc(l), { f: NOTE.font, s: Z.label, w: NOTE.weight, a, halo: 'bg' })).join(''));
+      notes += show(style.leader(end, q) + n.text.map((l, i) => T(x, y + i * Z.label * 1.3, esc(l), { f: NOTE.font, s: Z.label, w: NOTE.weight, a, halo: 'bg' })).join(''));
       n.text.forEach((l, i) => boxes.push(textBox(`the note "${l}"`, n.id, x, y + i * Z.label * 1.3, l, Z.label, a, NOTE)));
     }
     parts.sort((a, b) => a[0] - b[0]);
-    return { art: under + arrows + parts.map(p => p[1]).join('') + words, boxes };
+    const bits: Bit[] = [{ art: under }, ...arrows, ...parts.map(p => p[1]), { art: words }, ...said, { art: notes }];
+    return { art: bits.map(b => b.art).join(''), bits, boxes };
   }
 
   /* ---------- the frame around it ---------- */
@@ -445,14 +447,18 @@ export function engine(style: Style) {
   }
 
   /** The scene at a moment, as SVG. Same scene, same time, same picture. */
-  function sceneFrame(s: Scene, seconds: number, o: FrameOptions = {}): string {
+  const sceneFrame = (s: Scene, seconds: number, o: FrameOptions = {}): string => {
+    const { W, H, bits } = drawn(s, seconds, o), picture = svg(W, H, esc(s.alt), bits.map(b => b.art).join(''));
+    // A picture hides what is inside it from a screen reader. A group of buttons must not.
+    return o.viewer ? picture.replace('role="img"', 'role="group"') : picture;
+  };
+  function drawn(s: Scene, seconds: number, o: FrameOptions = {}): { W: number; H: number; bits: Bit[] } {
     const p = plan(s), t = Math.max(0, Math.min(p.end, seconds)), tall = !!o.tall, Z = size(tall), { cam, H } = fit(s, o), st = stateAt(s, t, tall), chosen = o.viewer?.chosen, now = look(s, st, tall, cam, Z.W, H);
     if (chosen && st.on[chosen] > 0) st.dim = spotlight(s, chosen);
     let beat = p.beats[0]; for (const b of p.beats) if (t >= b.from) beat = b;
     const say = o.caption === false ? '' : sayLines(beat.say, tall).map((l, i) => T(tall ? 40 : 64, Z.sayY + i * Z.sayGap, esc(l), { f: SAY.font, s: Z.say, w: SAY.weight, halo: 'bg' })).join('');
-    const picture = svg(Z.W, H, esc(s.alt), rect(0, 0, Z.W, H, 'bg') + (s.background && s.background !== 'plain' ? viewOf(s).ground(s.background, now, Z.W, H) : '') + place(s, st, tall, now, o.viewer).art + legend(s, tall, Z.W, H) + say);
-    // A picture hides what is inside it from a screen reader. A group of buttons must not.
-    return o.viewer ? picture.replace('role="img"', 'role="group"') : picture;
+    const ground = rect(0, 0, Z.W, H, 'bg') + (s.background && s.background !== 'plain' ? viewOf(s).ground(s.background, now, Z.W, H) : ''), key = legend(s, tall, Z.W, H);
+    return { W: Z.W, H, bits: [{ id: 'ground', like: ground, art: ground }, ...place(s, st, tall, now, o.viewer).bits, { id: 'legend', like: key, art: key }, { art: say }] };
   }
   /** One step at rest, trimmed to the drawing and without the caption: a picture for an article. */
   const sceneStill = (s: Scene, step?: number, o: FrameOptions = {}) => { const b = plan(s).beats; return sceneFrame(s, b[(step ?? b.length) - 1].rest, { caption: false, trim: true, ...o }); };
@@ -541,7 +547,7 @@ export function engine(style: Style) {
   }
   const sceneFilm = (s: Scene): Film => {
     const p = plan(s);
-    return { bare: { frame: (t, tall, viewer) => sceneFrame(s, t, { tall, viewer, caption: false }), words: t => { let b = p.beats[0]; for (const x of p.beats) if (t >= x.from) b = x; return b.say; }, sayings: (from, to) => p.beats.slice(from - 1, to).map(b => b.say), extent: (tall, from, to) => extent(s, tall, from, to) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, stateAt(s, t, false), id) };
+    return { bits: (t, tall) => drawn(s, t, { tall }).bits, bare: { bits: (t, tall) => drawn(s, t, { tall, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(s, t, { tall, viewer, caption: false }), words: t => { let b = p.beats[0]; for (const x of p.beats) if (t >= x.from) b = x; return b.say; }, sayings: (from, to) => p.beats.slice(from - 1, to).map(b => b.say), extent: (tall, from, to) => extent(s, tall, from, to) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, stateAt(s, t, false), id) };
   };
   return { sceneFrame, sceneStill, sceneFilm, checkScene, findings, placed };
 }

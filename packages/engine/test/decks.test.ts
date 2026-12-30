@@ -126,3 +126,32 @@ test('words over a picture can be read, on a white one and on a black one', asyn
   for (const [i, style] of STYLES.entries()) for (const layout of ['title', 'section', 'statement', 'close']) { const s = { layout, title: 'Some words that go on', text: 'And then a few more, to see where they end when there are many of them', picture: 'it' }, d = deck([s], book({ by: 'Somebody, CC BY 4.0' })); if (make(style).checkDeck(d).length) assert.fail(make(style).checkDeck(d).join());
     for (const tall of [false, true]) { const f = make(style).show(d).slides[0]!.film.frame(9, tall); assert.match(f, /url\(#nabu-wash-/); for (const w of wordsAt(f).filter(w => !w.says.startsWith('Somebody'))) assert.ok(tall ? w.y <= 595 : w.x + wide(w.says, w.px, style.letters.name) < 819, `${i} ${layout}: ${w.says}`); } }
 });
+
+/** The places that a change gives to what both slides have. */
+const goes = (svg: string) => [...svg.matchAll(/<g transform="translate\((\S+) (\S+)\) scale\((\S+)\) translate\((\S+) (\S+)\)">/g)].map(m => ({ to: [+m[1]!, +m[2]!], k: +m[3]!, from: [-m[4]!, -m[5]!] }));
+test('what is in a picture is all of the picture', async () => {
+  const all: Record<string, any> = { ...await opened('hands-on'), ...await opened('little-science'), ...await opened('how-it-works') };
+  for (const film of Object.values(all)) for (const tall of [false, true]) for (const t of [film.beats[0].rest, film.beats.at(-1).from + .3, film.end]) assert.ok(film.frame(t, tall).endsWith(`>${film.bits(t, tall).map((b: any) => b.art).join('')}</svg>`));
+  const words = make().show(deck([two, fresh(4, 'cards'), fresh(4, 'quote'), { layout: 'code', title: 'x', code: 'a\nb', marks: [{ lines: 1, say: 'y' }] }])).slides; for (const { film } of words) assert.ok(film.frame(.4, false).endsWith(`>${film.bits!(.4, false).map(b => b.art).join('')}</svg>`));
+});
+test('what both slides have goes in a straight line to its new place and size, and the rest fades', () => {
+  const films = filmsOf({ one: lone({ id: 'one' }), two: lone({ id: 'two', nodes: [{ id: 'b', kind: 'note', at: [0, 0], label: 'A note' }, { id: 'a', kind: 'note', at: [1, 0], label: 'Anna' }, { id: 'c', kind: 'person', at: [2, 0], label: 'New' }], steps: [{ say: ['Now'] }], tall: { at: { a: [0, 0], b: [0, 1], c: [0, 2] } } }) }), { slides } = make(STYLES[0], films).show(deck([{ scene: 'one' }, { scene: 'two', fill: true }], { change: 'carry' })); assert.equal(slides[1]!.change!.how, 'carry');
+  const [a, b] = slides.map(s => s.film) as [any, any], ta = a.beats.at(-1).rest, tb = b.beats[0].rest, parts = { from: a.bits(ta, false), to: b.bits(tb, false) }, at = (k: number) => between(a.frame(ta, false), b.frame(tb, false), 'carry', k, false, parts);
+  assert.equal(at(0), a.frame(ta, false)); assert.equal(at(1), b.frame(tb, false));
+  const middle = (all: any[], id: string) => { const { place: p } = all.find(x => x.id === id); return [p.x + p.w / 2, p.y + p.h / 2, p.w]; }, [x0, y0, w0] = middle(parts.from, 'part:b') as [number, number, number], [x1, y1, w1] = middle(parts.to, 'part:b') as [number, number, number];
+  const near = (k: number) => goes(at(k)).find(g => Math.abs(g.from[0]! - x1) < .2 && Math.abs(g.from[1]! - y1) < .2)!, half = near(.5); assert.ok(Math.hypot(half.to[0]! - (x0 + x1) / 2, half.to[1]! - (y0 + y1) / 2) < .3); assert.ok(Math.abs(half.k - (w0 / w1 + 1) / 2) < .01); assert.ok(Math.abs(near(.001).to[0]! - x0) < .5 && Math.abs(near(.001).k - w0 / w1) < .01);
+  // Anna was a person and is a note now, so only her name goes with her, and nobody is there twice at full strength.
+  const both = parts.to.filter((x: any) => x.place && parts.from.some((y: any) => y.id === x.id && y.like === x.like)).map((x: any) => x.id); assert.deepEqual(both, ['part:b', 'name:b', 'name:a']); assert.equal(goes(at(.5)).length, 3); assert.ok(!/>New</.test(at(.4)) && />New</.test(at(.9)));
+});
+test('in scenes that build on each other, an arrow that was there stays, and so does the band at the foot', () => {
+  const edges = [{ from: 'a', to: 'b', kind: 'flows', label: 'gives' }], films = filmsOf({ one: lone({ id: 'one', edges }), two: lone({ id: 'two', nodes: [...lone().nodes, { id: 'c', kind: 'note', at: [2, 0], label: 'More' }], edges: [...edges, { from: 'b', to: 'c', kind: 'flows' }], tall: { at: { a: [0, 0], b: [0, 1], c: [0, 2] } }, steps: [{ say: ['All of it, said in other words'] }] }) }), { slides } = make(STYLES[0], films).show(deck([{ scene: 'one', fill: true }, { scene: 'two', fill: true }])), [a, b] = slides.map(s => s.film) as [any, any];
+  const f = between(a.frame(a.end, false), b.frame(b.end, false), 'carry', .5, false, { from: a.bits(a.end, false), to: b.bits(b.end, false) }); assert.equal(f.match(/>gives</g)!.length, 1); assert.equal(f.match(/fill="var\(--ink\)"\/>/g)!.length, 1); assert.equal(goes(f).length, 7, 'two parts, their names, the arrow, its label and the band');
+});
+test('a title with the same words moves, and without anything in common it fades', () => {
+  const { slides } = make().show(deck([{ layout: 'title', title: 'Two' }, { layout: 'cards', title: 'Two', cards: [{ name: 'a' }, { name: 'b' }] }, one])), [a, b, c] = slides.map(s => ({ svg: s.film.frame(s.film.beats[0]!.rest, false), bits: s.film.bits!(s.film.beats[0]!.rest, false) })) as [any, any, any], go = (x: any, y: any, how: 'carry' | 'fade', k = .5) => between(x.svg, y.svg, how, k, false, { from: x.bits, to: y.bits });
+  assert.equal(goes(go(a, b, 'carry')).length, 1); assert.equal(go(a, b, 'carry').match(/>Two</g)!.length, 1); assert.equal(go(b, c, 'carry'), go(b, c, 'fade')); assert.equal(between(a.svg, b.svg, 'carry', .5), between(a.svg, b.svg, 'fade', .5));
+});
+test('zoom goes into the part that both slides have', () => {
+  const films = filmsOf({ one: lone({ id: 'one' }), two: lone({ id: 'two', nodes: [{ id: 'b', kind: 'note', at: [0, 0], label: 'A note' }, { id: 'z', kind: 'person', at: [1, 1], label: 'Z' }], tall: { at: { b: [0, 0], z: [0, 1] } }, steps: [{}] }) }), [a, b] = ['one', 'two'].map(id => films[id]) as [any, any], ta = a.beats.at(-1).rest, tb = b.beats[0].rest, parts = { from: a.bits(ta, false), to: b.bits(tb, false) }, p = parts.from.find((x: any) => x.id === 'part:b').place, [first] = goes(between(a.frame(ta, false), b.frame(tb, false), 'zoom', .5, false, parts));
+  assert.ok(Math.abs(first!.to[0]! - p.x - p.w / 2) < .1 && Math.abs(first!.to[1]! - p.y - p.h / 2) < .1);
+});

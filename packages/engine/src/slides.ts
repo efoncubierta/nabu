@@ -1,4 +1,4 @@
-import { type Change, between } from './change.ts';
+import { type Bit, type Change, between } from './change.ts';
 import type { Show } from './deck.ts';
 import { drags, keyed, sliders } from './dials.ts';
 import { type DialState, type Thing, redraw } from './player.ts';
@@ -60,7 +60,7 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
 
   let at: Place = { slide: 0, stop: 0 }, t = 0, on = false, last = 0, tall = false, chosen: Thing | undefined, turn = 0, values: Place['values'], turned: ReturnType<typeof sliders> | undefined, rowOf = -1, quiet: ReturnType<typeof setTimeout>;
   /** One slide taking the place of another: the two pictures, and how far it has come. */
-  let swap: { from: string; to: string; how: Change; back: boolean; time: number; at: number } | undefined;
+  let swap: { from: string; to: string; how: Change; back: boolean; time: number; at: number; parts?: { from: Bit[]; to: Bit[] } } | undefined;
   const now = () => { const s = show.slides[at.slide]; return { film: s.film, beat: s.film.beats[s.stops[at.stop]] }; };
   const page = () => el.getRootNode() as Document | ShadowRoot;
   const idOf = (n: Element | null | undefined) => n && screen.contains(n) ? n.closest<SVGElement>('[data-id]')?.dataset.id : undefined;
@@ -68,7 +68,7 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
   const tell = (name: string, detail: object) => el.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
 
   const draw = () => {
-    if (swap) { redraw(screen, between(swap.from, swap.to, swap.how, swap.at / swap.time, swap.back)); return; }
+    if (swap) { redraw(screen, between(swap.from, swap.to, swap.how, swap.at / swap.time, swap.back, swap.parts)); return; }
     const { film } = now(), held = on ? undefined : markOf(page().activeElement);
     redraw(screen, film.frame(t, tall, on || !(film.thing || values) ? undefined : { chosen: chosen?.id, values }));
     if (film.dials) turned?.(film.dials(t, { values }, tall));
@@ -81,11 +81,11 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
     if (chosen?.id !== was) tell('choose', { id: null, ...chosen, ...at });
   };
   const arrive = (p: Place, move: boolean, back = false) => {
-    const { film: was } = now(), { change } = show.slides[back ? at.slide : p.slide], turns = p.slide !== at.slide && change && !calm.matches && (back ? change.how === 'push' : move), from = turns ? was.frame(t, tall, values && { values, plain: true }) : '';
+    const { film: was } = now(), { change } = show.slides[back ? at.slide : p.slide], turns = p.slide !== at.slide && change && !calm.matches && (back ? change.how === 'push' : move), from = turns ? was.frame(t, tall, values && { values, plain: true }) : '', left = turns && !values ? was.bits?.(t, tall) : undefined;
     at = { slide: p.slide, stop: p.stop }; values = undefined; choose(undefined);
     if (rowOf !== at.slide) { rowOf = at.slide; const all = offer(show, at.slide); turned = sliders(row, all, run.turn); if (!all.length) turned = undefined; }
     const { beat } = now(), mine = ++turn;
-    on = move && !calm.matches && !(turns && (change.how === 'carry' || change.how === 'zoom')); t = on ? beat.from : beat.rest; swap = turns ? { from, to: now().film.frame(t, tall), how: change.how, back, time: change.time, at: 0 } : undefined; draw();
+    on = move && !calm.matches && !(turns && (change.how === 'carry' || change.how === 'zoom')); t = on ? beat.from : beat.rest; const parts = left && now().film.bits?.(t, tall); swap = turns ? { from, to: now().film.frame(t, tall), how: change.how, back, time: change.time, at: 0, ...(left && parts ? { parts: { from: left, to: parts } } : {}) } : undefined; draw();
     live.textContent = (beat.say ?? []).join(' '); list.value = String(at.slide); before.disabled = !beside(show, at, -1); after.disabled = !beside(show, at, 1);
     tell('step', { ...at, name: beat.name });
     const tick = (time: number) => { if (mine !== turn || !(on || swap)) return; if (!el.isConnected) { on = false; swap = undefined; return; }
