@@ -134,3 +134,13 @@ test('the crayon of a style stays inside a small circle, up to its left edge', (
     for (const [, d, w] of strokes) for (const p of d.match(/-?[\d.]+ -?[\d.]+/g)!) { const [x, y] = p.split(' ').map(Number); assert.ok(Math.hypot(x - cx, y - cy) + +w * .3 <= 40 + 1.5, `${x} ${y}`); }
   }
 });
+
+test('any parts can have the colour, and the next ones another', () => {
+  for (const as of ['bar', 'circle', 'square']) for (const tall of [false, true]) {
+    const s = board({ parts: 8, which: [6, 1, 4], as }), found = pieces(live(s, {}, tall)); assert.deepEqual(found.filter(p => p.full).map(p => p.id), ['f.part1', 'f.part4', 'f.part6']);
+    const two = board({ parts: 8, taken: 't', second: { taken: 's', role: 'done' }, as }, {}, { values: { t: 3, s: 2 }, dials: { t: slider({ to: 6 }), s: slider({ to: 2 }) } }), of = (role: string, v: object) => (live(two, v, tall).match(new RegExp(`fill="var\\(--${role}\\)" opacity`, 'g')) ?? []).length, done = (v: object) => of('done', v);
+    for (const x of [s, two]) assert.deepEqual(kit.checkScene(x), []); assert.deepEqual([of('main', { t: 6, s: 2 }), done({ t: 6, s: 2 }), done({ t: 0, s: 1 }), done({ s: 0 })], [6, 2, 1, 0]); assert.doesNotMatch(live(two, {}, tall, kit), /NaN/);
+  }
+  assert.equal(alt(live(board({ parts: 8, which: [6, 1, 4] }))), 'A bar. Equal parts: 8. Coloured: 3, in places 1, 4, 6.'); assert.equal(alt(live(board({ parts: 8, taken: 3, second: { taken: 2, role: 'done' } }))), 'A bar. Equal parts: 8. Coloured: 3. In another colour: 2.');
+  says(board({ parts: 8, which: [9] }), /9 of 8/); says(board({ parts: 8, which: [1, 1] }), /each of them once/); says(board({ parts: 8, which: [1], taken: 2 }), /which says it all/); says(board({ parts: 8, taken: 7, second: { taken: 2, role: 'done' } }), /9 of 8/); says(board({ parts: 8, taken: 1, second: { taken: 1, role: 'gold' } }), /unknown role gold/);
+});

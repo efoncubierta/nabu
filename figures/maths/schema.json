@@ -192,10 +192,36 @@
      "type": "array"
     },
     "parts": {
-     "$ref": "#/definitions/Num"
+     "$ref": "#/definitions/Num",
+     "description": "In how many equal parts one whole is cut. A whole number, or a sum that gives one."
+    },
+    "second": {
+     "additionalProperties": false,
+     "description": "How many of the parts after those have another colour, and which colour.",
+     "properties": {
+      "role": {
+       "type": "string"
+      },
+      "taken": {
+       "$ref": "#/definitions/Num"
+      }
+     },
+     "required": [
+      "taken",
+      "role"
+     ],
+     "type": "object"
     },
     "taken": {
-     "$ref": "#/definitions/Num"
+     "$ref": "#/definitions/Num",
+     "description": "How many of the parts have colour, from the first one on. A whole number, or a sum that gives one."
+    },
+    "which": {
+     "description": "Which parts have colour, such as [1, 4, 6], where they are not the first ones. It takes the place of taken.",
+     "items": {
+      "type": "number"
+     },
+     "type": "array"
     },
     "wholes": {
      "description": "How many wholes there are, for a fraction that is more than one. Left out, 1. They are side by side, and bars one below the other unless they are compared.",
@@ -423,15 +449,40 @@
    "description": "A fraction: equal parts, and how many of them have colour.",
    "properties": {
     "parts": {
-     "$ref": "#/definitions/Num"
+     "$ref": "#/definitions/Num",
+     "description": "In how many equal parts one whole is cut. A whole number, or a sum that gives one."
+    },
+    "second": {
+     "additionalProperties": false,
+     "description": "How many of the parts after those have another colour, and which colour.",
+     "properties": {
+      "role": {
+       "type": "string"
+      },
+      "taken": {
+       "$ref": "#/definitions/Num"
+      }
+     },
+     "required": [
+      "taken",
+      "role"
+     ],
+     "type": "object"
     },
     "taken": {
-     "$ref": "#/definitions/Num"
+     "$ref": "#/definitions/Num",
+     "description": "How many of the parts have colour, from the first one on. A whole number, or a sum that gives one."
+    },
+    "which": {
+     "description": "Which parts have colour, such as [1, 4, 6], where they are not the first ones. It takes the place of taken.",
+     "items": {
+      "type": "number"
+     },
+     "type": "array"
     }
    },
    "required": [
-    "parts",
-    "taken"
+    "parts"
    ],
    "type": "object"
   }
