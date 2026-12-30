@@ -58,7 +58,12 @@ export interface Bars extends Shown { kind: 'bars'; on: string; role: string; /*
 export interface Area extends Shown, Drawn { kind: 'area'; y: Num; base?: Num; from?: Num; to?: Num; /** Dark, whatever its colour, such as a shadow. */ dark?: boolean }
 /** A grid that a matrix can bend. Its columns are where the two unit arrows land. */
 export interface Grid extends Shown { kind: 'grid'; on: string; matrix?: [[Num, Num], [Num, Num]] }
-export interface Equation extends Shown { kind: 'equation'; /** Its middle, on the baseline. */ at: At; size?: number; is: Maths }
+export interface Equation extends Shown {
+  kind: 'equation';
+  /** The axes it stands on, so that it can follow a value. Left out, it is on the page. */ on?: string;
+  /** On the page, two numbers in pixels: its middle, on the baseline. On axes, two sums in their units: its middle, across and up. */ at: [Num, Num];
+  /** How large its letters are, in pixels, on axes too. */ size?: number; is: Maths;
+}
 /** A photograph, or any picture made of dots, below everything else on the board. Axes in the same place let lines, circles and dots point at what it shows. */
 export interface Photo extends Shown {
   kind: 'photo'; /** Top left corner and size, in pixels. Give it the proportions of the picture, or some of it is cut off. */ at: At; size: At;
@@ -183,13 +188,13 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       if (i.kind === 'dot') i.at.forEach(n => sum(n, i.id));
       if (i.kind === 'arc') { sum(i.from, i.id); sum(i.to, i.id); }
       if (i.kind === 'grid') i.matrix?.flat().forEach(n => sum(n, i.id));
-      if (i.kind === 'equation') maths(i.is, i.id);
+      if (i.kind === 'equation') { maths(i.is, i.id); for (const n of i.at) sum(n, i.id); if (i.on === undefined && i.at.some(n => typeof n === 'string')) out.push(`${i.id} is on the page, so its place is two numbers. Put it on axes to move it with a value`); }
       if (i.kind === 'photo') {
         if (i.source.length > HEAVY) out.push(`${i.id} is too heavy: it has ${i.source.length} letters, and ${HEAVY} are the most. Make the picture smaller`); else if (!PHOTO.test(i.source)) out.push(`${i.id} needs its picture written out, as data:image/jpeg;base64, or png or webp, and not an address`);
         if (!i.credit.trim()) out.push(`${i.id} doesn't say whose picture it is`);
         const t = (s.tall[i.id]?.size ?? i.size) as At; if (![...i.size, ...[t].flat()].every(n => n > 0) || !Array.isArray(t)) out.push(`${i.id} has no size`); else if (Math.abs(i.size[0] / i.size[1] / (t[0] / t[1]) - 1) > .02) out.push(`${i.id} has other proportions in the tall version, so one of them cuts it`);
       }
-      if ((i.kind === 'axes' || i.kind === 'space' || i.kind === 'photo' || i.kind === 'equation') && !s.tall[i.id]) out.push(`${i.id} has no place in the tall version`);
+      if ((i.kind === 'axes' || i.kind === 'space' || i.kind === 'photo' || i.kind === 'equation' && i.on === undefined) && !s.tall[i.id]) out.push(`${i.id} has no place in the tall version`);
     }
     for (const [v, d] of Object.entries(s.dials ?? {})) {
       const who = `the slider for ${v}`;
@@ -426,7 +431,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
           names += call('up', i.labels[2], [top[0] + low3 * .3, top[1] - low3 * .6], 'end');
           if (late > 0) art += faded(late, 0)(names);
         }
-      } else if ('on' in i && spaces.has(i.on)) {
+      } else if ('on' in i && i.on !== undefined && spaces.has(i.on)) {
         const f = spaces.get(i.on)!;
         if (i.kind === 'dot') {
           const p = three(i.at), { at, k, far } = f.see(p), r = 15 * k, floor: P3 = [p[0], p[1], under(i.on, p, f.i.z[0])], foot = f.see(floor).at, w = (f.i.x[1] - f.i.x[0]) * .018; order = 4 - far * .4;
@@ -454,7 +459,8 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
           area += `<path d="${cells.map(c => dPath(c.at, null, true)).join('')}" fill="none" pointer-events="all"/>`;
         }
       } else if (i.kind === 'equation') {
-        const w = write(i.id, st.eq[i.id], (spot(i).size as number) ?? (tall ? 52 : 56), spot(i).at as P, .5, 'ink', true);
+        // On axes it is centred on its place both ways, because that is where something is. A line of maths is .27 of its size above the baseline.
+        const { at, size: own } = spot(i), high = (own as number) ?? (tall ? 52 : 56), f = i.on !== undefined && frames.get(i.on), there = f && f.to(...i.at.map(n => num(n, v)) as P), w = write(i.id, st.eq[i.id], high, there ? [there[0], there[1] + high * .27] : at as P, .5, 'ink', true);
         boxes.push({ what: `the equation ${i.id}`, owner: i.id, kind: 'text', points: w.points }); art += soft(w.art); area += block(w.points);
       } else {
         const f = frames.get(i.on)!, inFrame = (l: P[]) => clip(l, f.x0, f.y0, f.x1, f.y1), up = (p: P): P => f.to(p[0], p[1]);

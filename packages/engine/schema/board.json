@@ -733,17 +733,10 @@
      "type": "string"
     },
     "at": {
-     "description": "Across and down, in pixels.",
-     "items": [
-      {
-       "title": "x",
-       "type": "number"
-      },
-      {
-       "title": "y",
-       "type": "number"
-      }
-     ],
+     "description": "On the page, two numbers in pixels: its middle, on the baseline. On axes, two sums in their units: its middle, across and up.",
+     "items": {
+      "$ref": "#/definitions/Num"
+     },
      "maxItems": 2,
      "minItems": 2,
      "type": "array"
@@ -765,7 +758,12 @@
     "name": {
      "type": "string"
     },
+    "on": {
+     "description": "The axes it stands on, so that it can follow a value. Left out, it is on the page.",
+     "type": "string"
+    },
     "size": {
+     "description": "How large its letters are, in pixels, on axes too.",
      "type": "number"
     }
    },

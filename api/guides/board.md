@@ -5,6 +5,7 @@ A board is maths: axes, curves, equations and spaces, tied to a few named values
 - Never write a result down. Let the board work it out: `{ "value": "area(x, 0, n, f(x))" }`.
 - `functions` holds your own: `"f(x)": "(x - 2) ^ 2"`. There are sin, cos, tan, exp, log, sqrt, abs, min, max, round and pi, and also `sum(i, 1, n, …)`, `slope(x, at, …)`, `area(x, from, to, …)`, `repeat(x, start, n, …)` and `pick(i, a, b, …)`.
 - `axes`, `space` and `equation` have a place in pixels, on a page of 1280 by 720. The caption takes the top 160. Each also needs a place in `tall`, on a page of 720 by 960. Everything else sits `on` axes or a space, in its units.
+- **Words that go with a value** are an `equation` with `on`: `{ "id": "here", "kind": "equation", "on": "line", "at": ["n", 1], "size": 36, "is": { "value": "n" }, … }`. Then `at` is in the units of the axes, can use the values, and is the middle of the words, across and up. It needs no place in `tall`. Without `on` it is on the page, in pixels.
 - Every item needs a `name` and an `about`, for people who click it.
 - Steps have a `name`, one or two lines in `say`, and `show`, `set` or `write`. One new idea for each.
 - `nudge: [right, down]` moves a label that is in the way, in pixels. For the tall version alone: `"tall": { "<id>": { "nudge": [0, 20] } }`.

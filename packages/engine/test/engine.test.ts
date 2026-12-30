@@ -439,3 +439,15 @@ test('an arrow that goes down leaves room for letters like p in the name above i
   for (const tall of [false, true]) assert.ok(arrow(['a', 'b', 'c'], 300, tall)! >= .4, `${arrow(['a', 'b', 'c'], 300, tall)} of its size below the line`);
   assert.ok(arrow(['a', 'b', 'c', 'd'], 215, false), 'a short one is still there');
 });
+
+test('words can stand on axes, at a place that follows a value', () => {
+  const says = (s: object, pattern: RegExp) => assert.match(kit.checkScene(s).join('\n'), pattern);
+  const axes = { id: 'a', kind: 'axes', name: 'A', about: 'It.', at: [100, 200], size: [1000, 400], x: [0, 10], y: [0, 10], ticks: [0, 0] };
+  const s = (at: unknown, more: object = {}, tall: object = {}): any => ({ id: 't', alt: 'T', values: { n: 2 }, items: [axes, { id: 'w', kind: 'equation', on: 'a', name: 'W', about: 'It.', size: 40, is: 'here', at, ...more }], steps: [{ say: ['Look.'] }, { set: { n: 7 } }], tall: { a: { at: [60, 300], size: [600, 300] }, ...tall } });
+  const at = (b: object, step: number, tall = false) => { const f = kit.sceneFilm(b), m = f.frame(f.beats[step].rest, tall).match(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>here</)!; return [+m[1], +m[2]]; };
+  assert.deepEqual(kit.checkScene(s(['n', 5])), [], 'and it needs no place of its own in the tall version');
+  assert.equal(Math.round(at(s(['n', 5]), 1)[0] - at(s(['n', 5]), 0)[0]), 500); assert.equal(Math.round(at(s(['n', 5]), 1, true)[0] - at(s(['n', 5]), 0, true)[0]), 300);
+  assert.ok(Math.abs(at(s([2, 5]), 0)[1] - 10.8 - 400) < 1, 'its middle is on the place, up and down too');
+  says(s(['q', 5]), /w uses q, which has no value/); says(s([5, 5], { on: 'w' }), /not a set of axes/);
+  says(s(['n', 300], { on: undefined }, { w: { at: [360, 300] } }), /w is on the page, so its place is two numbers/);
+});
