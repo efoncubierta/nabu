@@ -77,7 +77,7 @@ To use it from another repository beside this one, add `"dependencies": { "nabu"
 
 ## Where things are
 
-[AGENTS.md](AGENTS.md) has a map of the folders and the rules. [docs](docs) has [how it is put together](docs/architecture.md), [the decisions](docs/decisions/README.md), [the runbooks](docs/runbooks/README.md) and [the plan](docs/agents.md).
+[AGENTS.md](AGENTS.md) has a map of the folders and the rules. [docs](docs) has [how it is put together](docs/architecture.md), [the decisions](docs/decisions/README.md), [the runbooks](docs/runbooks/README.md), [the plan](docs/plan.md), and [how agents reach it](docs/agents.md).
 
 ## Adding a diagram
 

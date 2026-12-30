@@ -26,10 +26,10 @@
 
 ## Next
 
-The engine comes first: whatever is built with Nabu waits for it.
+[The plan](plan.md) has five steps: better decks, a talk as a video, one idea taken all the way, the first release, and a website.
 
-1. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
-2. **The first release**: a package and an image, with the notices of what is compiled into them.
+1. **Better decks**: [the design](designs/better-decks.md) waits for the owner. Nothing of it is built.
+2. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
 
 ## Known, and not done
 
