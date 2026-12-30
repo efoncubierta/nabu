@@ -62,6 +62,12 @@ function* places(s: Board, matter: Set<string>): Generator<{ values: Values; whe
   }
 }
 
+/** Whether one figure is on screen whenever another one is: no step hides any of it, and it comes no later. */
+function always(s: Board, one: string, other: string): boolean {
+  const first = (id: string) => s.steps.findIndex(q => q.show?.some(i => i === id || i.startsWith(`${id}.`)));
+  return !s.steps.some(q => q.hide?.some(i => i === one || i.startsWith(`${one}.`))) && first(one) <= first(other);
+}
+
 /** Turns the figures of a board into items. Without any, the board comes back as it was. */
 export function unfold(s: Board, { tall, role, nature, lang, ...stock }: { tall: boolean; role: string; nature?: { warm: string; cool: string }; lang?: string } & Stock): Unfolded {
   const figures = s.items.filter(isFigure), of = new Map<string, string>(), wrong: string[] = [], told: Told[] = [];
@@ -96,10 +102,11 @@ export function unfold(s: Board, { tall, role, nature, lang, ...stock }: { tall:
     // Its values become functions, because a function reads the values of the board whatever letters the sum around it uses.
     const mark = `${first}${n}_`, define = (name: string, takes: string[], body: string) => { functions[`${mark}${name}(${takes.join(', ')})`] = body; return `${mark}${name}`; };
     const sums = new Map(all.map(({ name, is, whole }): [string, Num] => { const steady = !uses(is, functions).length, k = steady && num(is, scope(s.functions, {})); return [name, typeof k === 'number' ? whole ? Math.round(k) : k : `${define(name, [`${mark}x`], whole === 'builds' ? `round(${is})` : `${is}`)}(0)`]; }));
-    const { size: [w, h], items } = figure.draw(f.with, { tall, role: f.role ?? role, warm: f.role ?? nature?.warm ?? role, cool: nature?.cool ?? role, lang: own, of: k => sums.get(k)!, most: k => most.get(k)!, least: k => least.get(k)!, define });
     // Those without a place share the page: side by side if it is wide, one below the other if it is tall.
     const k = Math.max(0, loose.indexOf(f)), parts = Math.max(1, loose.length), gap = 50, cell = tall ? { x: page.x, y: page.y + k * (page.h + gap) / parts, w: page.w, h: (page.h + gap) / parts - gap } : { x: page.x + k * (page.w + gap) / parts, y: page.y, w: (page.w + gap) / parts - gap, h: page.h };
-    const there = tall ? s.tall?.[f.id] : f, fit = Math.min(cell.w, WIDEST, cell.h * w / h), high = typeof there?.size === 'number' ? there.size : fit, unit = high / w, [x, y] = there?.at ?? [cell.x + cell.w / 2, cell.y + cell.h / 2], edge = EDGE * Math.max(w, h);
+    const there = tall ? s.tall?.[f.id] : f, given = typeof there?.size === 'number' ? there.size : undefined, room = given === undefined ? { w: cell.w, h: cell.h } : { w: given, h: given * cell.h / cell.w };
+    const { size: [w, h], full: wide, items } = figure.draw(f.with, { tall, room, before: figures.slice(0, n).find(g => g.figure === f.figure && always(s, g.id, f.id))?.with, role: f.role ?? role, warm: f.role ?? nature?.warm ?? role, cool: nature?.cool ?? role, lang: own, of: k => sums.get(k)!, most: k => most.get(k)!, least: k => least.get(k)!, define });
+    const high = given ?? Math.min(cell.w, wide ? Infinity : WIDEST, cell.h * w / h), unit = high / w, [x, y] = there?.at ?? [cell.x + cell.w / 2, cell.y + cell.h / 2], edge = EDGE * Math.max(w, h);
     const axes: Made = { id: `${f.id}.axes`, kind: 'axes', name: f.figure, about: f.figure, at: [x - (w / 2 + edge) * unit, y - (h / 2 + edge) * unit], size: [(w + 2 * edge) * unit, (h + 2 * edge) * unit], x: [-edge, w + edge], y: [-edge, h + edge], ticks: [0, 0], when: 0, mute: true, figure: f.id };
     const full = (i: Piece): Made => ({ name: f.figure, about: f.figure, ...i, id: `${f.id}.${i.id}`, on: axes.id, figure: f.id, ...(i.kind === 'equation' ? { size: Math.round(Math.max(LETTERS[0], Math.min(LETTERS[1], (i.size ?? .1) * unit))) } : {}), ...(f.choosable && !i.mute ? { choosable: true } : {}) }) as Made;
     // What is never there is left out, except for what a slider takes hold of.

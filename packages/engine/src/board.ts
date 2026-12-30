@@ -506,7 +506,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
           const [x0, x1] = f.i.x, a = Math.max(x0, i.from === undefined ? x0 : num(i.from, v)), b = Math.min(x1, i.to === undefined ? x1 : num(i.to, v)), hold = ([x, y]: P): P => [x, Math.max(f.y0, Math.min(f.y1, y))];
           const edge = (y: Num, share: number) => { const z = a + (b - a) * share; return along(y, 'x', a, z, 120, v).map((n, k): P => hold(up([mixed(a, z, k / 120), n]))); };
           if (b > a) {
-            const top = edge(i.y, 1), bottom = edge(i.base ?? 0, 1), paint = i.paint === undefined ? 1 : num(i.paint, v); if (paint > 0) art += faded(paint, 0)(B.area(edge(i.y, on), edge(i.base ?? 0, on), i.role, i.dark));
+            const top = edge(i.y, 1), bottom = edge(i.base ?? 0, 1), paint = i.paint === undefined ? 1 : num(i.paint, v); if (paint > 0) art += faded(paint, 0)(B.area(edge(i.y, on), edge(i.base ?? 0, on), i.strong ? `${i.role}-text` : i.role, i.dark));
             line(`the edge of ${i.id}`, [top, bottom]); area += block([...top, ...bottom.reverse()]); bottom.reverse();
             if (i.label && late > 0) {
               // The middle of the ground, by weight.

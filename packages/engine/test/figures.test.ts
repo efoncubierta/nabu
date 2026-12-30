@@ -48,6 +48,19 @@ test('a figure can ask for a colour that is warm or cool by nature, and for what
   }
 });
 
+test('a figure hears how much room it has, and of one like it that is there before', () => {
+  const got: any[] = [], box: Figure = { ...stick, draw: (_, o) => { got.push({ room: o.room, before: o.before }); return { size: [40, 10], full: true, items: [{ id: 'all', kind: 'area', role: o.role, strong: true, y: 10, from: 0, to: 40 }] }; } };
+  const undo = dress(raw.style, { figures: [{ id: 'boxes', figures: { box } }] }); try {
+    const one = board('box'), item = one.items[0], draw = (id: string, items: object[], rest: object = {}) => { got.length = 0; const svg: string = plain.sceneStill({ ...one, id, items, ...rest }); return svg; };
+    const wide = (svg: string) => { const xs = [...svg.matchAll(/<path d="([^"]+)" fill="var\(--\w+-text\)/g)].map(m => [...m[1].matchAll(/(-?[\d.]+) -?[\d.]+/g)].map(p => +p[1])); return xs.map(x => Math.round(Math.max(...x) - Math.min(...x))); };
+    assert.deepEqual(wide(draw('b1', [item])), [1140], 'as wide as the page, in the strong colour'); assert.deepEqual(got[0], { room: { w: 1140, h: 500 }, before: undefined });
+    const second = { ...item, id: 'g', with: { long: 7 } }; assert.deepEqual(wide(draw('b2', [item, second])), [545, 545]); assert.deepEqual(got.slice(0, 2), [{ room: { w: 545, h: 500 }, before: undefined }, { room: { w: 545, h: 500 }, before: { long: 5 } }]);
+    // One that a step hides, or that comes later, can't speak for the other.
+    for (const [id, steps] of [['b3', [{}, { hide: ['f'] }]], ['b4', [{ show: ['g'] }, { show: ['f'] }]]] as const) { draw(id, [item, second], { steps }); assert.equal(got[1].before, undefined, id); }
+    draw('b5', [{ ...item, size: 570 }]); assert.deepEqual(got[0].room, { w: 570, h: 250 });
+  } finally { undo(); }
+});
+
 test('the format of a board takes the figures of its sets, and names that are the same in two of them stay apart', () => {
   const schema = JSON.parse(read('packages/engine/schema/board.json')), of = (figure: string, name: string, type: string): any => ({ $ref: '#/definitions/Item', definitions: { Item: { type: 'object', properties: { id: { type: 'string' }, kind: { type: 'string', const: 'figure' }, figure: { type: 'string', const: figure }, with: { $ref: '#/definitions/With' } }, required: ['id', 'with'], additionalProperties: false }, With: { type: 'object', properties: { [name]: { type } }, required: [name], additionalProperties: false } } });
   assert.equal(withFigures(schema, []), schema); const both = withFigures(schema, [{ id: 'sticks', schema: of('stick', 'long', 'number') }, { id: 'dots', schema: of('dot', 'wide', 'string') }]), wrong = (item: object) => shape(both, { id: 'x', items: [{ id: 'f', kind: 'figure', ...item }], steps: [{}] }).map(p => p.message).join();

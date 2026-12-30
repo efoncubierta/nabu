@@ -36,6 +36,7 @@ type Loose<A> = A extends unknown ? Omit<A, 'on' | 'name' | 'about'> & { name?: 
 export interface Extra {
   /** It is there while this is more than 0. */ when?: Num;
   /** How much of its colour an area has, from 0 to 1. Without colour it can still be chosen. */ paint?: Num;
+  /** An area in the colour that its role has for words, which stands out on the pale one: dark on a white page, and bright on a dark one. */ strong?: boolean;
   /** Nobody can choose it: a line, or words. */ mute?: boolean;
   /** The id of the figure it is a piece of. */ figure?: string;
 }
@@ -46,12 +47,14 @@ export type Piece = Loose<Known> & Extra;
 /** What a figure can use while it draws. */
 export interface Tools {
   tall: boolean; role: string; lang: Lang;
+  /** The room there is for it, in pixels: less if another figure shares the page. Its letters are never less than 26 high. */ room: { w: number; h: number };
+  /** How another figure of this kind is written, which is on screen whenever this one is and comes before it. So what both would say, such as a note, can be there once. */ before?: Record<string, any>;
   /** Colours for what has one by nature: light and fire, water and a clear sky. The style says which of its own they are. warm is the one an author gave, if there is one. A style that says nothing has one colour for all, so never tell two things apart by these alone. */ warm: string; cool: string;
   /** One of its values, as a sum for its items. */ of(name: string): Num;
   /** The most and the least that one of its values can be, in any step and wherever a slider goes. */ most(name: string): number; least(name: string): number;
   /** Makes a function for its sums, and gives its name. */ define(name: string, takes: string[], body: string): string;
 }
-export interface Drawing { /** How wide and high it is, in units of its own. */ size: [number, number]; /** From 0, 0 at the bottom left. The one called handle, or row2.handle, is a line whose end a slider can take hold of, and is never seen. */ items: Piece[] }
+export interface Drawing { /** How wide and high it is, in units of its own. */ size: [number, number]; /** It can be as wide as the page. Left out, some room stays free at the sides of a wide one. */ full?: boolean; /** From 0, 0 at the bottom left. The one called handle, or row2.handle, is a line whose end a slider can take hold of, and is never seen. */ items: Piece[] }
 
 export interface Figure<W = any> {
   /** What is wrong with how it is written, before any number is worked out. */

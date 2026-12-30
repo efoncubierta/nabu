@@ -34,6 +34,8 @@
 
    While it draws, `o.warm` and `o.cool` are the colours of the style for what has one by nature, such as light and water. While it says itself, `there('shadow')` is false if a step hides that piece, so that nobody hears what nobody sees.
 
+   `o.room` is how much page it has, in pixels, for one that is laid out in another way where there is less. It is drawn as large as fits, up to 900 wide, or as wide as the page with `full: true` beside its size. `o.before` is how one of the same kind is written that is on screen before it, so that a note is there once. `strong: true` on an area gives it the colour for words, for what has to stand out on a pale one.
+
    An item called `handle` is a line whose end a slider can take hold of, with `"grab": "f"`.
 2. `src/index.ts`: its import, its name in `figures`, and its interface in `Item`: `FractionItem | ClockItem`.
 3. `set.json`: its name, in the same order, and what it is for.
