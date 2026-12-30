@@ -27,7 +27,7 @@ import (
 // Limit is how long one question may take. A scene that needs more is stopped.
 const Limit = 30 * time.Second
 
-// Look is what something is drawn with: a style and any kits on it, and the language of its words. The engine knows of no
+// Look is what something is drawn with: a style with any kits and sets of figures on it, and the language of its words. The engine knows of no
 // place where kits are kept, so every kit that the name says is in Kits. One with a revision is called garden@3.
 type Look struct {
 	Style, Lang string
@@ -40,7 +40,7 @@ type Name struct {
 	Revision int
 }
 
-// Names reads the name of a look, such as clean,software,business@2.
+// Names reads the name of a look, such as clean,software,business@2,maths.
 func Names(look string) (all []Name, err error) {
 	for _, name := range strings.Split(look, ",") {
 		id, rev, pinned := strings.Cut(strings.TrimSpace(name), "@")
@@ -61,7 +61,7 @@ func Names(look string) (all []Name, err error) {
 // Engine answers questions about scenes. It opens Chrome at the first one, and a page for each style.
 type Engine struct {
 	source fs.FS   // Nabu's own files
-	roots  []fs.FS // where styles are looked for, in packs/: the folder it works on, the extensions, and Nabu
+	roots  []fs.FS // where styles are looked for, in packs/, and sets of figures, in figures/: the folder it works on, the extensions, and Nabu
 	limit  time.Duration
 	room   chan struct{} // for the questions that are being answered at once
 
@@ -81,7 +81,7 @@ type page struct {
 // Pages that stay open for the next question, and questions at once. Every kit in every language has its own page.
 const most = 8
 
-// New makes an engine with Nabu's files and a folder, whose packs/ may have more styles, and so may other folders.
+// New makes an engine with Nabu's files and a folder, whose packs/ and figures/ may have more styles and sets, and so may other folders.
 func New(source fs.FS, folder string, more ...fs.FS) *Engine {
 	return &Engine{source: source, roots: append(append([]fs.FS{os.DirFS(folder)}, more...), source), limit: Limit, room: make(chan struct{}, most), pages: map[string]*page{}}
 }
@@ -141,6 +141,76 @@ func (e *Engine) Styles() ([]nabuapi.Style, error) {
 	return out, nil
 }
 
+// set is a set of figures: a folder in figures/ with set.json, the format of its figures, its guide and its code.
+type set struct {
+	fs.FS
+	nabuapi.FigureSet
+}
+
+func (s set) at() string { return "figures-" + s.Name }
+
+// sets are all there are, each from the first place that has it.
+func (e *Engine) sets() ([]set, error) {
+	var out []set
+	for i, root := range e.roots {
+		files, err := fs.Glob(root, "figures/*/set.json")
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range files {
+			name := path.Base(path.Dir(f))
+			if !named.MatchString(name) || slices.ContainsFunc(out, func(s set) bool { return s.Name == name }) {
+				continue
+			}
+			b, err := fs.ReadFile(root, f)
+			if err != nil {
+				return nil, err
+			}
+			s := set{}
+			if err := json.Unmarshal(b, &s.FigureSet); err != nil {
+				return nil, fmt.Errorf("the set of figures %s: set.json can't be read: %w", name, err)
+			}
+			s.Name, s.BuiltIn = name, i == len(e.roots)-1
+			if s.FS, err = fs.Sub(root, path.Dir(f)); err != nil {
+				return nil, err
+			}
+			out = append(out, s)
+		}
+	}
+	return out, nil
+}
+
+// Figures lists the sets of figures there are.
+func (e *Engine) Figures() ([]nabuapi.FigureSet, error) {
+	all, err := e.sets()
+	out := []nabuapi.FigureSet{}
+	for _, s := range all {
+		out = append(out, s.FigureSet)
+	}
+	return out, err
+}
+
+// IsSet says if there is a set of figures with this name.
+func (e *Engine) IsSet(name string) bool {
+	all, _ := e.sets()
+	return slices.ContainsFunc(all, func(s set) bool { return s.Name == name })
+}
+
+// Guide says how to write the figures that a look has.
+func (e *Engine) Guide(look Look) (string, error) {
+	d, err := e.dress(look)
+	if err != nil {
+		return "", err
+	}
+	var out strings.Builder
+	for _, s := range d.sets {
+		if b, err := fs.ReadFile(s, "guide.md"); err == nil {
+			out.WriteString("\n" + string(b))
+		}
+	}
+	return out.String(), nil
+}
+
 // Example is a finished scene or board in a style, if it has one.
 func (e *Engine) Example(ctx context.Context, style, kind string) json.RawMessage {
 	pack, err := e.pack(style)
@@ -161,12 +231,18 @@ func (e *Engine) Example(ctx context.Context, style, kind string) json.RawMessag
 type dressed struct {
 	fs.FS
 	name  string // each kit with its revision
+	sets  []set  // of figures, that the look asks for
+	more  []set  // and those that it could ask for besides
 	extra string // the kits, the language and the style's own translations, as JSON
 }
 
-// dress puts a style and its kits together. Without a style, it is the one the first kit was made with.
+// dress puts a style, its kits and its sets of figures together. Without a style, it is the one the first kit was made with.
 func (e *Engine) dress(look Look) (d dressed, err error) {
 	all, err := Names(look.Style)
+	if err != nil {
+		return d, err
+	}
+	sets, err := e.sets()
 	if err != nil {
 		return d, err
 	}
@@ -174,13 +250,21 @@ func (e *Engine) dress(look Look) (d dressed, err error) {
 	kits := []json.RawMessage{}
 	for i, name := range all {
 		if name.Revision == 0 {
+			// A kit always has a revision once it is in a project, so a name without one is of the set, also if somebody has a kit called the same.
+			if at := slices.IndexFunc(sets, func(s set) bool { return s.Name == name.ID }); at >= 0 {
+				if i == 0 {
+					return d, &nabuapi.Error{Status: 400, Code: "bad-name", Message: name.ID + " is a set of figures, and a style comes first: <style>," + name.ID}
+				}
+				names, d.sets = append(names, name.ID), append(d.sets, sets[at])
+				continue
+			}
 			f, missing := e.pack(name.ID)
 			if i == 0 && missing == nil {
 				d.FS, names = f, append(names, name.ID)
 				continue
 			}
 			if missing == nil {
-				return d, &nabuapi.Error{Status: 400, Code: "bad-name", Message: name.ID + " is a style, and there can only be one, which comes first. The rest are kits"}
+				return d, &nabuapi.Error{Status: 400, Code: "bad-name", Message: name.ID + " is a style, and there can only be one, which comes first. The rest are kits and sets of figures"}
 			}
 		}
 		at := slices.IndexFunc(look.Kits, func(k nabuapi.Kit) bool {
@@ -200,6 +284,11 @@ func (e *Engine) dress(look Look) (d dressed, err error) {
 			name.ID = fmt.Sprintf("%s@%d", name.ID, k.Revision)
 		}
 		names, kits = append(names, name.ID), append(kits, k.Content)
+	}
+	for _, s := range sets {
+		if !slices.ContainsFunc(d.sets, func(o set) bool { return o.Name == s.Name }) {
+			d.more = append(d.more, s)
+		}
 	}
 	extra := map[string]any{"lang": cmp.Or(look.Lang, "en"), "kits": kits}
 	if words, err := fs.ReadFile(d.FS, "words.json"); err == nil {
@@ -266,7 +355,7 @@ func (e *Engine) Ask(ctx context.Context, look Look, what string, out any, then 
 	}
 	// Two people can have a kit with the same name, so a page is known by what is in the kits.
 	key := fmt.Sprintf("%s %x", pack.name, sha256.Sum256([]byte(pack.extra)))
-	return e.in(ctx, key, e.stamp(pack), func(ctx context.Context) (*chrome.Tab, error) { return e.open(ctx, pack) }, func(tab *chrome.Tab) error {
+	return e.in(ctx, key, e.stamp(pack.folders()...), func(ctx context.Context) (*chrome.Tab, error) { return e.open(ctx, pack) }, func(tab *chrome.Tab) error {
 		err := tab.Eval(ctx, js, out)
 		if err == nil && then != nil {
 			err = then(ctx, tab)
@@ -400,18 +489,49 @@ func Call(what string, args ...any) (string, error) {
 
 // Player is the script that shows materials in a web page. It works with every style.
 func (e *Engine) Player() (string, error) {
-	return e.build(nil, "pack", `export * from 'nabu:packages/player/src/index.ts';`, api.FormatESModule, true)
+	return e.build(nil, `export * from 'nabu:packages/player/src/index.ts';`, api.FormatESModule, true)
 }
 
-// ready gets the style of a script ready, with its kits and its language. The JSON is a text that the page parses, so that nothing in it can be code.
+// from are the files that a script of this look can import, by the name before the colon.
+func (d dressed) from() map[string]fs.FS {
+	all := map[string]fs.FS{"pack": d.FS}
+	for _, s := range d.sets {
+		all[s.at()] = s
+	}
+	return all
+}
+
+// folders are where all of it comes from. A set that nobody asked for is there too, for what is said about it.
+func (d dressed) folders() []fs.FS {
+	all := []fs.FS{d.FS}
+	for _, s := range slices.Concat(d.sets, d.more) {
+		all = append(all, s)
+	}
+	return all
+}
+
+// brings imports the sets of figures, as set0, set1 and so on.
+func (d dressed) brings() string {
+	var js strings.Builder
+	for i, s := range d.sets {
+		fmt.Fprintf(&js, "import { set as set%d } from '%s:src/index.ts';\n", i, s.at())
+	}
+	return js.String()
+}
+
+// ready gets the style of a script ready, with its kits, its figures and its language. The JSON is a text that the page parses, so that nothing in it can be code.
 func (d dressed) ready() string {
+	var sets []string
+	for i := range d.sets {
+		sets = append(sets, fmt.Sprint("set", i))
+	}
 	quoted, _ := json.Marshal(d.extra)
-	return "{ const { kits, ...rest } = JSON.parse(" + string(quoted) + "); dress(kit.style, { ...rest, kit: join(kits) }); }"
+	return "{ const { kits, ...rest } = JSON.parse(" + string(quoted) + "); dress(kit.style, { ...rest, kit: join(kits), figures: [" + strings.Join(sets, ", ") + "] }); }"
 }
 
 // Catalogue is the script of the page to look at what a server has. It has the player in it.
 func (e *Engine) Catalogue() (string, error) {
-	return e.build(nil, "pack", `import 'nabu:apps/site/src/catalogue.ts';`, api.FormatESModule, true)
+	return e.build(nil, `import 'nabu:apps/site/src/catalogue.ts';`, api.FormatESModule, true)
 }
 
 // Script is a style as a module, for the player.
@@ -424,7 +544,7 @@ func (e *Engine) Script(ctx context.Context, look Look) (string, map[string][]by
 	if err != nil {
 		return "", nil, err
 	}
-	js, err := e.build(pack, "pack", `import { kit } from 'pack:src/kit.js'; import { dress, join } from 'nabu:packages/engine/src/kits.ts'; `+pack.ready()+` export { kit };`, api.FormatESModule, true)
+	js, err := e.build(pack.from(), pack.brings()+`import { kit } from 'pack:src/kit.js'; import { dress, join } from 'nabu:packages/engine/src/kits.ts'; `+pack.ready()+` export { kit };`, api.FormatESModule, true)
 	return js, fonts, err
 }
 
@@ -453,17 +573,17 @@ func (e *Engine) Talk(ctx context.Context, look Look, scenes, words, decks any) 
 	if faced, err = faces(pack); err != nil {
 		return "", "", "", err
 	}
-	script, err = e.build(pack, "pack", fmt.Sprintf(`import { kit } from 'pack:src/kit.js'; import { connect } from 'nabu:packages/engine/src/index.ts'; import { dress, join } from 'nabu:packages/engine/src/kits.ts';
+	script, err = e.build(pack.from(), pack.brings()+fmt.Sprintf(`import { kit } from 'pack:src/kit.js'; import { connect } from 'nabu:packages/engine/src/index.ts'; import { dress, join } from 'nabu:packages/engine/src/kits.ts';
 `+strings.ReplaceAll(pack.ready(), "%", "%%")+`
 window[%s] = connect(kit, %s, %s, %s, false);`, parts...), api.FormatIIFE, true)
 	return script, faced, about.Namespace, err
 }
 
 // stamp changes when a file on disk does, so that a style can be edited while the server runs.
-func (e *Engine) stamp(pack fs.FS) string {
+func (e *Engine) stamp(own ...fs.FS) string {
 	var newest time.Time
 	n := 0
-	for _, f := range []fs.FS{pack, e.source} {
+	for _, f := range append(own, e.source) {
 		fs.WalkDir(f, ".", func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				if d != nil && (d.Name() == "node_modules" || d.Name() == ".git" || d.Name() == "dist") {
@@ -483,7 +603,7 @@ func (e *Engine) stamp(pack fs.FS) string {
 	return fmt.Sprint(n, newest.UnixNano())
 }
 
-// bundle joins the engine, a style and the host into one script for the page.
+// bundle joins the engine, a style, its figures and the host into one script for the page.
 func (e *Engine) bundle(pack dressed) (string, error) {
 	quote := func(f fs.FS, name string) (string, error) {
 		b, err := fs.ReadFile(f, name)
@@ -518,9 +638,30 @@ func (e *Engine) bundle(pack dressed) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	entry := fmt.Sprintf(`import { kit } from 'pack:src/kit.js'; import { host } from 'nabu:apps/host/src/host.ts';
-window.nabu = host(kit, JSON.parse(%s), %s, %s, { scene: JSON.parse(%s), board: JSON.parse(%s), deck: JSON.parse(%s), kit: JSON.parse(%s) }, %s, %s, () => { %s }, JSON.parse(%s));`, append(parts, string(inside), string(stage), string(extra))...)
-	return e.build(pack, "pack", entry, api.FormatIIFE, false)
+	// What each set says about itself, and for those of the look also its code and the format of its figures.
+	var here []string
+	for i, s := range pack.sets {
+		schema, err := quote(s, "schema.json")
+		if err != nil {
+			return "", fmt.Errorf("the set of figures %s is not complete: %w", s.Name, err)
+		}
+		here = append(here, fmt.Sprintf("{ ...JSON.parse(%s), set: set%d, schema: JSON.parse(%s) }", s.about(), i, schema))
+	}
+	var more []string
+	for _, s := range pack.more {
+		more = append(more, "JSON.parse("+s.about()+")")
+	}
+	sets := "{ here: [" + strings.Join(here, ", ") + "], more: [" + strings.Join(more, ", ") + "] }"
+	entry := pack.brings() + fmt.Sprintf(`import { kit } from 'pack:src/kit.js'; import { host } from 'nabu:apps/host/src/host.ts';
+window.nabu = host(kit, JSON.parse(%s), %s, %s, { scene: JSON.parse(%s), board: JSON.parse(%s), deck: JSON.parse(%s), kit: JSON.parse(%s) }, %s, %s, () => { %s }, JSON.parse(%s), %s);`, append(parts, string(inside), string(stage), string(extra), sets)...)
+	return e.build(pack.from(), entry, api.FormatIIFE, false)
+}
+
+// about is what a set says about itself, as a text in JavaScript.
+func (s set) about() string {
+	b, _ := json.Marshal(map[string]any{"id": s.Name, "title": s.Title, "about": s.About, "figures": s.FigureSet.Figures})
+	q, _ := json.Marshal(string(b))
+	return string(q)
 }
 
 // Fonts are the files in a style's fonts folder. A style without one gets its fonts from the web.
@@ -557,15 +698,22 @@ var loaders = map[string]api.Loader{".ts": api.LoaderTS, ".json": api.LoaderJSON
 // public are the parts of Nabu that an extension can import, as in the library.
 var public = map[string]string{"nabu": "packages/engine/src/public.ts", "nabu/player.css": "packages/engine/src/player.css", "nabu/slides.css": "packages/engine/src/slides.css"}
 
-// build joins modules into one script. An entry can import from nabu: and from own, by its name.
-func (e *Engine) build(own fs.FS, name, entry string, format api.Format, small bool) (string, error) {
-	files := map[string]fs.FS{"nabu": e.source, name: own}
+// build joins modules into one script. An entry can import from nabu: and from own, by their names.
+func (e *Engine) build(own map[string]fs.FS, entry string, format api.Format, small bool) (string, error) {
+	files := map[string]fs.FS{"nabu": e.source}
+	extension := false // or a style with its figures
+	for name, f := range own {
+		files[name] = f
+		if name == "extension" {
+			extension = true
+		}
+	}
 	r := api.Build(api.BuildOptions{
 		Stdin: &api.StdinOptions{Contents: entry, Loader: api.LoaderJS}, Bundle: true, Format: format, Target: api.ES2022, Charset: api.CharsetUTF8, LogLevel: api.LogLevelSilent,
 		MinifyWhitespace: small, MinifyIdentifiers: small, MinifySyntax: small,
 		Plugins: []api.Plugin{{Name: "nabu", Setup: func(b api.PluginBuild) {
 			b.OnResolve(api.OnResolveOptions{Filter: `.*`}, func(a api.OnResolveArgs) (api.OnResolveResult, error) {
-				if rest, ok := strings.CutPrefix(a.Path, "nabu/engine/"); ok && name == "pack" {
+				if rest, ok := strings.CutPrefix(a.Path, "nabu/engine/"); ok && !extension {
 					return api.OnResolveResult{Path: "packages/engine/src/" + rest, Namespace: "nabu"}, nil
 				}
 				if ns, rest, ok := strings.Cut(a.Path, ":"); ok && files[ns] != nil {
@@ -574,8 +722,8 @@ func (e *Engine) build(own fs.FS, name, entry string, format api.Format, small b
 				if strings.HasPrefix(a.Path, ".") {
 					return api.OnResolveResult{Path: path.Join(path.Dir(a.Importer), a.Path), Namespace: a.Namespace}, nil
 				}
-				if name == "pack" {
-					return api.OnResolveResult{}, fmt.Errorf("a style can only import its own files and nabu/engine, not %s", a.Path)
+				if !extension {
+					return api.OnResolveResult{}, fmt.Errorf("a style or a set of figures can only import its own files and nabu/engine, not %s", a.Path)
 				}
 				if public[a.Path] != "" {
 					return api.OnResolveResult{Path: public[a.Path], Namespace: "nabu"}, nil
@@ -600,7 +748,7 @@ func (e *Engine) build(own fs.FS, name, entry string, format api.Format, small b
 		if m.Location != nil {
 			at = fmt.Sprintf(" (%s:%d)", m.Location.File, m.Location.Line)
 		}
-		return "", fmt.Errorf("the %s can't be built: %s%s", map[string]string{"pack": "style"}[name]+strings.TrimPrefix(name, "pack"), m.Text, at)
+		return "", fmt.Errorf("the %s can't be built: %s%s", map[bool]string{false: "style", true: "extension"}[extension], m.Text, at)
 	}
 	return string(r.OutputFiles[0].Contents), nil
 }

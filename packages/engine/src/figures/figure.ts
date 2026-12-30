@@ -4,7 +4,8 @@ import type { Lang } from '../words.ts';
 
 /**
  * A figure is a small program that turns a few values into items that a board has already, before anything else looks at the board.
- * So it knows nothing of styles, steps or time, and they know nothing of it. Each one is a file here and a line in index.ts.
+ * So it knows nothing of styles, steps or time, and they know nothing of it.
+ * There is none here. They come in sets, from outside, and a project asks for the sets it wants: see docs/decisions/0029-sets-of-figures.md.
  */
 
 /** What every figure has in a board, besides its own values. */
@@ -25,6 +26,9 @@ export interface Value {
   /** A whole number wherever it stops. 'moves' is for one that flows from one number to the next, and 'builds' for one that decides how many things there are, so it goes in whole steps on the way too. Left out, it can be any number. */ whole?: 'moves' | 'builds';
   /** What to do when it is outside. */ hint?: string;
 }
+
+/** A figure in a board, as the engine sees it: values that only the figure itself understands. Each set says which figures it has, and what they take. */
+export interface FigureItem extends FigureBase { /** Which figure. It is in a set, which the project has to ask for. */ figure: string; /** Its values, each of them a number or a sum. */ with: Record<string, any> }
 
 type Known = Exclude<Item, { kind: 'figure' }>;
 type Loose<A> = A extends unknown ? Omit<A, 'on' | 'name' | 'about'> & { name?: string; about?: string } : never;
@@ -58,6 +62,9 @@ export interface Figure<W = any> {
   /** What it says of itself. hushed are the values that a quiet slider keeps to itself, and written is true while its own words are in the picture. */
   says(now: Values, w: W, o: { lang: Lang; value: boolean; hushed: Set<string>; written: boolean }): string;
 }
+
+/** Some figures that belong together. A set is a folder, figures/<id>, whose src/index.ts gives this as `set`. */
+export interface FigureSet { id: string; figures: Record<string, Figure> }
 
 /** A sum, worked out now if it uses no value. It can be written inside another one, so it never has an exponent. */
 export const sum = (text: Num): Num => { if (typeof text === 'string' && compile(text).uses.length) return text; const n = Math.round(num(text, {}) * 1e9) / 1e9; return Math.abs(n) < 1e-6 ? 0 : n; };

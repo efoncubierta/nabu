@@ -13,7 +13,7 @@ import (
 	"github.com/efoncubierta/nabu/internal/engine"
 )
 
-// lookFor makes a look complete: every kit that its name says is in it. The ones that were sent go before the saved ones.
+// lookFor makes a look complete: every kit that its name says is in it. The engine finds the sets of figures. The ones that were sent go before the saved ones.
 func (s *Server) lookFor(ctx context.Context, style, lang string, sent []json.RawMessage) (engine.Look, error) {
 	look := engine.Look{Style: style, Lang: lang}
 	names, err := engine.Names(style)
@@ -34,7 +34,7 @@ func (s *Server) lookFor(ctx context.Context, style, lang string, sent []json.Ra
 		look.Kits = append(look.Kits, k)
 	}
 	for _, name := range names {
-		if name.Revision == 0 && (s.engine.IsStyle(name.ID) || slices.ContainsFunc(look.Kits, func(k api.Kit) bool { return k.ID == name.ID })) {
+		if name.Revision == 0 && (s.engine.IsStyle(name.ID) || s.engine.IsSet(name.ID) || slices.ContainsFunc(look.Kits, func(k api.Kit) bool { return k.ID == name.ID })) {
 			continue
 		}
 		k, err := s.kitFor(ctx, name.ID, name.Revision)

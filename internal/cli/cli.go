@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,7 +27,8 @@ const help = `nabu: explain things with pictures, step by step, from a scene in 
 
   nabu styles                       the styles there are, which is how things look
   nabu style <style>                its parts, arrows and colours; -for scene|board|deck|kit adds how to write one
-  nabu extensions                   what was added to this server: kinds of document, exports, kits, styles and rules
+  nabu figures                      the sets of figures there are: drawings that know their values, such as a fraction
+  nabu extensions                   what was added to this server: kinds of document, exports, kits, styles, figures and rules
   nabu schema <style> <kind>        the format of a scene, board, deck or kit, as JSON Schema
   nabu check <file>                 what is wrong with a scene; -fix writes back small changes that clear it
   nabu render <file>                a picture; -all for every step, -tall for upright screens, -format outline for words
@@ -54,7 +56,7 @@ const help = `nabu: explain things with pictures, step by step, from a scene in 
   nabu version
 
 <file> can be - for standard input. check and render also take a saved document: -in <project> <id>, or the name of a kit. The style is -style, or "pack" in the nearest project.json.
-A style can have kits on it: clean,software,business. A kit alone uses the style it was made with.
+A style can have kits on it: clean,software,business. A kit alone uses the style it was made with. Sets of figures go there too: clean,maths.
 style, check, render and make take kits that are not installed with -kit <file>. check and render take what a deck shows with -use <file>.
 Every command takes -json for the answer of the API as it is, and -h for its options.
 Without NABU_URL, a server for this folder starts by itself, and stops after ten minutes without work.
@@ -90,7 +92,7 @@ func Run(ctx context.Context, version string, args []string, in io.Reader, out, 
 		return fine
 	}
 	do := map[string]func([]string) (int, error){
-		"styles": c.styles, "style": c.style, "schema": c.schema, "kits": c.kits, "extensions": c.extensions, "install": c.install, "kit": c.kit, "check": c.check, "render": c.render, "make": c.make, "mcp": c.mcp, "serve": c.serve,
+		"styles": c.styles, "style": c.style, "figures": c.figures, "schema": c.schema, "kits": c.kits, "extensions": c.extensions, "install": c.install, "kit": c.kit, "check": c.check, "render": c.render, "make": c.make, "mcp": c.mcp, "serve": c.serve,
 		"projects": c.projects, "project": c.project, "save": c.save, "patch": c.patch, "get": c.get, "remove": c.remove, "export": c.export, "fetch": c.fetchLater, "view": c.view, "catalogue": c.catalogue,
 		"version": func([]string) (int, error) { fmt.Fprintln(out, "nabu", version); return fine, nil },
 	}[args[0]]
@@ -195,6 +197,31 @@ func (c *command) styles(args []string) (int, error) {
 	return fine, nil
 }
 
+func (c *command) figures(args []string) (int, error) {
+	if _, err := c.flags("figures", args, 0, "", nil); err != nil {
+		return 0, err
+	}
+	ask, err := local.Connect(c.ctx)
+	if err != nil {
+		return 0, err
+	}
+	all, err := ask.Figures(c.ctx)
+	if err != nil {
+		return 0, err
+	}
+	if c.json {
+		c.print(all)
+		return fine, nil
+	}
+	for _, s := range all {
+		fmt.Fprintf(c.out, "%s\t%s. %s\n", s.Name, s.Title, s.About)
+		for _, f := range slices.Sorted(maps.Keys(s.Figures)) {
+			fmt.Fprintf(c.out, "  %s\t%s\n", f, s.Figures[f])
+		}
+	}
+	return fine, nil
+}
+
 func (c *command) style(args []string) (int, error) {
 	kind, lang, kits := "", "", []json.RawMessage{}
 	rest, err := c.flags("style", args, 1, "<style>", func(f *flag.FlagSet) {
@@ -228,7 +255,12 @@ func (c *command) style(args []string) (int, error) {
 			Backgrounds []string
 		}
 		Backgrounds []struct{ Background, Use string }
-		Example     json.RawMessage
+		Figures     []struct{ Figure, Use, Set string }
+		Sets        []struct {
+			Set, Title string
+			Figures    []string
+		}
+		Example json.RawMessage
 	}
 	if err := json.Unmarshal(raw, &s); err != nil {
 		return 0, err
@@ -266,6 +298,18 @@ func (c *command) style(args []string) (int, error) {
 	}
 	for _, b := range s.Backgrounds {
 		fmt.Fprintf(c.out, "  %s\t%s\n", b.Background, b.Use)
+	}
+	if len(s.Figures) > 0 {
+		fmt.Fprintln(c.out, "\nFigures, for boards (what each is for)")
+	}
+	for _, f := range s.Figures {
+		fmt.Fprintf(c.out, "  %s\t%s\n", f.Figure, f.Use)
+	}
+	if len(s.Sets) > 0 {
+		fmt.Fprintln(c.out, "\nSets of figures to ask for, after the style")
+	}
+	for _, x := range s.Sets {
+		fmt.Fprintf(c.out, "  %s\t%s\n", x.Set, strings.Join(x.Figures, ", "))
 	}
 	if s.How != "" {
 		fmt.Fprintf(c.out, "\n%s", s.How)

@@ -15,7 +15,7 @@ RUN apt-get update \
  && useradd --uid 10001 --create-home --home-dir /home/nabu nabu \
  && install -d -o nabu -g nabu /data /custom
 COPY --from=build /out/ /usr/local/bin/
-# /data is what has to last. /custom/packs can have styles of your own, and /custom/kits kits for everybody.
+# /data is what has to last. /custom/packs can have styles of your own, /custom/kits kits for everybody, and /custom/figures sets of figures.
 # Containers don't let Chromium make its sandbox. docs/decisions/0008-container.md says why this is all right, and how to have it.
 ENV HOME=/tmp NABU_DATA=/data NABU_CHROME_SANDBOX=off
 USER 10001:10001

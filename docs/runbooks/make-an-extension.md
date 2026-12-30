@@ -9,8 +9,8 @@ For a kind of document, a kind of files, or a rule that Nabu doesn't have, witho
 | File | |
 |---|---|
 | `extension.json` | What it is and what it brings |
-| `extension.js` | Its code. Not needed if there are only kits and styles |
-| `kits/*.json`, `packs/<style>/` | Kits and styles |
+| `extension.js` | Its code. Not needed if there are only kits, styles and figures |
+| `kits/*.json`, `packs/<style>/`, `figures/<set>/` | Kits, styles and [sets of figures](make-a-figure.md) |
 | `kinds/<kind>.json` | The format of a kind of document, in JSON Schema. Nabu checks it, so your code only gets documents that follow it |
 | `kinds/<kind>.md`, `kinds/<kind>.example.json` | How to write one, for people and agents |
 
@@ -74,7 +74,7 @@ If a server for this folder was already running, the new settings wait until it 
 
 ## From version 3
 
-Write `"nabu": 4`. If your code reads boards: `alt` and `tall` can be missing, because a board with a `figure` says itself and finds its place. That is a new kind of item, without `name` or `about`. An `equation` can have `on`, and then its place can be sums, which are texts. Nothing else changed.
+Write `"nabu": 4`. If your code reads boards: `alt` and `tall` can be missing, because a board with a `figure` says itself and finds its place. That is a new kind of item, without `name` or `about`. Its set has to be in the name of the style, such as `clean,maths`, and the `style` that your code gets has the figures of its sets. An `equation` can have `on`, and then its place can be sums, which are texts. Nothing else changed.
 
 ## From version 2
 

@@ -3,10 +3,11 @@
  * Nothing leaves this list or changes its meaning without a decision. The rest of the engine can change any day.
  */
 
-/** Drawing. connect joins a style and scenes, and the result is a Drawer. dress and dye put a kit on a style, and joinKits makes one of several. */
+/** Drawing. connect joins a style and scenes, and the result is a Drawer. dress and dye put a kit on a style, and joinKits makes one of several. dress takes sets of figures too. */
 export { type AnyScene, type Kit, connect } from './index.ts';
 export { type Drawer, type StillOptions, drawn, renamed, stillOf } from './pictures.ts';
 export { type OwnKit, dress, dye, join as joinKits } from './kits.ts';
+export type { FigureSet } from './figures/figure.ts';
 export { tokens } from './tokens.ts';
 export type { Letters, Style } from './style.ts';
 export type { FrameOptions } from './scene.ts';

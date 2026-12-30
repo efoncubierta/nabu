@@ -1,7 +1,8 @@
 {
   "compilerOptions": {
     "target": "esnext", "module": "nodenext", "moduleResolution": "nodenext", "lib": ["esnext", "dom", "dom.iterable"],
-    "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "skipLibCheck": true, "types": []
+    "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "skipLibCheck": true, "types": [],
+    "paths": { "nabu/engine/*": ["./packages/engine/src/*"] }
   },
-  "include": ["packages/player", "packages/engine/src/**/*.ts", "apps/host/src/**/*.ts", "projects/**/*.ts", "apps/site/src/catalogue.ts"]
+  "include": ["packages/player", "packages/engine/src/**/*.ts", "figures/*/src/**/*.ts", "apps/host/src/**/*.ts", "projects/**/*.ts", "apps/site/src/catalogue.ts"]
 }

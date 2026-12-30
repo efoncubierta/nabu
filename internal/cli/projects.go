@@ -256,6 +256,9 @@ func (c *command) extensions(args []string) (int, error) {
 		for _, k := range x.Kits {
 			fmt.Fprintf(c.out, "  kit %s\n", k)
 		}
+		for _, f := range x.Figures {
+			fmt.Fprintf(c.out, "  figures %s\n", f)
+		}
 		for _, k := range x.Checks {
 			fmt.Fprintf(c.out, "  rules for %s\n", k)
 		}

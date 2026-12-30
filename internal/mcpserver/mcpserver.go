@@ -20,6 +20,7 @@ type Connect func(context.Context) (*api.Client, error)
 const about = `Nabu makes diagrams, maths and talks that explain something step by step, from JSON.
 Work like this: describe_style (with for: scene, board or deck) shows what you can use and an example. Write the scene. You can leave out where the parts go: Nabu finds places, and saving writes them down. check says what is wrong, often with a fix: a JSON Patch that was tried and works. render lets you see it: ask for all steps, and look at the tall version too, which is for phones and tablets held upright. Go on until check is clean and the picture explains the idea.
 If the style has no part for what you need, look at the kits first, which go on any style: clean,software. If none has it, make one: a kit is parts and colours as data. describe_style with for: kit shows how, render draws all of it, and write with kit saves it. A project has one revision of its kit, and gets a later one only when you set its style again.
+For something that has a value, such as a fraction, there may be a figure, which draws and describes itself. Figures come in sets that go after the style too: clean,maths. describe_style says which ones the style has, and which sets there are.
 The names of parts come in the language of the project; write everything else in that language too.
 Save with write, in a project, and change small things with a patch. check and render can take a saved document by its project and document, so you don't send it again. export makes files for a web page, slides or a video.
 A deck can show photos and screenshots: write the name of a file, and it is read from the folder this server was started in. When you read a deck again, each picture is only a short mark: leave it as it is, and it stays, also when you check the deck, give the picture another name or save the deck as another one.
@@ -62,12 +63,12 @@ type readInput struct {
 	Revision   int    `json:"revision,omitempty" jsonschema:"an old version; left out, the last one"`
 	Revisions  bool   `json:"revisions,omitempty" jsonschema:"the list of versions, without contents"`
 	Kit        string `json:"kit,omitempty" jsonschema:"id of a kit, instead of a project; * is the list of kits"`
-	Extensions bool   `json:"extensions,omitempty" jsonschema:"what was added to this server: kinds of document, exports, kits, styles and rules"`
+	Extensions bool   `json:"extensions,omitempty" jsonschema:"what was added to this server: kinds of document, exports, kits, styles, figures and rules"`
 }
 type writeInput struct {
 	Project  string         `json:"project,omitempty" jsonschema:"small letters, numbers and dashes"`
 	Kit      string         `json:"kit,omitempty" jsonschema:"id of a kit, instead of a project: saves content or patch in it"`
-	Style    string         `json:"style,omitempty" jsonschema:"without a document: makes the project with this style, or changes it. Kits go after it, with commas: clean,software. It takes the last revision of each"`
+	Style    string         `json:"style,omitempty" jsonschema:"without a document: makes the project with this style, or changes it. Kits and sets of figures go after it, with commas: clean,software,maths. It takes the last revision of each"`
 	Title    string         `json:"title,omitempty" jsonschema:"title of the project"`
 	Lang     string         `json:"lang,omitempty" jsonschema:"language code of the project: en, es, fr, it, de, pt or another"`
 	Document string         `json:"document,omitempty" jsonschema:"id, the same as in the content, such as water/the-water-cycle"`
@@ -142,7 +143,7 @@ func New(connect Connect, version, folder string) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "nabu", Title: "Nabu", Version: version}, &mcp.ServerOptions{Instructions: about})
 	reads := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}
 
-	mcp.AddTool(s, &mcp.Tool{Name: "describe_style", Annotations: reads, Description: "What there is to draw with: the parts, arrows and colours of a style and when to use each. Without a style, the list of styles and kits. A style can have kits on it, such as clean,software,business."},
+	mcp.AddTool(s, &mcp.Tool{Name: "describe_style", Annotations: reads, Description: "What there is to draw with: the parts, arrows and colours of a style and when to use each. Without a style, the list of styles and kits. A style can have kits and sets of figures on it, such as clean,software,maths."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in styleInput) (*mcp.CallToolResult, any, error) {
 			return ask(ctx, connect, func(c *api.Client) (any, error) {
 				if in.Style == "" {

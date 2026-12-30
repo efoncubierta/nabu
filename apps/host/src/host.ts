@@ -1,6 +1,8 @@
 import { type AnyScene, type Kit, connect } from '../../../packages/engine/src/index.ts';
 import { type Deck, decks } from '../../../packages/engine/src/deck.ts';
 import { type Loose, loose } from '../../../packages/engine/src/arrange.ts';
+import type { FigureSet } from '../../../packages/engine/src/figures/figure.ts';
+import { strangers, withFigures } from '../../../packages/engine/src/figures/index.ts';
 import type { Film } from '../../../packages/engine/src/player.ts';
 import { size } from '../../../packages/engine/src/boxes.ts';
 import { type Change, type Problem } from '../../../packages/engine/src/problems.ts';
@@ -20,11 +22,15 @@ import { type Translation, langOf } from '../../../packages/engine/src/words.ts'
 export interface With { kits?: OwnKit[]; lang?: string; words?: Record<string, Translation> | null }
 export interface Look { lang?: string; step?: number; tall?: boolean; caption?: boolean; theme?: 'light' | 'dark'; }
 type Doc = Record<string, any>;
+/** What a set of figures says about itself, in set.json. */
+interface About { id: string; title: string; about: string; figures: Record<string, string> }
+/** The sets of figures that the look asks for, ready to draw, and what the other ones say about themselves. */
+export interface Sets { here: (About & { set: FigureSet; schema: Schema; guide?: string })[]; more: About[] }
 /** The scenes that a document needs, by id. */
 type Scenes = Record<string, Doc>;
 
-export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: Record<Kind, Schema>, guide: string, faces: string, stage: () => void, { kits = [], ...rest }: With = {}) {
-  const extra = { ...rest, kit: join(kits) }; dress(raw.style, extra);
+export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: Record<Kind, Schema>, guide: string, faces: string, stage: () => void, { kits = [], ...rest }: With = {}, sets: Sets = { here: [], more: [] }) {
+  const extra = { ...rest, kit: join(kits) }; dress(raw.style, { ...extra, figures: sets.here.map(s => s.set), elsewhere: Object.fromEntries(sets.more.flatMap(s => Object.keys(s.figures).map(f => [f, s.id]))) });
   const kit = connect(raw, {}), { style } = kit, own = tokens(extra.kit ? dye(source, extra.kit) : source), page = window as any;
   page[pack.namespace] = kit;
   document.documentElement.dataset.kit = pack.namespace;
@@ -40,7 +46,7 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   /** The format, with the words this style knows in the places where they go. */
   function schema(kind: Kind): Schema {
     if (kind === 'kit') return schemas.kit;
-    const s = structuredClone(schemas[kind]) as any, all = s.definitions, one = (values: string[]) => ({ type: 'string', enum: values });
+    const s = structuredClone(kind === 'board' ? withFigures(schemas.board, sets.here) : schemas[kind]) as any, all = s.definitions, one = (values: string[]) => ({ type: 'string', enum: values });
     const views = Object.keys(style.views), grounds = ['plain', ...new Set(Object.values(style.views).flatMap(v => v.backgrounds))];
     const seen = new Set<unknown>(), visit = (x: any): void => {
       if (!x || typeof x !== 'object' || seen.has(x)) return; seen.add(x);
@@ -90,9 +96,11 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   }
   const homeless = (d: Doc): string[] => kindOf(d) === 'scene' ? d.nodes.filter((n: Doc) => !n.at || !d.tall?.at?.[n.id]).map((n: Doc) => n.id) : [];
   const strip = (d: Doc): AnyScene => { return bare(settle(d)).rest as any as AnyScene; };
+  /** What leaves the format. A figure whose set is not here comes first, because the format has no place for it. */
+  const misshapen = (d: Doc): Problem[] => { const lost = kindOf(d) === 'board' ? strangers(d, style) : []; return lost.length ? lost.map(p => ({ code: 'meaning', ...p })) : shape(formats[kindOf(d)], d); };
   /** Everything wrong with a scene, and a fix that has been tried. The format first: nothing else makes sense until that is right. */
   function check(d: Doc, scenes?: Scenes): { problems: Problem[]; fix: Change[]; left: number; doc: Doc; placed?: string[] } {
-    const alone = (problems: Problem[]) => ({ problems, fix: [], left: problems.length, doc: d }), wrong = shape(formats[kindOf(d)], d); if (wrong.length) return alone(wrong);
+    const alone = (problems: Problem[]) => ({ problems, fix: [], left: problems.length, doc: d }), wrong = misshapen(d); if (wrong.length) return alone(wrong);
     if (lacking.length) return alone(lacking);
     if (kindOf(d) === 'kit') return alone(kitProblems(d as OwnKit, style, source));
     if (kindOf(d) === 'deck') return alone(talk(scenes).findings(strip(d) as any).map(({ message: m, fits }) => { const [, n] = m.match(/^slide (\d+): /) ?? []; return { code: fits ? 'slide' : 'meaning', path: n ? `/slides/${+n - 1}` : '', message: m }; }));
@@ -108,7 +116,7 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   }
   /** What stops a scene from being drawn. One with overlaps can be drawn. */
   function blocked(d: Doc, scenes?: Scenes): Problem[] {
-    const wrong = shape(formats[kindOf(d)], d); if (wrong.length) return wrong; if (lacking.length) return lacking; if (['kit', 'deck'].includes(kindOf(d))) return check(d, scenes).problems.filter(p => p.code === 'meaning');
+    const wrong = misshapen(d); if (wrong.length) return wrong; if (lacking.length) return lacking; if (['kit', 'deck'].includes(kindOf(d))) return check(d, scenes).problems.filter(p => p.code === 'meaning');
     try { kit.sceneStill(strip(d), 1); return []; } catch (e) { const all = check(d).problems.filter(p => p.code === 'meaning'); return all.length ? all : [{ code: 'meaning', path: '', message: (e as Error).message }]; }
   }
 
@@ -184,6 +192,9 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
     roles: roles.map(role => ({ role, use: about?.colours[role] ?? (extra.words?.[extra.lang ?? 'en'] ?? extra.words?.[langOf(extra.lang)])?.colours?.[role] ?? own.colours.find(c => c.name === role)?.usage })),
     views: Object.entries(style.views).map(([view, v]) => ({ view, backgrounds: ['plain', ...v.backgrounds] })),
     backgrounds: about && Object.keys(about.backgrounds).length ? Object.entries(about.backgrounds).map(([background, use]) => ({ background, use })) : undefined,
+    figures: sets.here.length ? sets.here.flatMap(s => Object.entries(s.figures).map(([figure, use]) => ({ figure, use, set: s.id }))) : undefined,
+    // What somebody could ask for besides.
+    sets: sets.more.length ? sets.more.map(({ id, title, about, figures }) => ({ set: id, title, about, figures: Object.keys(figures) })) : undefined,
     layouts: Object.keys(style.slides), guide,
   });
 
@@ -191,7 +202,7 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   async function film(d: Doc, theme: string) { document.getElementById('stage')!.className = 'film'; await prepare(theme); page.put(strip(d)); const f = kit.sceneFilm(strip(d)); return { seconds: f.end, steps: f.beats.map((b: any) => b.from) }; }
 
   /** What to keep when a scene is saved. One that breaks the format stays as it is, and its check says why. */
-  const finish = (d: Doc) => { try { return shape(formats[kindOf(d)], d).length ? { doc: d, placed: [] } : { doc: settle(d), placed: homeless(d) }; } catch { return { doc: d, placed: [] }; } };
+  const finish = (d: Doc) => { try { return misshapen(d).length ? { doc: d, placed: [] } : { doc: settle(d), placed: homeless(d) }; } catch { return { doc: d, placed: [] }; } };
 
   /** `follows` is for a kind of document that somebody else brings, with its own format. */
   return { check, follows: shape, finish, blocked, film, kind: kindOf, css: () => `${own.css()}\n${css}`, outline, show, describe, schema: (k: Kind) => formats[k], svg: () => page.svgFile() };

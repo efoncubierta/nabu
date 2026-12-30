@@ -1,0 +1,7 @@
+import type { FigureSet } from 'nabu/engine/figures/figure.ts';
+import { type FractionItem, fraction } from './fraction.ts';
+
+/** The figures of this set. A new one is a file beside this one, its line here and in Item, and what it is in set.json. */
+export const set: FigureSet = { id: 'maths', figures: { fraction } };
+/** How each one is written in a board. npm run schemas makes schema.json from this. */
+export type Item = FractionItem;

@@ -14,6 +14,7 @@
   "exports": {
     "./engine/*": "./packages/engine/src/*",
     "./packs/*": "./packs/*",
+    "./figures/*": "./figures/*",
     "./tools/*": "./tools/*"
   },
   "scripts": {
@@ -22,7 +23,7 @@
     "programs": "go build -trimpath -ldflags='-s -w' -o dist/bin/ ./cmd/nabu ./cmd/nabu-server",
     "schemas": "node --disable-warning=ExperimentalWarning tools/schemas.ts",
     "types": "tsc -p .",
-    "test": "node --disable-warning=ExperimentalWarning --test \"packages/*/test/*.test.ts\" \"tools/test/*.test.ts\"",
+    "test": "node --disable-warning=ExperimentalWarning --test \"packages/*/test/*.test.ts\" \"figures/*/test/*.test.ts\" \"tools/test/*.test.ts\"",
     "test:go": "go vet ./... && go test ./...",
     "player": "go run ./cmd/nabu-server -player dist/player && cp packages/player/package.json packages/player/player.d.ts packages/player/README.md dist/player/",
     "design": "node --disable-warning=ExperimentalWarning design/build.ts",

@@ -1,0 +1,132 @@
+{
+ "$ref": "#/definitions/Item",
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "definitions": {
+  "FractionItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "fraction",
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/FractionValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
+  "FractionValues": {
+   "additionalProperties": false,
+   "properties": {
+    "as": {
+     "description": "The shape of a whole. A bar is the usual one.",
+     "enum": [
+      "bar",
+      "circle",
+      "square"
+     ],
+     "type": "string"
+    },
+    "compare": {
+     "description": "Two to six fractions, one below the other, to compare. It takes the place of parts and taken.",
+     "items": {
+      "$ref": "#/definitions/Share"
+     },
+     "type": "array"
+    },
+    "parts": {
+     "$ref": "#/definitions/Num"
+    },
+    "taken": {
+     "$ref": "#/definitions/Num"
+    },
+    "wholes": {
+     "description": "How many wholes there are, for a fraction that is more than one. Left out, 1. They are side by side, and bars one below the other unless they are compared.",
+     "type": "number"
+    },
+    "write": {
+     "description": "Writes each fraction beside it. It is the piece called value, so a step can show it later.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "Item": {
+   "$ref": "#/definitions/FractionItem",
+   "description": "How each one is written in a board. npm run schemas makes schema.json from this."
+  },
+  "Num": {
+   "description": "A number, or a sum such as '1 / n' or 'cos(turn) * 2' that uses the values of the scene.",
+   "type": [
+    "number",
+    "string"
+   ]
+  },
+  "Share": {
+   "additionalProperties": false,
+   "description": "A fraction: equal parts, and how many of them have colour.",
+   "properties": {
+    "parts": {
+     "$ref": "#/definitions/Num"
+    },
+    "taken": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "required": [
+    "parts",
+    "taken"
+   ],
+   "type": "object"
+  }
+ }
+}

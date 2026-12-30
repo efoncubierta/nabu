@@ -54,6 +54,15 @@ nabu project shop -style clean,software,business   # a style, and the kits on it
 
 [This runbook](docs/runbooks/make-a-kit.md) makes one.
 
+**Figures** are drawings that know their values: a fraction that draws its parts, and says them to whoever can't see it. They come in sets, which go after a style like kits, and `maths` comes with Nabu:
+
+```bash
+nabu figures                                       # the sets there are, and what is in each
+nabu project school -style clean,everyday,maths    # a style, a kit and a set of figures
+```
+
+[This runbook](docs/runbooks/make-a-figure.md) adds a figure, or a set of your own.
+
 **With Docker**, nobody needs Chrome or ffmpeg: `npm run image` builds the server with everything, and [this runbook](docs/runbooks/run-a-server.md) runs it with Docker, compose or Helm.
 
 ## For projects in a folder
@@ -71,7 +80,7 @@ node bin/nabu.js image -project how-it-works -scene one-description          # P
 node bin/nabu.js video -project how-it-works -scene one-description -to 20   # MP4
 ```
 
-It works on the folder you run it from: that folder's `projects/` and `packs/`, and it writes to its `dist/`. If the folder is itself a project, with a `project.json`, it works on that one.
+It works on the folder you run it from: that folder's `projects/`, `packs/`, `kits/` and `figures/`, and it writes to its `dist/`. If the folder is itself a project, with a `project.json`, it works on that one.
 
 To use it from another repository beside this one, add `"dependencies": { "nabu": "file:../nabu" }` to its `package.json` and run `npm install`. Its scripts can then say `nabu dev`.
 
@@ -103,7 +112,7 @@ A board is a scene too, so it gets the same player, checker and exporter. It is 
 - **Sliders:** `dials: { T: { name: 'Temperature', with: 'heat', from: 0.2, to: 5, step: 0.1, digits: 1, say: ['Your turn.'] } }` lets viewers move the value `T` while the item `heat` is on screen. `say` takes the place of the caption once they do, so it has to be true everywhere on the slider. The checker tries nine places along it, in every step. Going to a step, playing or pressing Escape puts the scene's own value back. Slides show the slider too. Pictures, video and PDFs don't.
 - **A point or a hand that moves:** add `grab: 'point'` to a slider, with the id of a dot, a line or a vector on axes, and viewers can take hold of that dot, or of the tip of that line, and move it, with a mouse or a finger. The value goes to the step of the slider that puts it nearest to the pointer, so it works for a point on a number line and for a hand that turns, with a full turn of the value and `drag: 'round'`. The handle is a slider in the picture, named like the slider: the arrow keys move it by one `step`, Home and End go to `from` and `to`, and Escape gives the scene its own value back. It reports with the same `turn` event as the slider under the picture. `projects/hands-on` has a number line and a clock.
 - **Parts:** `{ id: 'frame', kind: 'part', part: 'counters', at: [640, 380], size: 760, with: { count: 'n' }, … }` puts a drawing of the style or of a kit on the board, on the page or `on` axes. A part of a kit can follow the values of the board: a hand turns, and counters come and go. `with` says what each value is, and `role` gives it another colour. `grab` can take hold of a part that turns. See `projects/hands-on`, and [why](docs/decisions/0022-values-drive-parts.md).
-- **Figures:** `{ id: 'f', kind: 'figure', figure: 'fraction', with: { parts: 8, taken: 3 } }` is a fraction. It draws its parts, finds its place, wide and tall, and says itself to whoever can't see it, so such a board can leave out `alt` and `tall`. Its values can be sums, for steps and sliders. See `projects/hands-on/scenes/equal-parts.ts`, and [why](docs/decisions/0026-figures.md).
+- **Figures:** `{ id: 'f', kind: 'figure', figure: 'fraction', with: { parts: 8, taken: 3 } }` is a fraction. It draws its parts, finds its place, wide and tall, and says itself to whoever can't see it, so such a board can leave out `alt` and `tall`. Its values can be sums, for steps and sliders. The project has to ask for its set after the style: `"pack": "sketchbook,maths"`. See `projects/hands-on/scenes/equal-parts.ts`, and [why](docs/decisions/0026-figures.md).
 - **Words that follow a value:** an `equation` with `on` stands on axes, at two sums.
 - **A clock:** the hour hand moves with the minutes too, `(h + m / 60) * pi / 6`. `thick: true` on a line makes it a heavy one, and a short one keeps its handle away from the other. See `projects/hands-on`.
 - **Fine lines:** `rules: [0, 5]` on axes draws a faint line across at each 5 of the y axis, behind what is on them, and `[1, 1]` makes squared paper. `thin: true` on a line or a path makes it one dark, narrow line without its colour: the side of a shape, or a mark on a scale. `dark: true` on an area makes it dark whatever its colour, for a shadow.
@@ -168,7 +177,7 @@ Make a folder with a `project.json` and a `scenes/` folder, anywhere:
 { "title": "How it works", "pack": "clean", "lang": "en", "words": { "play": "Play" } }
 ```
 
-`pack` is a name from `packs/`, in your folder or in Nabu, or a path from the project that starts with a dot. `words` translates the player's words (`WORDS` in `packages/engine/src/player.ts` lists them) and is optional.
+`pack` is a name from `packs/`, in your folder or in Nabu, or a path from the project that starts with a dot. After it go the kits and the sets of figures, with commas: `clean,software,maths`. `words` translates the player's words (`WORDS` in `packages/engine/src/player.ts` lists them) and is optional.
 
 A scene in JSON is checked against the format when it is loaded. `nabu schema <style> scene` prints that. A scene in TypeScript gets its types from its pack: `import { defineScene } from 'nabu/packs/clean/src/types.ts'`. Imports from `nabu/` work in any folder, with nothing installed there.
 

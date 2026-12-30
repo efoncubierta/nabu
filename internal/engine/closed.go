@@ -23,7 +23,7 @@ type Code struct {
 // Build joins the code of an extension into one script. It can import its own files, and from Nabu what any other program can:
 // the engine of this server, so that the two never differ.
 func (e *Engine) Build(c Code) (string, error) {
-	return e.build(c.FS, "extension", `import { `+strings.Join(c.Has, ", ")+` } from 'extension:extension.js'; import { inside } from 'nabu:apps/host/src/extension.ts';
+	return e.build(map[string]fs.FS{"extension": c.FS}, `import { `+strings.Join(c.Has, ", ")+` } from 'extension:extension.js'; import { inside } from 'nabu:apps/host/src/extension.ts';
 window.nabu = inside({ `+strings.Join(c.Has, ", ")+` });`, api.FormatIIFE, false)
 }
 

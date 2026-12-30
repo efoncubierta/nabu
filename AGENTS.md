@@ -27,6 +27,7 @@ Nabu makes diagrams, animations, slides and video from one description: one engi
 | `packages/engine` | The engine, in TypeScript. `schema/` is generated |
 | `packs`, `projects` | The two styles, Clean and Sketchbook, and scenes drawn with them |
 | `kits` | The kits that come with Nabu: Everyday, Software, Business, Home energy and Euros. Parts and colours as data, in every language, for any style |
+| `figures` | Sets of figures, which know their values and draw and describe themselves. `maths` comes with Nabu. Code, and each project asks for its sets |
 | `extensions/example` | An extension to copy: a rule, a kind of document and two exports. The tests run it |
 | `design` | Guidelines for kits and styles, for people and agents. Its pictures are made from the kit |
 | `api` | The contract: types, client, OpenAPI, and the guides that agents get |
@@ -64,6 +65,7 @@ Nabu makes diagrams, animations, slides and video from one description: one engi
 - A new diagram is a file in a project's `scenes/`, not new drawing code. A new part goes in a kit, as data. In a pack it needs its drawing, its size, its line in the parts list, its name in `types.ts` and in `words.json`.
 - `tools/modules.ts` joins the modules for the page. It only understands named imports, by relative path or from `nabu/`, and `export` in front of a declaration.
 - Give every step a `name`. What a viewer does reaches a drawing only through `viewer`, and a frame without it stays a plain picture. The player reports events and stores nothing.
+- A figure goes in a set, in `figures/<set>`, and never in the engine: see `docs/runbooks/make-a-figure.md`.
 - Maths is a board, not drawing code: named values, and sums that use them. If the data is invented, the picture says so. Results are computed on the board, never typed in.
 - Slides are a deck of data that plays scenes. Notes go out inside the deck's file, so nothing private goes in them.
 - A renamed diagram must not tell the old names, not even to a screen reader.

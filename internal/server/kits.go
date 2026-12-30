@@ -93,6 +93,13 @@ func (s *Server) kitFor(ctx context.Context, id string, revision int) (api.Kit, 
 	if id == "" {
 		return k, bad("no-style", "say which style: %s", there)
 	}
+	sets, err := s.engine.Figures()
+	if err != nil {
+		return k, err
+	}
+	for i, set := range sets {
+		there += map[bool]string{true: ". Sets of figures: ", false: ", "}[i == 0] + set.Name
+	}
 	return k, &api.Error{Status: 404, Code: "no-such-style", Message: "there is no style called " + id + ". There is: " + there}
 }
 
@@ -195,6 +202,9 @@ func (s *Server) readKit(ctx context.Context, content json.RawMessage) (k api.Ki
 	}
 	if s.engine.IsStyle(k.ID) {
 		return k, 0, bad("bad-name", "there is a style called %s, so a kit needs another name", k.ID)
+	}
+	if s.engine.IsSet(k.ID) {
+		return k, 0, bad("bad-name", "there is a set of figures called %s, so a kit needs another name", k.ID)
 	}
 	if !s.engine.IsStyle(k.Base) {
 		return k, 0, bad("no-such-base", "base is the style that draws the kit, and there is none called %q", k.Base)

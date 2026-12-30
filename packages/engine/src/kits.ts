@@ -1,4 +1,5 @@
 import { type P, f1, v } from './draw.ts';
+import type { FigureSet } from './figures/figure.ts';
 import type { Values } from './maths.ts';
 import type { Problem } from './problems.ts';
 import type { Art, Style, View } from './style.ts';
@@ -235,9 +236,14 @@ export function misfit(kit: OwnKit, source: string): string[] {
   const has = new Set([...tokens(source).roles, ...Object.keys(kit.colours ?? {}), 'page', 'ink']); return [...new Set([...inParts(kit), ...inPaper(kit)])].filter(r => !has.has(r));
 }
 
-/** Gets a style ready: in a language, and with the parts of a kit if there is one. words are the style's own translations. The result puts it back. */
-export function dress(style: Style, { kit, words, lang = kit?.lang ?? 'en' }: { kit?: OwnKit | null; words?: Record<string, Translation> | null; lang?: string }): () => void {
+/** Gets a style ready: in a language, with the parts of a kit if there is one, and with the figures of any sets. words are the style's own translations, and elsewhere says which figures are in sets that are not here. The result puts it back. */
+export function dress(style: Style, { kit, words, lang = kit?.lang ?? 'en', figures, elsewhere }: { kit?: OwnKit | null; words?: Record<string, Translation> | null; lang?: string; figures?: FigureSet[]; elsewhere?: Record<string, string> }): () => void {
   const undo = [speak(style, lang, words ?? {})];
+  if (figures?.length || elsewhere) {
+    const was = { figures: style.figures, elsewhere: style.elsewhere }, all = { ...style.figures };
+    for (const { id, figures: more } of figures ?? []) for (const [name, f] of Object.entries(more)) { if (Object.hasOwn(all, name) && all[name] !== f) throw new Error(`there are two figures called ${name}, and one of them is in the set ${id}. Leave out one of the two sets`); all[name] = f; }
+    style.figures = all; style.elsewhere = elsewhere; undo.push(() => { Object.assign(style, was); });
+  }
   if (kit) {
     const parts = kit.parts ?? {}, was = { data: style.data, parts: style.parts, levels: style.levels, roles: style.roles, views: style.views }, each = <A>(of: (p: OwnPart) => A) => Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, of(p)]));
     if (!style.own) throw new Error('this style can only draw its own parts');

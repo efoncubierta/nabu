@@ -22,18 +22,19 @@ func TestWrongSettingsStopTheServer(t *testing.T) {
 		return dir
 	}
 	for want, dirs := range map[string][]string{
-		"no such file":                 {t.TempDir()},
-		"twice":                        {make("a", ""), make("a", "")},
-		"version 1":                    {strings.TrimSuffix(past(t), "/")},
-		"needs its code":               {make("a", `,"checks":["scene"]`)},
-		"unknown field":                {make("a", `,"chekcs":[]`)},
-		`"replaces": ["kit/software"]`: {make("a", "", "kits/software.json")},
-		`"replaces": ["export/video"]`: {make("a", `,"exports":[{"id":"video","title":"x"}]`, "extension.js")},
-		"kind/scene":                   {make("a", `,"kinds":[{"id":"scene","title":"x"}]`, "extension.js")},
-		"both a and b":                 {make("a", `,"exports":[{"id":"x","title":"x"}]`, "extension.js"), make("b", `,"exports":[{"id":"x","title":"x"}]`, "extension.js")},
-		"there is no kind":             {make("a", `,"exports":[{"id":"x","title":"x","of":["poem"]}]`, "extension.js")},
-		"kinds/poem.json":              {make("a", `,"kinds":[{"id":"poem","title":"x"}]`, "extension.js")},
-		"replaces kit/nothing":         {make("a", `,"replaces":["kit/nothing"]`)},
+		"no such file":                  {t.TempDir()},
+		"twice":                         {make("a", ""), make("a", "")},
+		"version 1":                     {strings.TrimSuffix(past(t), "/")},
+		"needs its code":                {make("a", `,"checks":["scene"]`)},
+		"unknown field":                 {make("a", `,"chekcs":[]`)},
+		`"replaces": ["kit/software"]`:  {make("a", "", "kits/software.json")},
+		`"replaces": ["figures/maths"]`: {make("a", "", "figures/maths/set.json")},
+		`"replaces": ["export/video"]`:  {make("a", `,"exports":[{"id":"video","title":"x"}]`, "extension.js")},
+		"kind/scene":                    {make("a", `,"kinds":[{"id":"scene","title":"x"}]`, "extension.js")},
+		"both a and b":                  {make("a", `,"exports":[{"id":"x","title":"x"}]`, "extension.js"), make("b", `,"exports":[{"id":"x","title":"x"}]`, "extension.js")},
+		"there is no kind":              {make("a", `,"exports":[{"id":"x","title":"x","of":["poem"]}]`, "extension.js")},
+		"kinds/poem.json":               {make("a", `,"kinds":[{"id":"poem","title":"x"}]`, "extension.js")},
+		"replaces kit/nothing":          {make("a", `,"replaces":["kit/nothing"]`)},
 	} {
 		var entries []map[string]string
 		for _, d := range dirs {

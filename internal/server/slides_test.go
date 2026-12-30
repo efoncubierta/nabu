@@ -20,6 +20,11 @@ import (
 // talking makes the slides of a deck, opens them as somebody would who got the file, and gives what runs a script there. The script has press, for a key, wait, until and seen, which is what the slide shows.
 func talking(t *testing.T, deck string, uses ...string) func(js string, out any) {
 	t.Helper()
+	return talkingIn(t, "clean", deck, uses...)
+}
+
+func talkingIn(t *testing.T, style, deck string, uses ...string) func(js string, out any) {
+	t.Helper()
 	b, err := chrome.Start("")
 	if err != nil {
 		t.Skip(err)
@@ -31,7 +36,7 @@ func talking(t *testing.T, deck string, uses ...string) func(js string, out any)
 	for _, u := range uses {
 		contents = append(contents, json.RawMessage(u))
 	}
-	e, err := c.Make(t.Context(), api.FilesRequest{ExportRequest: api.ExportRequest{Kind: "slides", Documents: []string{"talk"}}, Style: "clean", Contents: contents})
+	e, err := c.Make(t.Context(), api.FilesRequest{ExportRequest: api.ExportRequest{Kind: "slides", Documents: []string{"talk"}}, Style: style, Contents: contents})
 	e = waited(t, c, e, err)
 	page, err := c.File(t.Context(), e.ID, "talk.html")
 	if err != nil {

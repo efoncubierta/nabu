@@ -7,6 +7,7 @@ How to do things that come back. Each one says when to use it, the steps, and ho
 - [Put scenes in a web page](show-a-material.md)
 - [Change the format of a scene](change-the-format.md)
 - [Make or change a kit](make-a-kit.md)
+- [Add a figure, or a set of figures](make-a-figure.md)
 - [Make an extension](make-an-extension.md)
 - [Add something to the API](add-to-the-api.md)
 - [Change the tables](change-the-tables.md)

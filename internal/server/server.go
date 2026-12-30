@@ -90,6 +90,7 @@ func (s *Server) Routes() map[string]func(*http.Request) (any, error) {
 		"GET /v1/openapi.json":                  func(*http.Request) (any, error) { return json.RawMessage(api.Spec), nil },
 		"GET /v1/extensions":                    func(*http.Request) (any, error) { return s.with.List(), nil },
 		"GET /v1/styles":                        s.styles,
+		"GET /v1/figures":                       func(*http.Request) (any, error) { return s.engine.Figures() },
 		"GET /v1/styles/{style}":                s.style,
 		"GET /v1/styles/{style}/schemas/{kind}": s.schema,
 		"POST /v1/describe":                     s.describe,
@@ -279,6 +280,13 @@ func (s *Server) about(ctx context.Context, q api.StyleRequest) (any, error) {
 			return nil, err
 		}
 		out["how"] = string(how)
+		if kind.ID == "board" { // each set of figures says how to write its own
+			more, err := s.engine.Guide(look)
+			if err != nil {
+				return nil, err
+			}
+			out["how"] = string(how) + more
+		}
 		if example := s.engine.Example(ctx, q.Style, kind.ID); example != nil {
 			out["example"] = example
 		}

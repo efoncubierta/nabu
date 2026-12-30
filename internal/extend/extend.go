@@ -1,4 +1,4 @@
-// Package extend reads the extensions in the settings of a server, and says what there is with them: kits, styles, kinds of document and exports.
+// Package extend reads the extensions in the settings of a server, and says what there is with them: kits, styles, sets of figures, kinds of document and exports.
 // docs/decisions/0014-extensions.md says why it is like this.
 package extend
 
@@ -43,7 +43,7 @@ type Extension struct {
 	Checks   []string `json:"checks"` // the kinds it has rules for, besides its own
 	Kinds    []Kind   `json:"kinds"`
 	Exports  []Export `json:"exports"`
-	Replaces []string `json:"replaces"` // of what Nabu has: kit/software, style/clean, export/video
+	Replaces []string `json:"replaces"` // of what Nabu has: kit/software, style/clean, figures/maths, export/video
 
 	files   fs.FS
 	options json.RawMessage
@@ -233,6 +233,10 @@ func (s *Set) add(x *Extension, builtin fs.FS, brings map[string]string) error {
 	for _, f := range styles {
 		mine = append(mine, "style/"+path.Base(path.Dir(f)))
 	}
+	sets, _ := fs.Glob(x.files, "figures/*/set.json")
+	for _, f := range sets {
+		mine = append(mine, "figures/"+path.Base(path.Dir(f)))
+	}
 	for _, m := range mine {
 		if by := brings[m]; by != "" {
 			return fmt.Errorf("both %s and %s bring %s, so only one of them can be here", by, x.ID, m)
@@ -271,6 +275,8 @@ func (s *Set) has(what string, builtin fs.FS) bool {
 		return there("kits/" + id + ".json")
 	case "style":
 		return there("packs/" + id + "/pack.json")
+	case "figures":
+		return there("figures/" + id + "/set.json")
 	case "export":
 		return slices.ContainsFunc(s.Exports, func(e Export) bool { return e.ID == id && e.By == nil })
 	}
@@ -330,7 +336,7 @@ func (s *Set) KindOf(content json.RawMessage) string {
 	return "scene"
 }
 
-// Files are what the extensions bring as data: kits/ and packs/.
+// Files are what the extensions bring as folders: kits/, packs/ and figures/.
 func (s *Set) Files() (out []fs.FS) {
 	for _, x := range s.Extensions {
 		out = append(out, x.files)
@@ -394,6 +400,10 @@ func (s *Set) List() []api.Extension {
 		styles, _ := fs.Glob(x.files, "packs/*/pack.json")
 		for _, f := range styles {
 			a.Styles = append(a.Styles, path.Base(path.Dir(f)))
+		}
+		sets, _ := fs.Glob(x.files, "figures/*/set.json")
+		for _, f := range sets {
+			a.Figures = append(a.Figures, path.Base(path.Dir(f)))
 		}
 		out = append(out, a)
 	}

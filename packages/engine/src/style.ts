@@ -1,3 +1,4 @@
+import type { Figure } from './figures/figure.ts';
 import type { More } from './layouts.ts';
 import type { P } from './draw.ts';
 import type { OwnPart } from './kits.ts';
@@ -102,6 +103,10 @@ export interface Style {
   own?(parts: Record<string, Art>): () => void;
   /** The parts that came from kits, as they were written. dress puts them here, so that a board can work them out for its own values. */
   data?: Record<string, OwnPart>;
+  /** The figures of the sets that a project asked for. dress puts them here. */
+  figures?: Record<string, Figure>;
+  /** Figures in sets that nobody asked for, each with the name of its set, to say which one is missing. */
+  elsewhere?: Record<string, string>;
   /** The language it is in: see words.ts. */
   lang?: string;
   /** Colour roles besides the ones that parts have. */

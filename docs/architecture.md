@@ -9,8 +9,9 @@ There are three layers, with an optional one between the last two, and each may 
 | Engine | Scene model, steps, timing, camera, arrow routing, layout checker, player, image and video export | Nothing below it |
 | Style pack | Palette and type, how a part is drawn and how big it is, how the floor is projected, how arrows look, the catalogue of parts, brand and slides | The engine |
 | Kit | More parts and colours, as data. Optional, and there can be several | Nothing. It names the pack it was made with, and goes on any |
-| Extension | What one server has besides: kinds of document, exports, rules, kits and packs. Its code runs in a closed page of its own | What `internal/extend` gives it, and the library. Nothing knows about it |
-| Project | Scenes, and which pack and kits they use | The engine, one pack and its kits |
+| Set of figures | Drawings that know their values, as code. Optional, and there can be several | The engine. No style, no other set |
+| Extension | What one server has besides: kinds of document, exports, rules, kits, packs and sets of figures. Its code runs in a closed page of its own | What `internal/extend` gives it, and the library. Nothing knows about it |
+| Project | Scenes, and which pack, kits and sets they use | The engine, one pack, its kits and its sets |
 
 The contract between the first two is `packages/engine/src/style.ts`. Packs and projects can live in any folder. `nabu test` runs the same checks on every pack, and fails if the engine names one of its parts, arrows or roles.
 
@@ -18,7 +19,9 @@ The contract between the first two is `packages/engine/src/style.ts`. Packs and 
 
 **Still fixed in the engine:** the two frame sizes (1280 by 720, and 720 by 960), the text sizes in a scene, the caption at the top left and the legend at the bottom. Two themes, light and dark. Change these when a real project needs it.
 
-**Two kinds of scene, one player.** A diagram (`scene.ts`) has parts on a floor and lays out its own arrows. A board (`board.ts`) has maths at fixed places, tied to named values by sums. Sums are text (`maths.ts` reads them) so that a board stays plain data and can't run code. Named values are also what a viewer can move. A figure (`figures/`) becomes items before any of that, so nothing below it knows about figures.
+**Two kinds of scene, one player.** A diagram (`scene.ts`) has parts on a floor and lays out its own arrows. A board (`board.ts`) has maths at fixed places, tied to named values by sums. Sums are text (`maths.ts` reads them) so that a board stays plain data and can't run code. Named values are also what a viewer can move. A figure becomes items before any of that (`packages/engine/src/figures`), so nothing below it knows about figures.
+
+**The engine has no figure of its own.** They come in sets, from `figures/`, and a name after the style asks for one, as for a kit: `clean,maths`. That one name reaches everything: a project, the command, the server, slides, materials and exports. `dress` puts the sets on a style, and from then on whoever has the style has the figures. See `docs/decisions/0029-sets-of-figures.md`.
 
 **Slides are films.** A slide of words becomes the same kind of film a scene is, so the runner (`slides.ts`) knows only films and the steps to stop at. It has no address bar, windows or themes: the page around it (`apps/site/src/talk.js`) adds those. Another site can use the runner inside its own pages.
 

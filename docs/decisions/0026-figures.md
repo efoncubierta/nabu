@@ -1,6 +1,6 @@
 # 0026: A figure says what it is, and becomes items
 
-**Accepted**, 30 December 2026. Built, with the first one: `fraction`. It changes one thing in [0022](0022-values-drive-parts.md), and uses what that did for values.
+**Accepted**, 30 December 2026. Built, with the first one: `fraction`. It changes one thing in [0022](0022-values-drive-parts.md), and uses what that did for values. Where figures live, and how to add one, is in [0029](0029-sets-of-figures.md) now.
 
 **Why.** A drawing of three eighths was a list of rectangles and lines at places. It did not know that it was three eighths, so nobody could ask it for five, and its text for whoever can't see it was written apart and could say something else. Whoever wrote it, a person or a model, wrote thousands of letters, and again for the next one.
 
@@ -17,17 +17,7 @@
 - **So a board with a figure may leave out `alt`.** If there is one, it is said first, and then the figures on screen. One can't take the place of the other: the figure is always right about its values, and only the author knows the story.
 - **It finds its place, wide and tall.** Those without a place share the page. An author can give `at` and `size`, and others in `tall`.
 
-**How to add one.** A file in `packages/engine/src/figures` with five functions, a line in `FIGURES`, and its values in `FigureItem`:
-
-| | Gives |
-|---|---|
-| `wrong` | What is wrong with how it is written |
-| `values` | Its numbers: their name, their range, and if they build or move |
-| `odd` | What makes no sense about numbers that are fine one by one |
-| `draw` | Its size and its items, in units of its own |
-| `says` | What it says of itself, in a language |
-
-An item called `handle` is a line whose end a slider can take hold of, with `"grab": "f"`. Then `npm run schemas`, a line in `api/guides/board.md`, and its tests in `figures.test.ts`.
+**How to add one** is in [a runbook](../runbooks/make-a-figure.md).
 
 **Weighed.**
 

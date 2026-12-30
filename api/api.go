@@ -33,6 +33,15 @@ type Style struct {
 	Base    string `json:"base,omitempty"` // of a kit: the style that draws it
 }
 
+// FigureSet is some figures that belong together, such as those for maths. A look asks for one after its style: clean,maths.
+type FigureSet struct {
+	Name    string            `json:"name"`
+	Title   string            `json:"title"`
+	About   string            `json:"about"`
+	Figures map[string]string `json:"figures"` // each one, and what it is for
+	BuiltIn bool              `json:"built_in"`
+}
+
 // Kit is a style with parts and colours of your own, as data. Every version is kept.
 type Kit struct {
 	ID       string          `json:"id"`
@@ -254,6 +263,7 @@ type Extension struct {
 	Home     string    `json:"home,omitempty"`
 	Styles   []string  `json:"styles,omitempty"`
 	Kits     []string  `json:"kits,omitempty"`
+	Figures  []string  `json:"figures,omitempty"`  // sets of them
 	Kinds    []Brought `json:"kinds,omitempty"`    // of document: check, save and export them like Nabu's own
 	Exports  []Brought `json:"exports,omitempty"`  // kinds of files
 	Checks   []string  `json:"checks,omitempty"`   // the kinds it has rules for, besides its own
@@ -354,6 +364,11 @@ func (c *Client) Extensions(ctx context.Context) (x []Extension, err error) {
 
 func (c *Client) Styles(ctx context.Context) (s []Style, err error) {
 	return s, c.do(ctx, "GET", "/v1/styles", nil, &s)
+}
+
+// Figures lists the sets of figures there are.
+func (c *Client) Figures(ctx context.Context) (s []FigureSet, err error) {
+	return s, c.do(ctx, "GET", "/v1/figures", nil, &s)
 }
 
 // Style describes one style. If kind is scene, board, deck or kit, how to write one comes with it. The names are in lang.

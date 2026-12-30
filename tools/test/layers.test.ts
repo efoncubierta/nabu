@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { root } from '../lib.ts';
 import { open } from '../open.ts';
 import { loadProjects } from '../project.ts';
+import { setFolders } from '../sets.ts';
 
 const projects = await loadProjects([]);
 const files = (folder: string) => readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter(f => /\.(ts|js|css|html)$/.test(f)).map(f => join(folder, f));
@@ -24,6 +25,15 @@ test('the engine and the site name no pack, part, arrow, view, role or font', ()
       for (const word of [...Object.keys(style.parts), ...Object.keys(style.arrows), ...Object.keys(style.views)].filter(w => !shared.includes(w))) assert.doesNotMatch(text(f), new RegExp(`['"]${word}['"]`), `${f} mentions '${word}'`);
       for (const role of pack.tokens.roles) assert.doesNotMatch(text(f), new RegExp(`--${role}\\b`), `${f} uses the colour ${role}`);
     }
+  }
+});
+
+test('a set of figures knows the engine and nothing else, and the engine knows no set', () => {
+  const sets = setFolders();
+  for (const s of sets) for (const f of files(join(s.folder, 'src'))) for (const [, from] of text(f).matchAll(/from '([^']+)'/g)) assert.match(from, /^(\.\/|nabu\/engine\/)/, `${f} imports ${from}`);
+  for (const f of files(join(root, 'packages/engine/src'))) for (const s of sets) {
+    assert.doesNotMatch(text(f), new RegExp(`from '[^']*/${s.id}/`), f);
+    for (const name of Object.keys(s.figures)) assert.doesNotMatch(text(f), new RegExp(`['"]${name}['"]`), `${f} mentions '${name}'`);
   }
 });
 

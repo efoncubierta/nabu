@@ -1,0 +1,15 @@
+{
+  "nabu": 1,
+  "id": "fraction",
+  "values": { "parts": 4, "taken": 3 },
+  "dials": {
+    "taken": { "name": "With colour", "with": "bar", "grab": "bar", "from": 0, "to": 8, "step": 1, "say": ["Take more parts, or fewer."] }
+  },
+  "items": [
+    { "id": "bar", "kind": "figure", "figure": "fraction", "with": { "parts": "parts", "taken": "min(taken, parts)", "write": true } }
+  ],
+  "steps": [
+    { "name": "Three of four", "say": ["Four equal parts,", "and three have colour."], "show": ["bar"] },
+    { "name": "Cut again", "say": ["Each part is cut in two.", "The colour is just as long."], "set": { "parts": 8, "taken": 6 } }
+  ]
+}

@@ -4,8 +4,8 @@ import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg } from '
 import { type Functions, type Maths, type Num, type Scope, type Values, between, along, compile, lay, num, reserved, roles, scope, signature, spoken, sums, written } from './maths.ts';
 import { type P3, behind, corners, heightAt, look, patches, slant, survey } from './space.ts';
 import { stepsOf } from './dials.ts';
-import type { Made } from './figures/figure.ts';
-import { type FigureItem, type Plain, type Unfolded, unfold } from './figures/index.ts';
+import type { FigureItem, Made } from './figures/figure.ts';
+import { type Plain, type Unfolded, unfold } from './figures/index.ts';
 import { art as artOf, goesRound, tip } from './kits.ts';
 import type { DialState, Film, Thing, Viewer } from './player.ts';
 import type { FrameOptions } from './scene.ts';
@@ -147,7 +147,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
 
   /** Boards with their figures as items, wide and tall. Everything below draws and checks those. */
   const opened = new WeakMap<Board, [Unfolded?, Unfolded?]>(), speaking = new WeakSet<Plain>();
-  const open = (s: Board, tall = false): Unfolded => { const both = opened.get(s) ?? []; opened.set(s, both); const u = both[+tall] ??= unfold(s, { tall, role: Object.values(style.parts)[0][1], lang: style.lang }); if (u.told.length || u.wrong.length) speaking.add(u.board); return u; };
+  const open = (s: Board, tall = false): Unfolded => { const both = opened.get(s) ?? []; opened.set(s, both); const u = both[+tall] ??= unfold(s, { tall, role: Object.values(style.parts)[0][1], lang: style.lang, figures: style.figures, elsewhere: style.elsewhere }); if (u.told.length || u.wrong.length) speaking.add(u.board); return u; };
   const made = (s: Board, tall = false): Plain => { const u = open(s, tall); if (u.wrong.length) throw new Error(`Scene ${s.id}: ${mistakes(s).join('; ')}`); return u.board; };
   /** What can't be drawn. The figures say what is wrong with them, and the rest is checked without them. */
   const mistakes = (s: Board): string[] => { const u = open(s); return [...validate(u.board), ...u.wrong]; };

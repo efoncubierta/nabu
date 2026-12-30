@@ -844,10 +844,8 @@
    "type": "object"
   },
   "FigureItem": {
-   "$ref": "#/definitions/FractionItem"
-  },
-  "FractionItem": {
    "additionalProperties": false,
+   "description": "A figure in a board, as the engine sees it: values that only the figure itself understands. Each set says which figures it has, and what they take.",
    "properties": {
     "at": {
      "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
@@ -870,7 +868,6 @@
      "type": "boolean"
     },
     "figure": {
-     "const": "fraction",
      "type": "string"
     },
     "id": {
@@ -897,7 +894,7 @@
      "type": "string"
     },
     "with": {
-     "$ref": "#/definitions/FractionValues"
+     "type": "object"
     }
    },
    "required": [
@@ -906,42 +903,6 @@
     "kind",
     "with"
    ],
-   "type": "object"
-  },
-  "FractionValues": {
-   "additionalProperties": false,
-   "properties": {
-    "as": {
-     "description": "The shape of a whole. A bar is the usual one.",
-     "enum": [
-      "bar",
-      "circle",
-      "square"
-     ],
-     "type": "string"
-    },
-    "compare": {
-     "description": "Two to six fractions, one below the other, to compare. It takes the place of parts and taken.",
-     "items": {
-      "$ref": "#/definitions/Share"
-     },
-     "type": "array"
-    },
-    "parts": {
-     "$ref": "#/definitions/Num"
-    },
-    "taken": {
-     "$ref": "#/definitions/Num"
-    },
-    "wholes": {
-     "description": "How many wholes there are, for a fraction that is more than one. Left out, 1. They are side by side, and bars one below the other unless they are compared.",
-     "type": "number"
-    },
-    "write": {
-     "description": "Writes each fraction beside it. It is the piece called value, so a step can show it later.",
-     "type": "boolean"
-    }
-   },
    "type": "object"
   },
   "Functions": {
@@ -1469,23 +1430,6 @@
     "name",
     "size",
     "source"
-   ],
-   "type": "object"
-  },
-  "Share": {
-   "additionalProperties": false,
-   "description": "A fraction: equal parts, and how many of them have colour.",
-   "properties": {
-    "parts": {
-     "$ref": "#/definitions/Num"
-    },
-    "taken": {
-     "$ref": "#/definitions/Num"
-    }
-   },
-   "required": [
-    "parts",
-    "taken"
    ],
    "type": "object"
   },

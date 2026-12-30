@@ -3,12 +3,36 @@ import { size } from '../boxes.ts';
 import { type Num, type Values, num, scope } from '../maths.ts';
 import { stepsOf } from '../dials.ts';
 import { LANGS, type Lang, langOf } from '../words.ts';
-import { type Figure, type Made, type Piece, uses } from './figure.ts';
-import { type FractionItem, fraction } from './fraction.ts';
+import type { Schema } from '../shape.ts';
+import { type Figure, type FigureItem, type Made, type Piece, uses } from './figure.ts';
 
-/** Every figure there is. A new one is a file beside this one, a line here and its values in FigureItem. */
-export const FIGURES: Record<string, Figure> = { fraction };
-export type FigureItem = FractionItem;
+/** The figures that there are to draw with, and those that are in a set nobody asked for, each with the name of its set. */
+export interface Stock { figures?: Record<string, Figure>; elsewhere?: Record<string, string> }
+const has = <A>(all: Record<string, A> | undefined, name: string): A | undefined => all && Object.hasOwn(all, name) ? all[name] : undefined;
+
+/** Why a figure can't be drawn here, and which set to ask for. Nothing if it can. */
+export function absent(name: string, { figures = {}, elsewhere = {} }: Stock): string | undefined {
+  if (has(figures, name)) return undefined;
+  const set = has(elsewhere, name), here = Object.keys(figures), more = Object.entries(elsewhere).map(([f, s]) => `${f} in the set ${s}`);
+  if (set) return `is a figure called ${name}, which is in the set ${set}, and nobody asked for that set. Write it after the style: <style>,${set}`;
+  return `is a figure called ${name}, and there is none called that. ${here.length ? `There is ${here.join(', ')}` : 'No set of figures was asked for'}${more.length ? `. After the style you can ask for ${more.join(', ')}` : ''}`;
+}
+/** The figures of a board that can't be drawn here. Look at this before the format, which knows only the figures that are here. */
+export const strangers = (doc: { items?: unknown }, stock: Stock): { path: string; message: string }[] => !Array.isArray(doc.items) ? [] : doc.items.flatMap((i, n) => {
+  if (i?.kind !== 'figure' || typeof i.figure !== 'string') return [];
+  const why = absent(i.figure, stock); return why ? [{ path: `/items/${n}/figure`, message: `${i.id} ${why}` }] : [];
+});
+
+/** The format of a board, with the figures of some sets in the place where any figure goes. Each set has a format of its own, and its names stay apart from the others. */
+export function withFigures(board: Schema, sets: { id: string; schema: Schema }[]): Schema {
+  if (!sets.length) return board;
+  const definitions = { ...board.definitions }, any = sets.map(({ id, schema }) => {
+    const own = (x: any): any => Array.isArray(x) ? x.map(own) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, k === '$ref' && typeof y === 'string' ? y.replace('#/definitions/', `#/definitions/${id}.`) : own(y)])) : x;
+    for (const [name, d] of Object.entries(schema.definitions ?? {})) definitions[`${id}.${name}`] = own(d);
+    return { $ref: own(schema).$ref } as Schema;
+  });
+  return { ...board, definitions: { ...definitions, FigureItem: { anyOf: any } } };
+}
 
 /** A board without figures: they are items now, for the wide version or for the tall one. */
 export type Plain = Omit<Board, 'items' | 'tall'> & { items: Made[]; tall: NonNullable<Board['tall']> };
@@ -39,7 +63,7 @@ function* places(s: Board, matter: Set<string>): Generator<{ values: Values; whe
 }
 
 /** Turns the figures of a board into items. Without any, the board comes back as it was. */
-export function unfold(s: Board, { tall, role, lang }: { tall: boolean; role: string; lang?: string }): Unfolded {
+export function unfold(s: Board, { tall, role, lang, ...stock }: { tall: boolean; role: string; lang?: string } & Stock): Unfolded {
   const figures = s.items.filter(isFigure), of = new Map<string, string>(), wrong: string[] = [], told: Told[] = [];
   if (!figures.length) return { board: (s.tall ? s : { ...s, tall: {} }) as Plain, wrong, told };
   const values = new Set(Object.keys(s.values ?? {})), functions = { ...s.functions }, own = (LANGS as readonly string[]).includes(langOf(lang)) ? langOf(lang) as Lang : 'en';
@@ -49,8 +73,8 @@ export function unfold(s: Board, { tall, role, lang }: { tall: boolean; role: st
   const quiet = new Set(Object.entries(s.dials ?? {}).filter(([, d]) => d.quiet).map(([v]) => v));
 
   figures.forEach((f, n) => {
-    const say = (text: string) => { wrong.push(`${f.id} ${text}`); }, figure: Figure = FIGURES[f.figure];
-    if (!figure) return say(`is a ${f.figure}, and there is no figure called that. There is ${Object.keys(FIGURES).join(', ')}`);
+    const say = (text: string) => { wrong.push(`${f.id} ${text}`); }, figure = has(stock.figures, f.figure);
+    if (!figure) return say(absent(f.figure, stock)!);
     const bad = figure.wrong(f.with); if (bad.length) return bad.forEach(say);
     const all = figure.values(f.with), matter = new Set<string>();
     // A sum that can't be read, or that uses what is not there.

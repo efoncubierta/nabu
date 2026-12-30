@@ -31,9 +31,15 @@
         "responses": {"200": {"description": "A list with name, title, about, built_in and, for a kit, base"}}
       }
     },
+    "/v1/figures": {
+      "get": {
+        "summary": "The sets of figures there are. A style has the figures of the sets that are written after it, such as clean,maths",
+        "responses": {"200": {"description": "A list", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/FigureSet"}}}}}}
+      }
+    },
     "/v1/styles/{style}": {
       "get": {
-        "summary": "Parts, arrows, colours and layouts of a style",
+        "summary": "Parts, arrows, colours, figures and layouts of a style. sets has the figures that it could have besides",
         "parameters": [{"name": "style", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "for", "in": "query", "description": "Adds how to write one, and a finished example", "schema": {"type": "string", "description": "scene, board, deck or kit, or a kind that an extension brings"}}, {"name": "lang", "in": "query", "description": "Language of the names of parts and arrows, such as es", "schema": {"type": "string"}}],
         "responses": {"200": {"description": "The style"}, "404": {"$ref": "#/components/responses/Error"}}
       }
@@ -207,11 +213,16 @@
         "type": "object",
         "properties": {"id": {"type": "string"}, "kind": {"enum": ["scene", "board", "deck"]}, "about": {"type": "string"}, "problems": {"type": "integer", "description": "How many it had when it was saved"}, "revision": {"type": "integer"}, "updated": {"type": "string"}, "content": {"type": "object", "description": "Only when one document is read"}}
       },
+      "FigureSet": {
+        "type": "object",
+        "required": ["name", "title", "about", "figures", "built_in"],
+        "properties": {"name": {"type": "string"}, "title": {"type": "string"}, "about": {"type": "string"}, "figures": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Each figure, and what it is for"}, "built_in": {"type": "boolean"}}
+      },
       "Extension": {
         "type": "object",
         "required": ["id", "title", "version"],
         "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "about": {"type": "string"}, "version": {"type": "string"}, "by": {"type": "string"}, "licence": {"type": "string"}, "home": {"type": "string"},
-          "styles": {"type": "array", "items": {"type": "string"}}, "kits": {"type": "array", "items": {"type": "string"}}, "replaces": {"type": "array", "items": {"type": "string"}, "description": "Of what Nabu brings itself, such as export/video"},
+          "styles": {"type": "array", "items": {"type": "string"}}, "kits": {"type": "array", "items": {"type": "string"}}, "figures": {"type": "array", "items": {"type": "string"}, "description": "Sets of figures"}, "replaces": {"type": "array", "items": {"type": "string"}, "description": "Of what Nabu brings itself, such as export/video"},
           "kinds": {"type": "array", "description": "Kinds of document", "items": {"$ref": "#/components/schemas/Brought"}}, "exports": {"type": "array", "description": "Kinds of files", "items": {"$ref": "#/components/schemas/Brought"}},
           "checks": {"type": "array", "items": {"type": "string"}, "description": "Kinds of document it has rules for, besides its own"}}
       },

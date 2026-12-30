@@ -1,5 +1,5 @@
-import type { Num } from '../maths.ts';
-import { type Figure, type FigureBase, type Piece, type Tools, type Value, sum } from './figure.ts';
+import type { Num } from 'nabu/engine/maths.ts';
+import { type Figure, type FigureBase, type Piece, type Tools, type Value, sum } from 'nabu/engine/figures/figure.ts';
 
 /** A fraction: equal parts, and how many of them have colour. */
 export interface Share { /** In how many equal parts one whole is cut. A whole number, or a sum that gives one. */ parts: Num; /** How many of the parts have colour, from the first one on. A whole number, or a sum that gives one. */ taken: Num }

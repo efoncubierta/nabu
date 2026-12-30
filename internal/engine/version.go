@@ -68,7 +68,7 @@ func numbered(content json.RawMessage, n int) json.RawMessage {
 
 // versions opens a page that knows the changes between formats, and no style.
 func (e *Engine) versions(ctx context.Context) (*chrome.Tab, error) {
-	script, err := e.build(nil, "pack", `import { current } from 'nabu:packages/engine/src/version.ts'; window.nabu = { current: d => current(d) };`, api.FormatIIFE, false)
+	script, err := e.build(nil, `import { current } from 'nabu:packages/engine/src/version.ts'; window.nabu = { current: d => current(d) };`, api.FormatIIFE, false)
 	if err != nil {
 		return nil, err
 	}

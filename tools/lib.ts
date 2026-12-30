@@ -11,7 +11,7 @@ export const workspace = process.cwd();
 export const read = (path: string): string => readFileSync(join(root, path), 'utf8');
 
 /** The file behind an import such as nabu/engine/draw.ts, or undefined. The same as "exports" in package.json. */
-export const own = (from: string): string | undefined => { const m = from.match(/^nabu\/(engine|packs|tools)\/(.+)$/); return m ? join(root, m[1] === 'engine' ? 'packages/engine/src' : m[1], m[2]) : undefined; };
+export const own = (from: string): string | undefined => { const m = from.match(/^nabu\/(engine|packs|figures|tools)\/(.+)$/); return m ? join(root, m[1] === 'engine' ? 'packages/engine/src' : m[1], m[2]) : undefined; };
 // A project can be in any folder, without installing anything in it.
 registerHooks({ resolve: (from, context, next) => { const file = own(from); return next(file ? pathToFileURL(file).href : from, context); } });
 
