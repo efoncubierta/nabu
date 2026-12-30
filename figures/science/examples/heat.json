@@ -1,0 +1,15 @@
+{
+  "nabu": 1,
+  "id": "heat",
+  "values": { "passed": 0 },
+  "dials": {
+    "passed": { "name": "Heat that has gone over", "with": "h", "from": 0, "to": 1, "step": 0.05, "digits": 2, "say": ["What one gives, the other takes."] }
+  },
+  "items": [
+    { "id": "h", "kind": "figure", "figure": "heat", "with": { "bodies": [{ "amount": 1, "temperature": 80 }, { "amount": 2, "temperature": 20 }], "passed": "passed" } }
+  ],
+  "steps": [
+    { "name": "They touch", "say": ["One is hot, and one is cool.", "There is more of the cool one."], "show": ["h"] },
+    { "name": "The same", "say": ["Heat went over until both were the same."], "set": { "passed": 1 } }
+  ]
+}

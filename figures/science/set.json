@@ -1,0 +1,10 @@
+{
+  "title": "Science",
+  "about": "Small models of how things work. What they show is worked out from their values, and they say it.",
+  "figures": {
+    "circuit": "Cells, bulbs and switches, in one loop or two branches. Which bulbs are lit, and how brightly, is worked out. A gap in the wire tries what lets a current through.",
+    "light": "A lamp, an object and its shadow on a screen, or a ray on a mirror.",
+    "day": "The Earth in the light of the Sun, from above a pole or from the side: day and night at a place, and how long its day is in each month.",
+    "heat": "A thermometer, or two bodies that touch until both have the same temperature."
+  }
+}

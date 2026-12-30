@@ -1,0 +1,17 @@
+{
+  "nabu": 1,
+  "id": "day",
+  "values": { "hour": 12, "month": 6 },
+  "dials": {
+    "hour": { "name": "Hour", "with": "d", "grab": "d", "from": 0, "to": 24, "step": 0.5, "digits": 1, "drag": "round", "say": ["Turn the Earth."] },
+    "month": { "name": "Month", "with": "d", "from": 1, "to": 12, "step": 1, "say": ["Another month, another day."] }
+  },
+  "items": [
+    { "id": "d", "kind": "figure", "figure": "day", "with": { "latitude": 40, "month": "month", "hour": "hour", "write": true } }
+  ],
+  "steps": [
+    { "name": "Noon", "say": ["The dot is a place on the Earth.", "It is in the light."], "show": ["d"] },
+    { "name": "Night", "say": ["The Earth has turned.", "Now the place is in the dark."], "set": { "hour": 23 } },
+    { "name": "December", "say": ["In December the night is longer.", "The day is shorter."], "set": { "month": 12 } }
+  ]
+}

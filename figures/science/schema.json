@@ -1,0 +1,534 @@
+{
+ "$ref": "#/definitions/Item",
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "definitions": {
+  "Body": {
+   "additionalProperties": false,
+   "description": "Something with a temperature.",
+   "properties": {
+    "amount": {
+     "$ref": "#/definitions/Num"
+    },
+    "temperature": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "required": [
+    "amount",
+    "temperature"
+   ],
+   "type": "object"
+  },
+  "Branch": {
+   "additionalProperties": false,
+   "description": "One of the two ways that the wire takes.",
+   "properties": {
+    "bulbs": {
+     "$ref": "#/definitions/Num"
+    },
+    "switch": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "required": [
+    "bulbs"
+   ],
+   "type": "object"
+  },
+  "CircuitItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "circuit",
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/CircuitValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
+  "CircuitValues": {
+   "additionalProperties": false,
+   "properties": {
+    "as": {
+     "description": "Pictures of the things, or the symbols that schools use. Pictures are the usual ones.",
+     "enum": [
+      "pictures",
+      "symbols"
+     ],
+     "type": "string"
+    },
+    "ask": {
+     "$ref": "#/definitions/Num",
+     "description": "1 keeps to itself which bulbs are lit, in the picture and in words: there is a question mark over each. A step sets it to 0 to show them."
+    },
+    "branches": {
+     "description": "Two branches side by side, in place of bulbs.",
+     "items": {
+      "$ref": "#/definitions/Branch"
+     },
+     "type": "array"
+    },
+    "bulbs": {
+     "$ref": "#/definitions/Num",
+     "description": "One loop, with this many bulbs one after the other: from 1 to 4."
+    },
+    "cells": {
+     "$ref": "#/definitions/Num",
+     "description": "How many cells push, one after the other: from 1 to 3. Left out, 1."
+    },
+    "piece": {
+     "anyOf": [
+      {
+       "$ref": "#/definitions/Stuff"
+      },
+      {
+       "items": {
+        "$ref": "#/definitions/Stuff"
+       },
+       "type": "array"
+      }
+     ],
+     "description": "What is in a gap of the wire. nothing leaves it open. A list, with which, is for trying one after the other."
+    },
+    "switch": {
+     "$ref": "#/definitions/Num",
+     "description": "A switch beside the cells, for all of it: 1 is closed and 0 open. Left out, there is none."
+    },
+    "which": {
+     "$ref": "#/definitions/Num",
+     "description": "Which one of the list is in the gap, counting from 1."
+    },
+    "write": {
+     "description": "Writes its number under each bulb.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "DayItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "day",
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/DayValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
+  "DayValues": {
+   "additionalProperties": false,
+   "properties": {
+    "ask": {
+     "$ref": "#/definitions/Num",
+     "description": "1 keeps the hours of light to itself, and whether it is day there. There is a question mark in their place. A step sets it to 0 to show them."
+    },
+    "hour": {
+     "$ref": "#/definitions/Num",
+     "description": "What time it is there by the Sun, from 0 to 24: at 12 the Sun is highest. Left out, 12."
+    },
+    "latitude": {
+     "$ref": "#/definitions/Num",
+     "description": "How far north or south of the equator the place is, in degrees: 90 is the North Pole, and −90 the South Pole."
+    },
+    "month": {
+     "$ref": "#/definitions/Num",
+     "description": "Which month, from 1 to 12, always about its day 21. So 3 and 9 are the equinoxes, and 6 and 12 the solstices. Left out, 6."
+    },
+    "seen": {
+     "description": "From above the pole that is nearer to the place, which shows how the Earth turns, or from the side, which shows how it leans. Above is the usual one. For both, put two figures on the board, with the same values.",
+     "enum": [
+      "above",
+      "side"
+     ],
+     "type": "string"
+    },
+    "write": {
+     "description": "Writes the date, and draws a bar with the 24 hours, those with light and those without, and says how many have light.",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "latitude"
+   ],
+   "type": "object"
+  },
+  "HeatItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "heat",
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/HeatValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
+  "HeatValues": {
+   "additionalProperties": false,
+   "properties": {
+    "ask": {
+     "$ref": "#/definitions/Num",
+     "description": "1 keeps to itself which way the heat goes: there is a question mark in place of the arrow. For one thermometer, it goes over what write writes. A step sets it to 0 to show it."
+    },
+    "bodies": {
+     "description": "Two bodies that touch, each with its thermometer, in place of temperature. The first one is on the left.",
+     "items": {
+      "$ref": "#/definitions/Body"
+     },
+     "type": "array"
+    },
+    "from": {
+     "description": "The lowest and the highest number of the scale. Left out, −10 to 50 °C for one thermometer, and 0 to 100 °C for two bodies.",
+     "type": "number"
+    },
+    "passed": {
+     "$ref": "#/definitions/Num",
+     "description": "How much of the heat that goes over has gone: from 0, when they begin to touch, to 1, when both have the same temperature. It is not a time."
+    },
+    "temperature": {
+     "$ref": "#/definitions/Num",
+     "description": "One thermometer, with this temperature."
+    },
+    "to": {
+     "type": "number"
+    },
+    "unit": {
+     "description": "Degrees Celsius are the usual ones. F has every temperature in Fahrenheit. both is for one thermometer: its temperature is in Celsius, and Fahrenheit is on its other side.",
+     "enum": [
+      "C",
+      "F",
+      "both"
+     ],
+     "type": "string"
+    },
+    "write": {
+     "description": "Writes what a thermometer shows beside it. Over two bodies it is always written.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "Item": {
+   "anyOf": [
+    {
+     "$ref": "#/definitions/CircuitItem"
+    },
+    {
+     "$ref": "#/definitions/LightItem"
+    },
+    {
+     "$ref": "#/definitions/DayItem"
+    },
+    {
+     "$ref": "#/definitions/HeatItem"
+    }
+   ],
+   "description": "How each one is written in a board. npm run schemas makes schema.json from this."
+  },
+  "LightItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "light",
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/LightValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
+  "LightValues": {
+   "additionalProperties": false,
+   "properties": {
+    "ask": {
+     "$ref": "#/definitions/Num",
+     "description": "1 keeps the shadow, or the ray that leaves the mirror, to itself: there is a question mark in its place. A step sets it to 0 to show it."
+    },
+    "mirror": {
+     "$ref": "#/definitions/Mirror",
+     "description": "A ray and a mirror, in place of shadow."
+    },
+    "shadow": {
+     "$ref": "#/definitions/Shadow",
+     "description": "A lamp, an object and its shadow on a screen."
+    },
+    "unit": {
+     "description": "What the distances and heights are in. Left out, cm.",
+     "enum": [
+      "cm",
+      "m"
+     ],
+     "type": "string"
+    },
+    "write": {
+     "description": "Writes the distances and heights, or the two angles.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "Mirror": {
+   "additionalProperties": false,
+   "description": "A ray that falls on a flat mirror.",
+   "properties": {
+    "angle": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "required": [
+    "angle"
+   ],
+   "type": "object"
+  },
+  "Num": {
+   "description": "A number, or a sum such as '1 / n' or 'cos(turn) * 2' that uses the values of the scene.",
+   "type": [
+    "number",
+    "string"
+   ]
+  },
+  "Shadow": {
+   "additionalProperties": false,
+   "description": "Places along a table, all in the same unit. The lamp comes first, then the object, then the screen.",
+   "properties": {
+    "height": {
+     "$ref": "#/definitions/Num"
+    },
+    "lamp": {
+     "$ref": "#/definitions/Num",
+     "description": "Where the lamp is. Left out, 0."
+    },
+    "object": {
+     "$ref": "#/definitions/Num"
+    },
+    "screen": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "required": [
+    "object",
+    "screen",
+    "height"
+   ],
+   "type": "object"
+  },
+  "Stuff": {
+   "enum": [
+    "nothing",
+    "copper",
+    "iron",
+    "aluminium",
+    "wood",
+    "plastic",
+    "glass",
+    "rubber",
+    "paper"
+   ],
+   "type": "string"
+  }
+ }
+}

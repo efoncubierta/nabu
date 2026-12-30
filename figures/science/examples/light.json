@@ -1,0 +1,15 @@
+{
+  "nabu": 1,
+  "id": "light",
+  "values": { "object": 60 },
+  "dials": {
+    "object": { "name": "From the lamp to the tree", "with": "l", "grab": "l.object", "from": 30, "to": 80, "step": 5, "unit": " cm", "say": ["Move the tree of card."] }
+  },
+  "items": [
+    { "id": "l", "kind": "figure", "figure": "light", "with": { "shadow": { "object": "object", "screen": 90, "height": 20 }, "write": true } }
+  ],
+  "steps": [
+    { "name": "Near the screen", "say": ["The tree stops some of the light."], "show": ["l"] },
+    { "name": "Near the lamp", "say": ["Nearer to the lamp it stops more.", "Its shadow grows."], "set": { "object": 30 } }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "nabu": 1,
+  "id": "circuit",
+  "values": { "on": 1, "two": 1 },
+  "dials": {
+    "on": { "kind": "switch", "name": "Switch by the cell", "with": "c", "grab": "c.switch", "say": ["This switch is for all of it."] },
+    "two": { "kind": "switch", "name": "Switch of the upper branch", "with": "c", "grab": "c.branch2", "say": ["This switch is for one branch."] }
+  },
+  "items": [
+    { "id": "c", "kind": "figure", "figure": "circuit", "with": { "cells": 1, "branches": [{ "bulbs": 1 }, { "bulbs": 2, "switch": "two" }], "switch": "on", "write": true } }
+  ],
+  "steps": [
+    { "name": "Two branches", "say": ["Bulb 1 has all the push of the cell.", "Bulbs 2 and 3 share it."], "show": ["c"] },
+    { "name": "One is opened", "say": ["The upper branch is open.", "Bulb 1 stays as it was."], "set": { "two": 0 } }
+  ]
+}

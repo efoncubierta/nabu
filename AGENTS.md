@@ -27,7 +27,7 @@ Nabu makes diagrams, animations, slides and video from one description: one engi
 | `packages/engine` | The engine, in TypeScript. `schema/` is generated |
 | `packs`, `projects` | The two styles, Clean and Sketchbook, and scenes drawn with them |
 | `kits` | The kits that come with Nabu: Everyday, Software, Business, Home energy and Euros. Parts and colours as data, in every language, for any style |
-| `figures` | Sets of figures, which know their values and draw and describe themselves. `maths` comes with Nabu. Code, and each project asks for its sets |
+| `figures` | Sets of figures, which know their values and draw and describe themselves. `maths` and `science` come with Nabu. Code, and each project asks for its sets |
 | `extensions/example` | An extension to copy: a rule, a kind of document and two exports. The tests run it |
 | `design` | Guidelines for kits and styles, for people and agents. Its pictures are made from the kit |
 | `api` | The contract: types, client, OpenAPI, and the guides that agents get |

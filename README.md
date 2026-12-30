@@ -54,7 +54,7 @@ nabu project shop -style clean,software,business   # a style, and the kits on it
 
 [This runbook](docs/runbooks/make-a-kit.md) makes one.
 
-**Figures** are drawings that know their values: a fraction that draws its parts, and says them to whoever can't see it. They come in sets, which go after a style like kits, and `maths` comes with Nabu:
+**Figures** are drawings that know their values: a fraction that draws its parts, and says them to whoever can't see it. They come in sets, which go after a style like kits. `maths` comes with Nabu, and so does `science`, with circuits, light, day and night, and heat:
 
 ```bash
 nabu figures                                       # the sets there are, and what is in each
