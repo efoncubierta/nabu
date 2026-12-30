@@ -69,7 +69,7 @@
    "properties": {
     "colours": {
      "additionalProperties": false,
-     "description": "Another colour for each hand.",
+     "description": "A colour for each hand. Left out, the short one has the colour of the clock, and the long one the second colour of the style.",
      "properties": {
       "long": {
        "type": "string"

@@ -1,4 +1,4 @@
-# 0030: Clocks, number lines and groups: what they take, say and refuse
+# 0031: Clocks, number lines and groups: what they take, say and refuse
 
 **Accepted**, 30 December 2026. Built. It adds to the set `maths`, as [0026](0026-figures.md) and [0029](0029-sets-of-figures.md) say.
 
@@ -10,14 +10,16 @@
 - **The short hand has no value of its own.** So it can't be wrong.
 - **One slider holds either hand.** A figure can have `handle` and `handle2` now, which move with the same value. A hand that goes round more than once takes the short way to the pointer from where it is. Before, it went to the first turn in which it is there.
 - **A slider can be written `"as": "time"`**: 445 is `7:25` beside it, and for whoever hears it.
-- **`look` says where each hand points**, and `value` the time as people say it: *half past 7*, *halb 8*, *7 heures et demie*. With 24 hours also as 19:30, because nobody can see on a face with twelve numbers which half of the day it is. A quiet slider keeps the time, and not where the hands point: whoever turns them without seeing them has to know that.
+- **`look` says where each hand points**, and `value` the time as people say it: *half past 7*, *halb 8*, *7 heures et demie*. With 24 hours also as 19:30, because nobody can see on a face with twelve numbers which half of the day it is. A quiet slider keeps where its hands point too, as in a fraction, because for whoever can read a clock that is the time. So whoever can't see it can't set it by ear: an author who asks for a time has to offer another way.
+- **The long hand has the second colour of the style**, so that both can be seen at 12. Length and thickness stay, so it is never told by colour alone. A style can say which colour that is, with `second`.
 - **The hands stop before the numbers.** On a real clock they cover them. Here every number can be read at any time, and a finger on a hand covers less.
 - **As many clocks as can be read**: six, three with another ring of numbers, one with both.
 
 **The number line.**
 
 - **Its ends and marks don't move.** Points and jumps do. A line whose scale changes while a point stays is another figure.
-- **What is written is the same wide and tall**, because it is also said. Left out, `numbers` is as many as can be read on a tall page.
+- **Fewer numbers are written where they don't fit**, as on an axis, and a tall page has larger ones, because it is seen on a phone. So wide and tall can differ, and each says what it shows itself. A list of numbers is written whole: the check says if it is too many.
+- **On a tall page a hundred marks are a grey band**, so only each fifth is drawn, and it says that the smaller ones are left out. Those between numbers are lighter. A mark or a number keeps its id on both pages, and a step can name one that only the wide page has.
 - **`look` says places by what can be seen**: *2 marks after 5*, or *between 5 and 10* where there is no mark. `value` says the number.
 - **A hidden number is given away by nothing.** Pieces are counted from the left, and never called by their number, and `hidden1` is counted apart, so that no number in the list is missing. A point on it is said by its marks, also with `value`, and writing the number of that point is refused. Who counts the marks finds it, seen or heard: that is the exercise.
 - **Numbers are written as in each language**: 0.5 and 50,000, 0,5 and 50 000, 0,5 and 50.000. A live number in any equation can have a `group` for that now.
@@ -28,7 +30,8 @@
 
 - **One figure for equal groups, for sharing and for some of a number.** All three are things to count, and what changes is which numbers are given. With `each`, how many in all follows. With `things`, how many in each and what is left over follow, so they can't disagree.
 - **`shared` is how many have been given out**, one by one, once round and again. Things are never made or lost: each goes from where they are together to its place, once. Those that don't make a whole round stay, because that is what left over means.
-- **3 of 8 is `taken`, as in a fraction.** A counter without colour keeps its edge, and a picture is faint: a style draws its pictures, and only a kit could be told to leave out the colour. A dot can have a size now, so a counter is one item and any style can draw it.
+- **3 of 8 is `taken`, as in a fraction.** A counter without colour keeps its edge, and a picture is faint: a style draws its pictures, and only a kit could be told to leave out the colour. Half of it is left, because with a quarter they could not be counted on a dark page. A dot can have a size now, so a counter is one item and any style can draw it.
 - **`look` says how many are in each group and `value` how many in all.** The product is what the picture is for. `write` says it, because then it can be read.
-- **A plate that comes or goes moves no other.** The places are for the most there can be, so few groups are not in the middle.
+- **A plate that comes or goes moves no other.** The places are for the most there can be, so few groups are not in the middle while a slider can bring more: they would go half a place aside at each step, under the finger. Where their number stays, the last row is in the middle.
+- **What is written goes with what is there now**, under it and in its middle. Only words move for that.
 - **Up to 100 things**, which can still be counted in rows of ten.

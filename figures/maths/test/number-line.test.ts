@@ -86,3 +86,15 @@ test('a viewer can choose a mark, if the author lets them', () => {
   const s = board({ hidden: [7] }, { choosable: true }), f = kit.sceneFilm(s); assert.deepEqual(kit.checkScene(s), []); assert.deepEqual(f.thing('l.mark3', 1), { id: 'l.mark3', what: 'part', name: 'Mark 3', about: 'One of the marks of the line.' }); assert.equal(f.thing('l.hidden1', 1).name, 'A hidden number');
   assert.equal(kit.sceneFilm(board({})).thing('l.mark3', 1), undefined);
 });
+
+test('on a phone the numbers are larger, and fewer if they do not fit, and it says what is there', () => {
+  const sizes = (svg: string) => [...svg.matchAll(/<text [^>]*font-size="([\d.]+)"/g)].map(m => +m[1]), numbers = (svg: string) => texts(svg).filter(t => /\d/.test(t)), told = (svg: string) => svg.match(/aria-label="([^"]*)"/)![1];
+  for (const k of [kit, pencil]) for (const w of [{ to: 20, marks: 1, numbers: 1 }, { from: 0, to: 100, marks: 1 }, { from: -20, to: 20, marks: 1, numbers: 2 }, { to: 1000000, marks: 100000, numbers: 100000 }, { to: 2, marks: '1/12', as: 'fraction' }]) assert.deepEqual(k.checkScene(board(w)), [], JSON.stringify(w));
+  const s = board({ to: 12, marks: 1, numbers: 1 }), wide = live(s), tall = live(s, {}, true); assert.equal(numbers(wide).length, 13); assert.deepEqual(numbers(tall), ['0', '2', '4', '6', '8', '10', '12']); assert.ok(Math.min(...sizes(tall)) >= 33);
+  assert.ok(told(tall).includes(`Numbers written: ${numbers(tall).join(', ')}.`), told(tall)); assert.notEqual(told(tall), told(wide));
+  // A hundred marks are a grey band there, so the small ones are left out.
+  const many = board({ to: 100, marks: 1, points: [{ at: 35 }, { at: 37 }] }), marks = (svg: string) => (svg.match(/<path/g) ?? []).length; assert.ok(marks(live(many, {}, true)) < marks(live(many)) - 70); assert.match(told(live(many)), /Marks: 101\. Numbers/);
+  assert.match(told(live(many, {}, true)), /Marks: 21\. The smaller marks between them are not drawn\. .* Point 1: \d marks after \d+\. Point 2: between \d+ and \d+\./);
+  // A step can name a number that only the wide page has, and each id is the same number on both.
+  const steps = board({ to: 12, marks: 1, numbers: 1 }, {}, { steps: [{ name: 'One' }, { name: 'Two', hide: ['l.number2', 'l.mark2'] }] }), film = kit.sceneFilm(steps); assert.deepEqual(kit.checkScene(steps), []); assert.ok(!numbers(film.frame(film.end, false)).includes('1')); assert.deepEqual(numbers(film.frame(film.end, true)), numbers(tall));
+});

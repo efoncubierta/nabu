@@ -57,7 +57,7 @@ test('sharing out goes one by one, is fair all the time, and leaves over what is
 test('some of them have colour, such as 3 of 8, and a picture without it is faint', () => {
   for (const as of ['plates', 'rows', 'loose']) { const s = board({ each: 8, taken: 't', as }, {}, { values: { t: 3 }, dials: { t: dial({ to: 8, grab: 'g.taken' }) } }); assert.deepEqual(kit.checkScene(s), []); for (let t = 0; t <= 8; t++) assert.deepEqual(counters(live(s, { t })).map(c => c.full), Array.from({ length: 8 }, (_, i) => +(i < t))); const d = kit.sceneFilm(s).dials(1)[0]; for (let t = 0; t <= 8; t++) assert.equal(nearest(d, d.handle.where(t)), t, as); }
   assert.equal(alt(board({ each: 8, taken: 3, as: 'rows' })), 'Things: 8. Coloured: 3.'); assert.equal(alt(board({ each: 8, taken: 3, as: 'rows' }, { tells: 'value' })), 'Things: 8. Coloured: 3. 3/8.');
-  for (const k of [kit, pencil]) for (const part of ['apple', 'dog', 'person']) { const s = board({ each: 8, taken: 3, as: 'rows', of: part }); assert.deepEqual(k.checkScene(s), [], part); assert.equal((live(s, {}, false, k).match(/<g opacity="0?\.25"/g) ?? []).length, 5); }
+  for (const k of [kit, pencil]) for (const part of ['apple', 'dog', 'person']) { const s = board({ each: 8, taken: 3, as: 'rows', of: part }); assert.deepEqual(k.checkScene(s), [], part); assert.equal((live(s, {}, false, k).match(/<g opacity="0?\.5"/g) ?? []).length, 5); }
   assert.equal(alt(board({ groups: 2, each: 3, of: 'apple' })), 'Plates: 2. Each one: Apple. On each: 3.');
 });
 
@@ -71,4 +71,14 @@ test('it says itself in six languages, in each form, and how many in all only if
 
 test('what makes no sense is refused, and it says what to change', () => {
   for (const [w, pattern] of [[{ groups: 3 }, /needs each/], [{ groups: 3, each: 4, things: 12 }, /worked out/], [{ things: 12 }, /in how many groups/], [{ groups: 0, each: 1 }, /number of groups of g is 0.*from 1 to 12/], [{ groups: 2, each: 21 }, /from 0 to 20/], [{ groups: 12, each: 12 }, /144 things.*100/], [{ groups: 2, each: 1.5 }, /whole number/], [{ groups: 2, things: 5, shared: 6 }, /6 things of 5/], [{ groups: 2, things: 60 }, /30 things in each/], [{ groups: 2, each: 3, taken: 7 }, /colour to 7 things of 6/], [{ groups: 2, each: 3, shared: 1 }, /goes with things/], [{ groups: 2, each: 3, of: 'aple' }, /^g is made of aple, and there is no part called that in this style or its kits$/]] as [object, RegExp][]) says(board(w), pattern);
+});
+
+test('what is written goes under the middle of what is there now, and few groups are in the middle', () => {
+  const at = (svg: string) => { const all = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]*)</g)].filter(m => /^[\d×+=]+$/.test(m[3])).map(m => ({ x: +m[1], y: +m[2], n: m[3].length })); return { x: (all[0].x + all.at(-1)!.x + all.at(-1)!.n * 14) / 2, y: Math.min(...all.map(a => a.y)) }; };
+  for (const as of ['plates', 'rows', 'loose']) for (const tall of [false, true]) {
+    const s = board({ groups: 'n', each: 'm', as, write: true }, {}, { values: { n: 2, m: 3 }, dials: { n: dial({ from: 1, to: 6 }), m: dial({ to: 9 }) } });
+    for (const n of [3, 6]) for (const m of [5, 9]) { const svg = live(s, { n, m }, tall), all = counters(svg), xs = all.map(c => c.x), low = Math.max(...all.map(c => c.y + c.r)), sum = at(svg); assert.ok(Math.abs(sum.x - (Math.min(...xs) + Math.max(...xs)) / 2) < (as === 'loose' ? 40 : 14), `${as} ${tall} ${n} ${m}: ${sum.x}`); assert.ok(sum.y - 34 > low - 14 && sum.y < low + (as === 'rows' ? 90 : 190), `${as} ${tall} ${n} ${m}: ${sum.y} under ${low}`); }
+  }
+  // Five on two rows: the last two are in the middle.
+  const five = counters(live(board({ groups: 5, each: 1 }))), low = Math.max(...five.map(c => c.y)), middle = (l: typeof five) => l.reduce((a, c) => a + c.x, 0) / l.length; assert.ok(Math.abs(middle(five.filter(c => c.y === low)) - middle(five.filter(c => c.y !== low))) < 1);
 });

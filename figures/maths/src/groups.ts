@@ -63,14 +63,16 @@ export const groups: Figure<GroupsValues> = {
     const form = formOf(w), t = WORDS[tools.lang], { tall } = tools, G = tools.of('groups'), T = sharing(w) ? tools.of('things') : 0, E = sharing(w) ? term(`floor(${T} / ${G})`) : tools.of('each'), O = sharing(w) ? term(`${T} - ${G} * ${E}`) : tools.of('over');
     const mostG = tools.most('groups'), mostT = sharing(w) ? tools.most('things') : 0, mostE = sharing(w) ? Math.min(EACH, Math.floor(mostT / tools.least('groups'))) : tools.most('each'), rows = form === 'rows';
     // The things that are not in a group are together, beside the groups if the page is wide and under them if it is tall.
-    const mostP = !sharing(w) ? tools.most('over') : w.shared !== undefined ? mostT : Math.min(mostT, mostG - 1);
+    const mostP = !sharing(w) ? tools.most('over') : w.shared !== undefined ? mostT : typeof O === 'number' ? O : Math.min(mostT, mostG - 1);
     let reach = .5; for (let n = 1; n <= mostE; n++) for (const [x, y] of spots(n)) reach = Math.max(reach, form === 'plates' ? Math.hypot(x, y) + .62 : Math.max(Math.abs(x), Math.abs(y)) + .5);
     const room = 2 * reach, gap = form === 'loose' ? .9 : GAP, cols = rows ? 1 : columns(mostG, [room, room], gap, tall).cols, down = Math.ceil(mostG / cols), W = rows ? Math.max(1, mostE) : cols * room + (cols - 1) * gap, H = rows ? mostG : down * room + (down - 1) * gap;
     const across = !mostP ? 0 : tall ? Math.max(1, Math.min(mostP, Math.floor(Math.max(W, 6)))) : Math.ceil(mostP / Math.max(1, Math.floor(Math.max(H, mostP > 8 ? 3 : 1)))), deep = across ? Math.ceil(mostP / across) : 0;
     // A slider in rows takes hold beside the first column and over the last thing of the first row, so there is room for that.
     const held = rows && [G, E].some(n => typeof n === 'string') ? .7 : 0, wide = held + (tall ? Math.max(W, across) : W + (across ? .8 + across : 0)), top = tall ? H + (across ? .8 + deep : 0) : Math.max(H, deep), unit = Math.min(...(tall ? [630 / wide, 700 / (top + held)] : [900 / wide, 500 / (top + held)])), L = letters(.5, unit), low = w.write ? 1.7 * L : 0, high = low + top + held;
     const left = held + (tall ? (wide - held - W) / 2 : 0), roof = high - held - (tall ? 0 : (top - H) / 2);
-    const middle = (g: number): [number, number] => rows ? [left + .5, roof - g - .5] : [left + reach + g % cols * (room + gap), roof - reach - Math.floor(g / cols) * (room + gap)];
+    const steady = tools.least('groups') === mostG, last = mostG - (down - 1) * cols;
+    /** Places are for the most groups there can be, so nothing moves when a slider brings one more. Where their number stays, the last row goes in the middle. */
+    const middle = (g: number): [number, number] => rows ? [left + .5, roof - g - .5] : [left + reach + (g % cols + (steady && g >= mostG - last ? (cols - last) / 2 : 0)) * (room + gap), roof - reach - Math.floor(g / cols) * (room + gap)];
     const pileX = tall ? held + (wide - held - across) / 2 + .5 : held + W + .8 + .5, pileY = tall ? roof - H - .8 - .5 : high - held - (top - deep) / 2 - .5, pile = (i: number): [number, number] => [pileX + i % across, pileY - Math.floor(i / across)];
     // Where something goes depends on numbers that can change, so the places are lists that a sum looks up. Without that they are numbers.
     const list = (name: string, takes: string[], at: string, all: number[]) => tools.define(name, takes, `pick(${at}, ${all.length ? all.map(n => Math.round(n * 1e4) / 1e4).join(', ') : 0})`);
@@ -102,12 +104,19 @@ export const groups: Figure<GroupsValues> = {
       for (let i = 0; i < mostP; i++) items.push(thing(`left${i + 1}`, pile(i), `${O} - ${i}`, `(${G} * ${E} + ${i})`));
     }
     const handle = (id: string, x: Num, y: Num): Piece => quiet(`${id}.handle`, { kind: 'line', when: 0, from: [x, y], to: [x, y] });
-    if (typeof G === 'string') items.push(rows ? handle('groups', left - .35, sum(`${roof + .5} - ${G}`)) : handle('groups', `${gx}(${G} - 1)`, `${gy}(${G} - 1) - ${reach}`));
+    if (typeof G === 'string') items.push(rows ? handle('groups', left - .35, sum(`${roof + .5} - ${G}`)) : handle('groups', `${gx}(${G} - 1)`, `${gy}(${G} - 1) + ${reach}`));
     if (rows && typeof E === 'string' && !sharing(w)) items.push(handle('each', sum(`${left - .5} + ${E}`), roof + .35));
     if (w.taken !== undefined && !sharing(w) && typeof tools.of('taken') === 'string') { const last = term(`max(0, ceil(${tools.of('taken')}) - 1)`), row = term(`floor(${last} / max(1, ${E}))`), at = place(row, term(`${last} - ${row} * max(1, ${E})`)), none = `min(1, ${tools.of('taken')})`; items.push(handle('taken', sum(`${at[0]} - .6 * (1 - ${none})`), at[1])); }
     if (w.write) {
-      const n = (value: Num): Maths => ({ value }), product: Maths = [n(G), ' × ', n(E)], rest: Maths = [product, ' + ', n(O)], all = sharing(w) ? T : sum(`${G} * ${E} + ${O}`), whole = (m: Maths): Maths => sharing(w) ? [n(all), ' = ', m] : [m, ' = ', n(all)], at: [Num, Num] = [wide / 2, .65 * L];
-      items.push(quiet('value.sum', { kind: 'equation', at, size: .5, when: sum(`1 - ${O}`), is: whole(product) }), quiet('value.rest', { kind: 'equation', at, size: .5, when: O, is: whole(rest) }));
+      const n = (value: Num): Maths => ({ value }), product: Maths = [n(G), ' × ', n(E)], rest: Maths = [product, ' + ', n(O)], all = sharing(w) ? T : sum(`${G} * ${E} + ${O}`), whole = (m: Maths): Maths => sharing(w) ? [n(all), ' = ', m] : [m, ' = ', n(all)],  long = [String(sharing(w) ? mostT : mostG * mostE + tools.most('over')), String(mostG), String(mostE), ...(mostP ? [String(mostP)] : [])].join('').length * .6 * L + (mostP ? 2.9 : 2) * L;
+      // It goes under what is there now: its middle, and its bottom. What is left over counts while there is any, and what is still being shared out always.
+      const row = rows ? G : `ceil(${G} / ${cols})`, foot = `${roof} - ${rows ? row : `(${row} * ${room + gap} - ${gap})`}`, right = rows ? `max(1, ${E})` : steady ? W : `min(${G}, ${cols}) * ${room + gap} - ${gap}`, pileRight = pileX + .5, inside = (x: string) => sum(`min(${wide} - ${Math.min(long, wide) / 2}, max(${Math.min(long, wide) / 2}, ${x}))`);
+      const under = (over: boolean): [Num, Num] => {
+        const n = w.shared !== undefined ? mostP : O, some = over || w.shared !== undefined, deepNow = `(floor((max(1, ${n}) - 1) / ${across || 1}) + 1)`, groupsX = `${left} + (${right}) / 2`, y = (bottom: string) => sum(`${bottom} - ${1.05 * L}`);
+        if (!some || !across) return [inside(groupsX), y(foot)];
+        const low = `${pileY + .5} - ${deepNow}`; return tall ? [inside(groupsX), y(low)] : [inside(`(${left} + ${pileRight} - 1 + min(${n}, ${across})) / 2`), y(`min(${foot}, ${low})`)];
+      };
+      items.push(quiet('value.sum', { kind: 'equation', at: under(false), size: .5, when: sum(`1 - ${O}`), is: whole(product) }), quiet('value.rest', { kind: 'equation', at: under(true), size: .5, when: O, is: whole(rest) }));
     }
     return { size: [wide, high], items };
   },

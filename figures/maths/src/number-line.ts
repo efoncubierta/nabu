@@ -1,7 +1,6 @@
 import type { Maths, Num } from 'nabu/engine/maths.ts';
 import type { Lang } from 'nabu/engine/words.ts';
 import { type Figure, type FigureBase, type Piece, type Value, sum } from 'nabu/engine/figures/figure.ts';
-import { letters } from './layout.ts';
 import { GROUP, decimals, over, overText, steady, text } from './numbers.ts';
 
 export interface LinePoint {
@@ -32,21 +31,27 @@ export interface NumberLineItem extends FigureBase { /** A line with numbers, an
 const MARKS = 100, POINTS = 6, ROWS = 4, TIMES = 20;
 /** How long the line is, the room at its ends, and the letters, in units. */
 const LONG = 10, SIDE = .55, SIZE = .36;
+/** The smallest letters, in pixels. A tall page is seen on a phone, at about half its size, and in a fraction they are smaller. */
+const SMALLEST = { wide: [27, 27], tall: [34, 40] } as const;
+/** The least distance between two marks, in pixels, for them to be apart on a screen. */
+const APART = { wide: 8, tall: 12 };
 
-type Said = { line: string; ends: string; marks: string; every: string; wrote: string; steps: string; none: string; hidden: string; point: string; at: string; after: [string, string]; before: [string, string]; past: string; short: string; among: string; mark: string; marked: string; jumps: string; size: string; wide: string; dot: string; one: string; about: [string, string, string] };
+type Said = { line: string; ends: string; marks: string; fewer: string; every: string; wrote: string; steps: string; none: string; hidden: string; point: string; at: string; after: [string, string]; before: [string, string]; past: string; short: string; among: string; mark: string; marked: string; jumps: string; size: string; wide: string; dot: string; one: string; about: [string, string, string] };
 const WORDS: Record<Lang, Said> = {
-  en: { line: 'A number line.', ends: 'A number line from {a} to {b}.', marks: 'Marks: {n}.', every: 'From one mark to the next: {n}.', wrote: 'Numbers written: {n}.', steps: '{a}, {b} and so on, up to {n}', none: 'No number is written.', hidden: 'a hidden number', point: 'Point {n}', at: 'at {n}', after: ['one mark after {n}', '{k} marks after {n}'], before: ['one mark before {n}', '{k} marks before {n}'], past: 'after {n}', short: 'before {n}', among: 'between {a} and {b}', mark: 'on mark {n}', marked: 'between marks {a} and {b}', jumps: 'Jumps: {k}. Start: {a}. End: {b}.', size: 'Written on each: {n}.', wide: 'Size of each: {n}.', dot: 'Mark {n}', one: 'Jump {n}', about: ['One of the marks of the line.', 'A point on the line.', 'From one place on the line to another.'] },
-  es: { line: 'Una recta numérica.', ends: 'Una recta numérica del {a} al {b}.', marks: 'Marcas: {n}.', every: 'De una marca a la siguiente: {n}.', wrote: 'Números escritos: {n}.', steps: '{a}, {b} y así hasta {n}', none: 'No hay ningún número escrito.', hidden: 'un número oculto', point: 'Punto {n}', at: 'en {n}', after: ['una marca después de {n}', '{k} marcas después de {n}'], before: ['una marca antes de {n}', '{k} marcas antes de {n}'], past: 'después de {n}', short: 'antes de {n}', among: 'entre {a} y {b}', mark: 'en la marca {n}', marked: 'entre las marcas {a} y {b}', jumps: 'Saltos: {k}. Empiezan: {a}. Acaban: {b}.', size: 'Escrito en cada uno: {n}.', wide: 'Tamaño de cada uno: {n}.', dot: 'Marca {n}', one: 'Salto {n}', about: ['Una de las marcas de la recta.', 'Un punto de la recta.', 'De un lugar de la recta a otro.'] },
-  fr: { line: 'Une droite graduée.', ends: 'Une droite graduée de {a} à {b}.', marks: 'Graduations : {n}.', every: 'D’une graduation à la suivante : {n}.', wrote: 'Nombres écrits : {n}.', steps: '{a}, {b} et ainsi de suite jusqu’à {n}', none: 'Aucun nombre n’est écrit.', hidden: 'un nombre caché', point: 'Point {n}', at: 'à {n}', after: ['une graduation après {n}', '{k} graduations après {n}'], before: ['une graduation avant {n}', '{k} graduations avant {n}'], past: 'après {n}', short: 'avant {n}', among: 'entre {a} et {b}', mark: 'sur la graduation {n}', marked: 'entre les graduations {a} et {b}', jumps: 'Sauts : {k}. Départ : {a}. Arrivée : {b}.', size: 'Écrit sur chacun : {n}.', wide: 'Taille de chacun : {n}.', dot: 'Graduation {n}', one: 'Saut {n}', about: ['Une des graduations de la droite.', 'Un point de la droite.', 'D’un endroit de la droite à un autre.'] },
-  it: { line: 'Una retta dei numeri.', ends: 'Una retta dei numeri da {a} a {b}.', marks: 'Tacche: {n}.', every: 'Da una tacca alla successiva: {n}.', wrote: 'Numeri scritti: {n}.', steps: '{a}, {b} e così via fino a {n}', none: 'Nessun numero è scritto.', hidden: 'un numero nascosto', point: 'Punto {n}', at: 'su {n}', after: ['una tacca dopo {n}', '{k} tacche dopo {n}'], before: ['una tacca prima di {n}', '{k} tacche prima di {n}'], past: 'dopo {n}', short: 'prima di {n}', among: 'tra {a} e {b}', mark: 'sulla tacca {n}', marked: 'tra le tacche {a} e {b}', jumps: 'Salti: {k}. Partenza: {a}. Arrivo: {b}.', size: 'Scritto su ognuno: {n}.', wide: 'Lunghezza di ognuno: {n}.', dot: 'Tacca {n}', one: 'Salto {n}', about: ['Una delle tacche della retta.', 'Un punto della retta.', 'Da un posto della retta a un altro.'] },
-  de: { line: 'Ein Zahlenstrahl.', ends: 'Ein Zahlenstrahl von {a} bis {b}.', marks: 'Striche: {n}.', every: 'Von einem Strich zum nächsten: {n}.', wrote: 'Geschriebene Zahlen: {n}.', steps: '{a}, {b} und so weiter bis {n}', none: 'Es steht keine Zahl da.', hidden: 'eine verdeckte Zahl', point: 'Punkt {n}', at: 'bei {n}', after: ['einen Strich nach {n}', '{k} Striche nach {n}'], before: ['einen Strich vor {n}', '{k} Striche vor {n}'], past: 'nach {n}', short: 'vor {n}', among: 'zwischen {a} und {b}', mark: 'auf Strich {n}', marked: 'zwischen den Strichen {a} und {b}', jumps: 'Sprünge: {k}. Start: {a}. Ende: {b}.', size: 'Steht auf jedem: {n}.', wide: 'Größe von jedem: {n}.', dot: 'Strich {n}', one: 'Sprung {n}', about: ['Einer der Striche.', 'Ein Punkt auf dem Zahlenstrahl.', 'Von einer Stelle zu einer anderen.'] },
-  pt: { line: 'Uma reta numérica.', ends: 'Uma reta numérica de {a} a {b}.', marks: 'Marcas: {n}.', every: 'De uma marca à seguinte: {n}.', wrote: 'Números escritos: {n}.', steps: '{a}, {b} e assim por diante até {n}', none: 'Nenhum número está escrito.', hidden: 'um número escondido', point: 'Ponto {n}', at: 'em {n}', after: ['uma marca depois de {n}', '{k} marcas depois de {n}'], before: ['uma marca antes de {n}', '{k} marcas antes de {n}'], past: 'depois de {n}', short: 'antes de {n}', among: 'entre {a} e {b}', mark: 'na marca {n}', marked: 'entre as marcas {a} e {b}', jumps: 'Saltos: {k}. Início: {a}. Fim: {b}.', size: 'Escrito em cada um: {n}.', wide: 'Tamanho de cada um: {n}.', dot: 'Marca {n}', one: 'Salto {n}', about: ['Uma das marcas da reta.', 'Um ponto da reta.', 'De um lugar da reta a outro.'] },
+  en: { line: 'A number line.', ends: 'A number line from {a} to {b}.', marks: 'Marks: {n}.', fewer: 'The smaller marks between them are not drawn.', every: 'From one mark to the next: {n}.', wrote: 'Numbers written: {n}.', steps: '{a}, {b} and so on, up to {n}', none: 'No number is written.', hidden: 'a hidden number', point: 'Point {n}', at: 'at {n}', after: ['one mark after {n}', '{k} marks after {n}'], before: ['one mark before {n}', '{k} marks before {n}'], past: 'after {n}', short: 'before {n}', among: 'between {a} and {b}', mark: 'on mark {n}', marked: 'between marks {a} and {b}', jumps: 'Jumps: {k}. Start: {a}. End: {b}.', size: 'Written on each: {n}.', wide: 'Size of each: {n}.', dot: 'Mark {n}', one: 'Jump {n}', about: ['One of the marks of the line.', 'A point on the line.', 'From one place on the line to another.'] },
+  es: { line: 'Una recta numérica.', ends: 'Una recta numérica del {a} al {b}.', marks: 'Marcas: {n}.', fewer: 'Las marcas más pequeñas entre ellas no están dibujadas.', every: 'De una marca a la siguiente: {n}.', wrote: 'Números escritos: {n}.', steps: '{a}, {b} y así hasta {n}', none: 'No hay ningún número escrito.', hidden: 'un número oculto', point: 'Punto {n}', at: 'en {n}', after: ['una marca después de {n}', '{k} marcas después de {n}'], before: ['una marca antes de {n}', '{k} marcas antes de {n}'], past: 'después de {n}', short: 'antes de {n}', among: 'entre {a} y {b}', mark: 'en la marca {n}', marked: 'entre las marcas {a} y {b}', jumps: 'Saltos: {k}. Empiezan: {a}. Acaban: {b}.', size: 'Escrito en cada uno: {n}.', wide: 'Tamaño de cada uno: {n}.', dot: 'Marca {n}', one: 'Salto {n}', about: ['Una de las marcas de la recta.', 'Un punto de la recta.', 'De un lugar de la recta a otro.'] },
+  fr: { line: 'Une droite graduée.', ends: 'Une droite graduée de {a} à {b}.', marks: 'Graduations : {n}.', fewer: 'Les graduations plus petites entre elles ne sont pas dessinées.', every: 'D’une graduation à la suivante : {n}.', wrote: 'Nombres écrits : {n}.', steps: '{a}, {b} et ainsi de suite jusqu’à {n}', none: 'Aucun nombre n’est écrit.', hidden: 'un nombre caché', point: 'Point {n}', at: 'à {n}', after: ['une graduation après {n}', '{k} graduations après {n}'], before: ['une graduation avant {n}', '{k} graduations avant {n}'], past: 'après {n}', short: 'avant {n}', among: 'entre {a} et {b}', mark: 'sur la graduation {n}', marked: 'entre les graduations {a} et {b}', jumps: 'Sauts : {k}. Départ : {a}. Arrivée : {b}.', size: 'Écrit sur chacun : {n}.', wide: 'Taille de chacun : {n}.', dot: 'Graduation {n}', one: 'Saut {n}', about: ['Une des graduations de la droite.', 'Un point de la droite.', 'D’un endroit de la droite à un autre.'] },
+  it: { line: 'Una retta dei numeri.', ends: 'Una retta dei numeri da {a} a {b}.', marks: 'Tacche: {n}.', fewer: 'Le tacche più piccole tra queste non sono disegnate.', every: 'Da una tacca alla successiva: {n}.', wrote: 'Numeri scritti: {n}.', steps: '{a}, {b} e così via fino a {n}', none: 'Nessun numero è scritto.', hidden: 'un numero nascosto', point: 'Punto {n}', at: 'su {n}', after: ['una tacca dopo {n}', '{k} tacche dopo {n}'], before: ['una tacca prima di {n}', '{k} tacche prima di {n}'], past: 'dopo {n}', short: 'prima di {n}', among: 'tra {a} e {b}', mark: 'sulla tacca {n}', marked: 'tra le tacche {a} e {b}', jumps: 'Salti: {k}. Partenza: {a}. Arrivo: {b}.', size: 'Scritto su ognuno: {n}.', wide: 'Lunghezza di ognuno: {n}.', dot: 'Tacca {n}', one: 'Salto {n}', about: ['Una delle tacche della retta.', 'Un punto della retta.', 'Da un posto della retta a un altro.'] },
+  de: { line: 'Ein Zahlenstrahl.', ends: 'Ein Zahlenstrahl von {a} bis {b}.', marks: 'Striche: {n}.', fewer: 'Die kleineren Striche dazwischen sind nicht gezeichnet.', every: 'Von einem Strich zum nächsten: {n}.', wrote: 'Geschriebene Zahlen: {n}.', steps: '{a}, {b} und so weiter bis {n}', none: 'Es steht keine Zahl da.', hidden: 'eine verdeckte Zahl', point: 'Punkt {n}', at: 'bei {n}', after: ['einen Strich nach {n}', '{k} Striche nach {n}'], before: ['einen Strich vor {n}', '{k} Striche vor {n}'], past: 'nach {n}', short: 'vor {n}', among: 'zwischen {a} und {b}', mark: 'auf Strich {n}', marked: 'zwischen den Strichen {a} und {b}', jumps: 'Sprünge: {k}. Start: {a}. Ende: {b}.', size: 'Steht auf jedem: {n}.', wide: 'Größe von jedem: {n}.', dot: 'Strich {n}', one: 'Sprung {n}', about: ['Einer der Striche.', 'Ein Punkt auf dem Zahlenstrahl.', 'Von einer Stelle zu einer anderen.'] },
+  pt: { line: 'Uma reta numérica.', ends: 'Uma reta numérica de {a} a {b}.', marks: 'Marcas: {n}.', fewer: 'As marcas mais pequenas entre elas não estão desenhadas.', every: 'De uma marca à seguinte: {n}.', wrote: 'Números escritos: {n}.', steps: '{a}, {b} e assim por diante até {n}', none: 'Nenhum número está escrito.', hidden: 'um número escondido', point: 'Ponto {n}', at: 'em {n}', after: ['uma marca depois de {n}', '{k} marcas depois de {n}'], before: ['uma marca antes de {n}', '{k} marcas antes de {n}'], past: 'depois de {n}', short: 'antes de {n}', among: 'entre {a} e {b}', mark: 'na marca {n}', marked: 'entre as marcas {a} e {b}', jumps: 'Saltos: {k}. Início: {a}. Fim: {b}.', size: 'Escrito em cada um: {n}.', wide: 'Tamanho de cada um: {n}.', dot: 'Marca {n}', one: 'Salto {n}', about: ['Uma das marcas da reta.', 'Um ponto da reta.', 'De um lugar da reta a outro.'] },
 };
 const put = (s: string, with_: Record<string, string | number>) => s.replace(/\{(\w)\}/g, (_, k: string) => String(with_[k]));
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6, whole = (n: number) => near(n, Math.round(n));
 const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-type Plan = { from: number; to: number; gap: number; count: number; /** How many parts a whole has, for fractions. */ parts?: number; /** What is written, or has a question mark, in order. */ written: { at: number; hidden: boolean }[]; digits: number };
+type Plan = { from: number; to: number; gap: number; count: number; /** How many parts a whole has, for fractions. */ parts?: number; /** What is written, or has a question mark, in order. */ written: { at: number; hidden: boolean; /** Its place among those of the wide page, which its id has. */ id: number }[]; digits: number;
+  /** The marks that are drawn: on a tall page the small ones of a hundred would be a grey band. */ drawn: number[]; every: number;
+  /** The line, the room at each end, the pixels of a unit and the letters. */ side: number; unit: number; L: number };
 /** The number of a mark. A third never ends, so it is worked out from whole parts. */
 const markOf = (p: Pick<Plan, 'from' | 'gap' | 'parts'>, k: number): number => p.parts ? (Math.round(p.from * p.parts) + k) / p.parts : Math.round((p.from + k * p.gap) * 1e9) / 1e9;
 /** About how wide some digits are, for letters of size 1. */
@@ -56,7 +61,7 @@ const NICE = [1, 2, 5, 10, 20, 25, 50, 100];
 const suits = (length: number): number => { if (whole(length) && length >= 5 && length <= 20) return 1; for (let p = Math.floor(Math.log10(length)) - 3; ; p++) for (const k of [1, 2, 5]) { const d = Number((k * 10 ** p).toPrecision(1)); if (length / d <= 12 + 1e-9) return d; } };
 
 /** What is on the line, once all of it is a number. Or what is wrong with it. */
-function plan(w: LineValues): Plan | string {
+function plan(w: LineValues, tall = false): Plan | string {
   const from = steady(w.from ?? 0), to = steady(w.to ?? 10); if (from === undefined || to === undefined) return 'has an end that is not a number. The ends of a line stay where they are: move its points and jumps';
   if (!(from < to)) return `goes from ${from} to ${to}. The first has to be the smaller one`;
   const gap = w.marks === undefined ? suits(to - from) : steady(w.marks); if (gap === undefined || !(gap > 0)) return `has marks each ${w.marks}, which is not a number above 0`;
@@ -78,10 +83,22 @@ function plan(w: LineValues): Plan | string {
     list = [true, false].map(strict => NICE.filter(fits).map(k => each(k, strict)).find(l => l && l.length > 1)).find(l => l) ?? [from, to];
   }
   const hidden: number[] = []; for (const n of w.hidden ?? []) { const x = steady(n); if (x === undefined || on(x) < 0) return `hides ${n}, and there is no mark there`; hidden.push(all[on(x)]); }
-  const written = [...new Set([...list, ...hidden])].sort((a, b) => a - b).map(n => ({ at: n, hidden: hidden.includes(n) }));
-  return { from, to, gap, count, parts, written, digits };
+  // Some numbers can be too many, as on an axis. Letters are larger on a tall page, and the line goes closer to the edges.
+  const px = SMALLEST[tall ? 'tall' : 'wide'][+!!parts], label = (n: number) => parts && !whole(n) ? .84 * .62 * Math.max(...[Math.abs(n) * parts, parts].map(x => String(Math.round(x)).length)) + .36 + (n < 0 ? .66 : 0) : across(text(n, 'en', whole(n) ? 0 : digits)) * 1.08;
+  const ends = list.filter(n => near(n, from) || near(n, to)).map(label), side = tall ? Math.max(.3, ...ends.map(e => e * px / 2 / 59 - .45)) : SIDE, unit = (tall ? 630 : 900) / (LONG + 2 * side), L = Math.max(SIZE, px / unit), space = LONG * unit / count;
+  const base = list.filter(n => !hidden.includes(n));
+  if (!Array.isArray(w.numbers) && list.length > 2) {
+    const zero = Math.max(0, list.findIndex(n => near(n, 0))), all = list, wide = (Math.max(...all.map(label)) + .3) * L * unit, step = on(all[1]) - on(all[0]), fits = (k: number) => k * step * space >= wide, thin = (k: number) => all.filter((_, i) => (i - zero) % k === 0);
+    let k = 1; while (k < all.length && !fits(k)) k++;
+    // One that writes both ends is better, if it is not far.
+    const both = Array.from({ length: k + 1 }, (_, i) => k + i).find(j => (all.length - 1 - zero) % j === 0 && zero % j === 0); list = thin(both ?? k); if (list.length < 2) list = [from, to].filter(n => all.includes(n));
+  }
+  const written = [...new Set([...list, ...hidden])].sort((a, b) => a - b).map(n => ({ at: n, hidden: hidden.includes(n), id: base.indexOf(n) + 1 }));
+  // Fewer marks, if those that have a number stay in step with them.
+  const zero = from <= 0 && to >= 0 && whole(from / gap) ? Math.round(-from / gap) : 0, held = [0, count, ...written.map(m => on(m.at))], least = APART[tall ? 'tall' : 'wide'], every = space >= least ? 1 : [2, 5, 10].find(k => k * space >= least && held.every(i => (i - zero) % k === 0)) ?? 1;
+  return { from, to, gap, count, parts, written, digits, drawn: all.filter((_, i) => (i - zero) % every === 0), every, side, unit, L };
 }
-const ready = (w: LineValues) => plan(w) as Plan, points = (w: LineValues) => w.points ?? [], jumps = (w: LineValues) => w.jumps ?? [];
+const ready = (w: LineValues, tall = false) => plan(w, tall) as Plan, points = (w: LineValues) => w.points ?? [], jumps = (w: LineValues) => w.jumps ?? [];
 
 export const numberLine: Figure<LineValues> = {
   wrong(w) {
@@ -108,8 +125,8 @@ export const numberLine: Figure<LineValues> = {
     return undefined;
   },
   draw(w, tools) {
-    const p = ready(w), t = WORDS[tools.lang], long = LONG + 2 * SIDE, unit = (tools.tall ? 630 : 900) / long, L = letters(SIZE, unit), dot = 13 / unit, items: Piece[] = [], k = LONG / (p.to - p.from), per = `${LONG} / ${p.to - p.from}`;
-    const x = (n: Num) => sum(`${SIDE} + (${n} - (${p.from})) * ${per}`), high = p.parts ? 2 * L : L, label = (n: number): Maths => p.parts ? over(n, p.parts) : text(n, tools.lang, whole(n) ? 0 : p.digits);
+    const p = ready(w, tools.tall), { side, unit, L } = p, t = WORDS[tools.lang], long = LONG + 2 * side, dot = 13 / unit, items: Piece[] = [], k = LONG / (p.to - p.from), per = `${LONG} / ${p.to - p.from}`;
+    const x = (n: Num) => sum(`${side} + (${n} - (${p.from})) * ${per}`), high = p.parts ? 2 * L : L, label = (n: number): Maths => p.parts ? over(n, p.parts) : text(n, tools.lang, whole(n) ? 0 : p.digits);
     // Under the line go its numbers. Over it, the jumps, or else what is written with the points, which goes to the bottom if there are jumps.
     const lines = points(w).map(q => +!!q.name + +!!q.write), wide = points(w).map(q => Math.max(q.name?.length ?? 0, q.write ? 1 + Math.max(...[p.from, p.to].map(n => text(n, 'en', q.digits ?? p.digits).length)) : 0) * .32 * L + .1), levels: number[] = [];
     // Points that can meet keep what is written with them at different heights.
@@ -121,13 +138,17 @@ export const numberLine: Figure<LineValues> = {
     const inside = reach.map((d, n) => d > 1.5 && reach.some((e, m) => m !== n && span[m][0] < span[n][1] - 1e-6 && span[n][0] < span[m][1] - 1e-6 && (e > d || e === d && m < n)));
     const y = below + (arcs ? room : 0);
     const quiet = !tools.choosable, line = (id: string, from: [Num, Num], to: [Num, Num], more: object = {}): Piece => ({ id, kind: 'line', role: tools.role, thin: true, mute: true, from, to, ...more });
-    items.push(line('line', [.1, y], [long - .1, y]));
-    const at = (n: number) => sum(x(n)) as number, big = p.written.map(m => m.at);
-    for (let i = 0; i <= p.count; i++) { const n = markOf(p, i), h = big.some(m => near(m, n)) ? .24 : .15; items.push(line(`mark${i + 1}`, [at(n), sum(y - h)], [at(n), sum(y + h)], quiet ? {} : { mute: false, name: put(t.dot, { n: i + 1 }), about: t.about[0] })); }
+    items.push(line('line', [side - .25, y], [long - side + .25, y]));
+    const at = (n: number) => sum(x(n)) as number, big = p.written.map(m => m.at), light = p.drawn.length > 40 || p.every > 1;
+    for (let i = 0; i <= p.count; i++) {
+      const n = markOf(p, i), main = big.some(m => near(m, n)), h = main ? .24 : light ? .11 : .15, k = p.drawn.indexOf(n), only = k < 0 ? { when: 0 } : light && !main ? { paint: 0 } : {};
+      items.push(line(`mark${i + 1}`, [at(n), sum(y - h)], [at(n), sum(y + h)], quiet || k < 0 ? only : { ...only, mute: false, name: put(t.dot, { n: k + 1 }), about: t.about[0] }));
+    }
     const row = sum(y - Math.max(.24, dot) - .2 * L - high / 2) as number;
     // Numbers count by themselves, and so do the hidden ones: the place of one in the list would say which it is.
-    p.written.filter(m => !m.hidden).forEach((m, i) => { items.push({ id: `number${i + 1}`, kind: 'equation', at: [at(m.at), row], size: SIZE, mute: true, is: label(m.at) }); });
-    p.written.filter(m => m.hidden).forEach((m, i) => { items.push({ id: `hidden${i + 1}`, kind: 'equation', at: [at(m.at), row], size: SIZE * 1.15, name: upper(t.hidden), about: t.about[0], mute: quiet, is: { role: tools.role, is: '?' } }); });
+    const base = ready(w).written.filter(m => !m.hidden);
+    base.forEach(m => { items.push({ id: `number${m.id}`, kind: 'equation', at: [at(m.at), row], size: L, mute: true, is: label(m.at), ...(p.written.some(x => x.at === m.at) ? {} : { when: 0 }) }); });
+    p.written.filter(m => m.hidden).forEach((m, i) => { items.push({ id: `hidden${i + 1}`, kind: 'equation', at: [at(m.at), row], size: L * 1.15, name: upper(t.hidden), about: t.about[0], mute: quiet, is: { role: tools.role, is: '?' } }); });
     const live = (n: Num, digits: number): Maths => p.parts ? { over: [{ value: sum(`${n} * ${p.parts}`) }, String(p.parts)] } : { value: n, digits, group: GROUP[tools.lang] };
     jumps(w).forEach((j, n) => {
       const id = `jump${n + 1}`, [start, by, times] = [`start${n + 1}`, `by${n + 1}`, `times${n + 1}`].map(v => tools.of(v)), role = j.role ?? tools.role, h = sum(rise(`abs(${by}) * ${per}`)), most = Math.max(1, tools.most(`times${n + 1}`));
@@ -137,31 +158,31 @@ export const numberLine: Figure<LineValues> = {
         // Its end has a head, which comes down onto the line. A short jump has a small one.
         const s = sum(`min(.16, abs(${d}) * .3)`); for (const side of [-1, 1]) items.push({ id: `${id}.head${2 * i + (side + 3) / 2}`, kind: 'line', role, thin: true, mute: true, when: there, from: [sum(`${b} + ${side} * ${s}`), sum(`${y} + 1.5 * ${s} + .03`)], to: [b, sum(y + .03)] });
         // Plus has a sign of its own, and a number below zero brings its minus.
-        if (j.write) for (const back of [false, true]) if (back ? tools.least(`by${n + 1}`) < 0 : tools.most(`by${n + 1}`) > 0) items.push({ id: `${id}.${back ? 'back' : 'size'}${i + 1}`, kind: 'equation', at: [sum(`${a} + ${d} / 2`), sum(`${y} + ${h} + ${(inside[n] ? -1 : 1) * (p.parts ? 1.25 : inside[n] ? .95 : .75) * L}`)], size: SIZE, mute: true, when: sum(`min(${times} - ${i}, ${back ? '0 - ' : ''}${by})`), is: [back ? '−' : '+', live(sum(`abs(${by})`), Math.max(p.digits, digitsOf(j.by) ?? 0))] });
+        if (j.write) for (const back of [false, true]) if (back ? tools.least(`by${n + 1}`) < 0 : tools.most(`by${n + 1}`) > 0) items.push({ id: `${id}.${back ? 'back' : 'size'}${i + 1}`, kind: 'equation', at: [sum(`${a} + ${d} / 2`), sum(`${y} + ${h} + ${(inside[n] ? -1 : 1) * (p.parts ? 1.25 : inside[n] ? .95 : .75) * L}`)], size: L, mute: true, when: sum(`min(${times} - ${i}, ${back ? '0 - ' : ''}${by})`), is: [back ? '−' : '+', live(sum(`abs(${by})`), Math.max(p.digits, digitsOf(j.by) ?? 0))] });
       }
       if ([start, by, times].some(v => typeof v === 'string')) items.push(line(`${id}.handle`, [0, y], [sum(`${x(start)} + ${times} * (${by}) * ${per}`), y], { when: 0 }));
     });
     points(w).forEach((q, n) => {
       const id = `point${n + 1}`, now = tools.of(id), role = q.role ?? tools.role, name = put(t.point, { n: q.name ?? n + 1 }), here = x(now), up = (l: number) => arcs ? room - (l + .5) * tallest : y + dot + .15 + (l + .5) * tallest, digits = q.digits ?? p.digits;
       items.push({ id: `${id}.dot`, kind: 'dot', role, name, about: t.about[1], at: [here, y] });
-      if (q.name) items.push({ id: `${id}.name`, kind: 'equation', at: [here, sum(up(levels[n]))], size: SIZE, mute: true, is: { role, is: q.name } });
-      if (q.write) items.push({ id: `${id}.value`, kind: 'equation', at: [here, sum(up(levels[n] + +!!q.name))], size: SIZE, mute: true, is: { role, is: typeof now === 'number' ? p.parts ? over(now, p.parts) : text(now, tools.lang, digits) : live(now, digits) } });
+      if (q.name) items.push({ id: `${id}.name`, kind: 'equation', at: [here, sum(up(levels[n]))], size: L, mute: true, is: { role, is: q.name } });
+      if (q.write) items.push({ id: `${id}.value`, kind: 'equation', at: [here, sum(up(levels[n] + +!!q.name))], size: L, mute: true, is: { role, is: typeof now === 'number' ? p.parts ? over(now, p.parts) : text(now, tools.lang, digits) : live(now, digits) } });
       if (typeof now === 'string') items.push(line(`${id}.handle`, [here, y], [here, y], { when: 0 }));
     });
     return { size: [long, sum(y + top) as number], items };
   },
-  says(now, w, { lang, value, hushed, written: wrote }) {
-    const p = ready(w), t = WORDS[lang], say = (n: number) => p.parts && whole(n * p.parts) ? overText(n, p.parts) : text(n, lang), seen = p.written.filter(m => !m.hidden).map(m => m.at), shut = p.written.filter(m => m.hidden).map(m => m.at);
+  says(now, w, { tall, lang, value, hushed, written: wrote }) {
+    const p = ready(w, tall), t = WORDS[lang], say = (n: number) => p.parts && whole(n * p.parts) ? overText(n, p.parts) : text(n, lang), seen = p.written.filter(m => !m.hidden).map(m => m.at), shut = p.written.filter(m => m.hidden).map(m => m.at);
     /** Where something is, as anybody can see it: by the numbers that are written, and the marks from there. */
     const place = (n: number, told = false): string => {
       if (told && !shut.some(m => near(m, n)) || seen.some(m => near(m, n))) return put(t.at, { n: say(n) });
-      const a = seen.filter(m => m < n).at(-1), b = seen.find(m => m > n), k = (n - p.from) / p.gap, steps = (m: number) => Math.round(Math.abs(n - m) / p.gap);
-      if (whole(k)) { const from = a ?? b; if (from === undefined) return put(t.mark, { n: Math.round(k) + 1 }); const c = steps(from); return put((a === undefined ? t.before : t.after)[+(c > 1)], { k: c, n: say(from) }); }
-      return a !== undefined && b !== undefined ? put(t.among, { a: say(a), b: say(b) }) : a !== undefined ? put(t.past, { n: say(a) }) : b !== undefined ? put(t.short, { n: say(b) }) : put(t.marked, { a: Math.floor(k) + 1, b: Math.floor(k) + 2 });
+      const a = seen.filter(m => m < n).at(-1), b = seen.find(m => m > n), mark = (m: number) => p.drawn.findIndex(d => near(d, m)), k = mark(n), next = p.drawn.findIndex(d => d > n), steps = (m: number) => Math.abs(k - mark(m));
+      if (k >= 0) { const from = a ?? b; if (from === undefined) return put(t.mark, { n: k + 1 }); const c = steps(from); return put((a === undefined ? t.before : t.after)[+(c > 1)], { k: c, n: say(from) }); }
+      return a !== undefined && b !== undefined ? put(t.among, { a: say(a), b: say(b) }) : a !== undefined ? put(t.past, { n: say(a) }) : b !== undefined ? put(t.short, { n: say(b) }) : put(t.marked, { a: next, b: next + 1 });
     };
     const ends = [p.from, p.to].every(n => seen.some(m => near(m, n))), step = seen.length > 1 ? seen[1] - seen[0] : 0, even = !shut.length && seen.length > 8 && seen.every((n, i) => !i || near(n - seen[i - 1], step));
     const list = even ? put(t.steps, { a: say(seen[0]), b: say(seen[1]), n: say(seen.at(-1)!) }) : p.written.map(m => m.hidden ? t.hidden : say(m.at)).join(p.parts || lang === 'en' ? ', ' : '; ');
-    const out = [ends ? put(t.ends, { a: say(p.from), b: say(p.to) }) : t.line, put(t.marks, { n: p.count + 1 }), ...(value ? [put(t.every, { n: say(p.gap) })] : []), p.written.length ? put(t.wrote, { n: list }) : t.none];
+    const out = [ends ? put(t.ends, { a: say(p.from), b: say(p.to) }) : t.line, put(t.marks, { n: p.drawn.length }), ...(p.every > 1 ? [t.fewer] : []), ...(value ? [put(t.every, { n: say(p.gap * p.every) })] : []), p.written.length ? put(t.wrote, { n: list }) : t.none];
     shut.forEach(n => out.push(`${upper(t.hidden)}: ${place(n)}.`));
     points(w).forEach((q, n) => { const id = `point${n + 1}`, name = put(t.point, { n: q.name ?? n + 1 }); out.push(hushed.has(id) ? `${name}.` : `${name}: ${place(now[id], value || !!q.write && wrote)}.`); });
     jumps(w).forEach((j, n) => {

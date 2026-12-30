@@ -12,7 +12,7 @@ export interface ClockValues {
   /** 24 adds the hours from 13 to 24 inside the others. With this, or with the minutes, there is room for three clocks, and with both for one. */ hours?: 12 | 24;
   /** Writes the minutes, 5 to 60, round the outside. */ minutes?: boolean;
   /** Writes the time below, as 7:25, or 19:25 with "hours": 24. It is the piece called value, so a step can show it later. */ write?: boolean;
-  /** Another colour for each hand. */ colours?: { long?: string; short?: string };
+  /** A colour for each hand. Left out, the short one has the colour of the clock, and the long one the second colour of the style. */ colours?: { long?: string; short?: string };
 }
 export interface ClockItem extends FigureBase { /** A clock face with two hands that go together. */ figure: 'clock'; with: ClockValues }
 
@@ -91,7 +91,7 @@ export const clock: Figure<ClockValues> = {
       }
       if (time === undefined) return;
       const now = tools.of(`time${r + 1}`), tip = (far: number, round: number): [Num, Num] => [sum(`${x} + ${far} * sin(2 * pi * ${now} / ${round})`), sum(`${y} + ${far} * cos(2 * pi * ${now} / ${round})`)], hands: [string, string, string, string, number, number, string | undefined][] = [['short', 'handle2', t.short, t.about[1], face.short, 720, w.colours?.short], ['long', 'handle', t.long, t.about[0], face.long, 60, w.colours?.long]];
-      for (const [id, , called, about, far, round, role] of hands) items.push({ id: name(id), kind: 'line', role: role ?? tools.role, thick: id === 'short', name: title(called), about, from: [x, y], to: tip(far, round) });
+      for (const [id, , called, about, far, round, role] of hands) items.push({ id: name(id), kind: 'line', role: role ?? (id === 'long' ? tools.second : tools.role), thick: id === 'short', name: title(called), about, from: [x, y], to: tip(far, round) });
       items.push({ id: name('middle'), kind: 'dot', role: tools.role, mute: true, at: [x, y] });
       for (const [, id, called, , far, round] of hands) items.push({ id: name(id), kind: 'line', role: tools.role, mute: true, when: 0, name: title(called), from: [x, y], to: tip(far, round) });
       if (w.write) {
@@ -106,10 +106,11 @@ export const clock: Figure<ClockValues> = {
     return all.map((_, r) => {
       const id = `time${r + 1}`, out = [w.compare ? `${put(t.both, r + 1)}.` : t.clock], quiet = hushed.has(id);
       const at = Math.round(now[id]) % DAY, m = at % 60, h = Math.floor(at / 60), mark = twelve(Math.floor(m / 5)), hour = twelve(h), past = m % 5;
+      // A quiet slider keeps all of it: where the hands point is the time, for whoever can read a clock.
+      if (quiet) return out.join(' ');
       out.push(past ? put(past === 1 ? t.one : t.after, mark, past) : put(t.at[0], mark), m ? put(t.among, hour, twelve(h + 1)) : put(t.at[1], hour));
-      // Where the hands are is what there is to see, so whoever turns them hears it too. A quiet slider keeps what that means.
-      if (value && !quiet) out.push(t.is(hour, twelve(h + 1), m), ...(w.hours === 24 ? [put(t.day, timeOf(at))] : []));
-      if (written && !quiet) out.push(put(t.wrote, w.hours === 24 ? timeOf(at) : `${hour}:${String(m).padStart(2, '0')}`));
+      if (value) out.push(t.is(hour, twelve(h + 1), m), ...(w.hours === 24 ? [put(t.day, timeOf(at))] : []));
+      if (written) out.push(put(t.wrote, w.hours === 24 ? timeOf(at) : `${hour}:${String(m).padStart(2, '0')}`));
       return out.join(' ');
     }).join(' ');
   },

@@ -69,7 +69,9 @@ test('it says where each hand points and never the time, unless it is asked to',
 });
 
 test('a slider that is quiet keeps the time quiet, and one that is not can write it as a time', () => {
-  assert.equal(alt(turned(445, { quiet: true }, {}, { tells: 'value' })), 'A clock. The long hand points at the 5. The short hand is between the 7 and the 8.'); assert.deepEqual(kit.checkScene(turned(445, { quiet: true })), []); says(turned(445, { quiet: true }, { write: true }), /c\.value writes t/);
+  assert.equal(alt(turned(445, { quiet: true }, {}, { tells: 'value' })), 'A clock.'); assert.deepEqual(kit.checkScene(turned(445, { quiet: true })), []);
+  assert.equal(alt(board({ compare: ['3:00', 't'] }, {}, { values: { t: 60 }, dials: { t: { name: 'Time', with: 'c', from: 0, to: 1440, step: 5, quiet: true, say: ['Turn it.'] } } })), 'Clock 1. The long hand points at the 12. The short hand points at the 3. Clock 2.');
+  says(turned(445, { quiet: true }, { write: true }), /c\.value writes t/);
   assert.match(live(turned(445, { as: 'time' })), /aria-label="Time: Long hand"[^>]*aria-valuetext="7:25"/); assert.match(live(turned(445, { as: 'time' })), /aria-label="Time: Short hand"/);
 });
 
@@ -83,4 +85,10 @@ test('a step turns the hands without a jump, and shows the time later', () => {
   const s = board({ time: 't', write: true }, {}, { values: { t: 700 }, steps: [{ name: 'One', say: ['Look.'], hide: ['c.value'] }, { name: 'Two', set: { t: 750 } }, { name: 'Three', show: ['c.value'] }] }), film = kit.sceneFilm(s);
   assert.deepEqual(kit.checkScene(s), []); assert.doesNotMatch(film.frame(film.beats[1].rest, false), /Written/); assert.match(film.frame(film.beats[2].rest, false), /Written: 12:30/);
   for (let t = 0; t <= film.end; t += .1) assert.doesNotMatch(film.frame(t, false), /NaN|Infinity/);
+});
+
+test('the hands have two colours, so that both can be seen at 12', () => {
+  const drawn = (s: object, k: any) => [...new Set([...live(s, {}, false, k).matchAll(/var\(--(main|choice|heat|water|done)\)/g)].map(m => m[1]))].sort();
+  assert.deepEqual([drawn(board({ time: '12:00' }), kit), drawn(board({ time: '12:00' }), pencil)], [['choice', 'main'], ['heat', 'water']]);
+  assert.deepEqual(drawn(board({ time: '12:00', colours: { long: 'main' } }), kit), ['main']); assert.deepEqual(drawn(board({ time: '12:00' }, { role: 'choice' }), kit), ['choice', 'main'], 'the other one, if the clock has the second');
 });
