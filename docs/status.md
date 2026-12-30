@@ -12,13 +12,13 @@
 - **Finished files** go to a folder, or to a bucket of S3, Google or Azure, which several servers can share. [How](runbooks/finished-files.md).
 - **The catalogue**: `nabu catalogue` opens a page to look at every workspace, with its projects, kits and styles. It only reads. [How](runbooks/run-a-server.md#look-at-what-is-in-it).
 - **Boards a viewer can move**: a slider can take hold of a dot or the tip of a line in the picture, for a point on a number line or a hand that turns, with the mouse, a finger or the keys. See `projects/hands-on`. A slider can also be a switch with two states, or quiet: then its number is neither written nor spoken.
-- **Parts on a board**: a drawing of the style or a kit, which can follow a value: a hand that turns, or counters that grow in number. Everyday has two clock hands and a ten frame. [Why](decisions/0022-values-drive-parts.md).
+- **Parts on a board**: a drawing of the style or a kit, which can follow a value: a hand that turns, or counters that grow in number. Everyday has the face of a clock, its two hands and a ten frame. [Why](decisions/0022-values-drive-parts.md).
 - **Solids in a space**, side by side, that fold and turn with a value. [Why](decisions/0023-flat-sides.md).
 - **Photos on a board**, written out in the file, with whose they are below. Lines and circles can point at them. [Why](decisions/0024-photos.md).
 - **Choosing on a board**: items can be marked `choosable`, so that a page can ask which of some of them a viewer picks.
 - **The player**, to show materials in any web page.
 - **Two styles**: Clean, which the kits and the examples start from, and Sketchbook, a pencil.
-- **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software, Business and Home energy come with Nabu, 66 drawings in six languages. A kit can also bring [backgrounds](decisions/0016-backgrounds.md).
+- **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software, Business, Home energy and Euros come with Nabu, 81 drawings in six languages. A clock face and money have [numbers inside](decisions/0025-numbers-in-a-part.md), as lines. A kit can also bring [backgrounds](decisions/0016-backgrounds.md).
 - **Extensions**: a server can have more kits, styles, kinds of document, exports and rules, from anybody, without changing Nabu. Their code runs inside it, in a closed page. [How](runbooks/make-an-extension.md).
 - **A library**, for programs that put scenes in pages of their own: `npm run library`. Not published.
 - **A design system for kits and styles**, drawn by Nabu with its own kits: [design](../design/README.md).

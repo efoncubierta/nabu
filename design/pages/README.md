@@ -7,7 +7,7 @@ Nabu turns a description into diagrams, boards, slides and video. What they look
 - A **part** is one small drawing with a name and a meaning, such as a server.
 - A **scene** puts parts in their places and shows them in steps. It never says how they look.
 
-Every picture here is drawn by Nabu, with the style called Clean and the four kits that come with it: Everyday, Software, Business and Home energy. They are the example, and not the rule: another style has other colours and another pen. What holds for all of them is in [what we keep to](principles.md).
+Every picture here is drawn by Nabu, with the style called Clean and the five kits that come with it: Everyday, Software, Business, Home energy and Euros. They are the example, and not the rule: another style has other colours and another pen. What holds for all of them is in [what we keep to](principles.md).
 
 ## To make a kit
 
@@ -39,7 +39,7 @@ An agent does the same with `describe_style`, `check`, `render` and `write`.
 - **Use all the room.** The box goes from -74 to 74 across and from -52 to 50 down. A part stands on y 50. In a scene all parts have the same scale, so the box is what they share, and not their real size: a washing machine may be as tall as a car.
 - **Overlap a little.** Pieces that only touch look broken with a pen that shakes.
 - **Let it follow a value if that is its job**: a hand that turns, or counters that grow in number. See Values. A part that means the same however much there is of it takes none.
-- **No letters or numbers inside.** The name goes below, and it has to change with the language.
+- **No letters or numbers inside.** The name goes below, and it has to change with the language. The exception is a number that makes the thing what it is, such as on a clock or a coin: draw it as lines, as `clock-face` and `euro-2` do.
 - **Outlines come by themselves**, in `outline`. Don't draw them.
 - **One look for a whole kit.** The same amount of detail in all its parts, and things that belong together from the same side.
 

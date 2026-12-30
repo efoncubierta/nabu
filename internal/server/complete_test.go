@@ -105,7 +105,7 @@ func TestACompleteRequestNeedsNoStore(t *testing.T) {
 			t.Errorf("%s without a store: %v", name, err)
 		}
 	}
-	if kits, err := c.Kits(ctx); err != nil || len(kits) != 4 {
+	if kits, err := c.Kits(ctx); err != nil || len(kits) != 5 {
 		t.Errorf("the kits that are installed: %v %v", kits, err)
 	}
 	if r, err := http.Get(h.URL + "/healthz"); err != nil || r.StatusCode != 200 {

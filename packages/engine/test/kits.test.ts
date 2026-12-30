@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join as path } from 'node:path';
 import { root } from '../../../tools/lib.ts';
+import { face, money } from '../../../tools/figures.ts';
 import { open } from '../../../tools/open.ts';
 import { loadProject } from '../../../tools/project.ts';
 import { type OwnKit, art, dress, dye, join, kitProblems, lookalikes, misfit, tip } from '../src/kits.ts';
@@ -21,6 +22,14 @@ for (const file of readdirSync(path(root, 'kits'))) test(`the starter ${file} ha
   for (const l of others) { const t = k.words![l]; assert.ok(t.title && t.about, l); for (const what of ['parts', 'colours', 'sections'] as const) assert.deepEqual(Object.keys(t[what] ?? {}).sort(), Object.keys(k[what] ?? {}).sort(), `${l} ${what}`); }
 });
 
+test('a clock and money have their numbers as lines, all different, and the hands fit the face', () => {
+  const shapes = (k: string, id: string) => json(`kits/${k}.json`).parts[id].shapes, day = (id: string) => shapes('everyday', id);
+  assert.deepEqual(day('clock-face'), face); for (const [id, p] of Object.entries(money)) assert.deepEqual(shapes('euros', id), p.shapes, id); assert.deepEqual(Object.keys(money), Object.keys(json('kits/euros.json').parts));
+  assert.equal(face.flatMap((s: any) => s.thin ? s.points : []).filter(([x, y]: number[]) => Math.hypot(x!, y!) < 48).length, 60, 'a mark for each minute');
+  // Without colour, and at the same size, no two are the same drawing.
+  const plain = Object.values(money).map(p => JSON.stringify(p.shapes.filter(s => s.kind === 'line').map(s => s.kind === 'line' && s.points.map(q => q.map(n => Math.round(n)))))); assert.equal(new Set(plain).size, plain.length);
+  const reach = (id: string) => Math.hypot(...tip({ takes: { angle: { from: 0, to: 360 } }, shapes: day(id) }, { angle: 0 })!); assert.ok(.85 * reach('minute-hand') < 45 && .85 * reach('minute-hand') > 42, 'the long hand ends just before the marks'); assert.ok(.5 * reach('hour-hand') < 31, 'the short one ends before the numbers');
+});
 for (const pack of readdirSync(path(root, 'packs'))) test(`the style ${pack} speaks every language`, async () => {
   const words = json(`packs/${pack}/words.json`), { kit: { style } } = await import(path(root, `packs/${pack}/src/kit.js`));
   for (const l of others) { assert.deepEqual(Object.keys(words[l].parts).sort(), Object.keys(style.parts).sort()); assert.deepEqual(Object.keys(words[l].arrows).sort(), Object.keys(style.arrows).sort()); for (const [id, p] of Object.entries<any>(words[l].parts)) assert.ok(p.name && p.use, `${l} ${id}`); }

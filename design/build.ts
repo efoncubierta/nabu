@@ -9,7 +9,7 @@ import { kit as raw } from '../packs/clean/src/kit.js';
 import { kit as pencil } from '../packs/sketchbook/src/kit.js';
 
 const root = join(import.meta.dirname, '..'), text = (f: string) => readFileSync(join(root, f), 'utf8');
-export const kits: OwnKit[] = ['everyday', 'software', 'business', 'home-energy'].map(k => JSON.parse(text(`kits/${k}.json`))), kit = together(kits)!;
+export const kits: OwnKit[] = ['everyday', 'software', 'business', 'home-energy', 'euros'].map(k => JSON.parse(text(`kits/${k}.json`))), kit = together(kits)!;
 const scene: AnyScene = JSON.parse(text('projects/how-it-works/scenes/one-description.json'));
 const parts = kit.parts!, base = structuredClone(parts), style = raw.style;
 
