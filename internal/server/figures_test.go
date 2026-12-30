@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -83,10 +84,13 @@ func TestAProjectAsksForASet(t *testing.T) {
 	for look, wants := range map[string][2]bool{"clean": {false, true}, "clean,maths": {true, false}} { // what it has, and what it could have
 		b, err := c.Describe(ctx, api.StyleRequest{Style: look, For: "board"})
 		var s struct {
-			How           string
-			Figures, Sets []any
+			How     string
+			Figures []any
+			Sets    []struct{ Set string }
 		}
-		if json.Unmarshal(b, &s); err != nil || len(s.Figures) > 0 != wants[0] || strings.Contains(s.How, "f.row2") != wants[0] || len(s.Sets) > 0 && !wants[1] {
+		json.Unmarshal(b, &s)
+		offers := slices.ContainsFunc(s.Sets, func(o struct{ Set string }) bool { return o.Set == "maths" }) // never one that is there already
+		if err != nil || len(s.Figures) > 0 != wants[0] || strings.Contains(s.How, "f.row2") != wants[0] || offers != wants[1] {
 			t.Errorf("%s: %+v %v", look, s, err)
 		}
 		if f, err := c.Schema(ctx, look, "board"); err != nil || strings.Contains(string(f), `"const":"fraction"`) != wants[0] {
