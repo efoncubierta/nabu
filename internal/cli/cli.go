@@ -19,6 +19,7 @@ import (
 	"github.com/efoncubierta/nabu/api"
 	"github.com/efoncubierta/nabu/internal/local"
 	"github.com/efoncubierta/nabu/internal/mcpserver"
+	"github.com/efoncubierta/nabu/internal/pictures"
 )
 
 const help = `nabu: explain things with pictures, step by step, from a scene in JSON.
@@ -310,7 +311,7 @@ func (c *command) with(f *flag.FlagSet, w *api.Which) {
 	c.files(f, "use", &w.Uses, "file of a document that this one uses, such as a scene of a deck; more than once for more")
 }
 
-// file reads a file with JSON.
+// file reads a file with JSON. The pictures that a deck names are read with it.
 func (c *command) file(path string) (json.RawMessage, error) {
 	var b []byte
 	var err error
@@ -329,6 +330,13 @@ func (c *command) file(path string) (json.RawMessage, error) {
 			err = fmt.Errorf("%w, in line %d", err, 1+strings.Count(string(b[:min(int(at.Offset), len(b))]), "\n"))
 		}
 		return nil, usage{fmt.Errorf("%s is not JSON: %w", path, err)}
+	}
+	folder := ""
+	if path != "-" {
+		folder = filepath.Dir(path)
+	}
+	if b, err = pictures.Inline(b, folder); err != nil {
+		return nil, usage{err}
 	}
 	return b, nil
 }

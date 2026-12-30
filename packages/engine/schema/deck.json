@@ -219,6 +219,12 @@
     "id": {
      "type": "string"
     },
+    "pictures": {
+     "additionalProperties": {
+      "$ref": "#/definitions/Picture"
+     },
+     "type": "object"
+    },
     "sign": {
      "type": "string"
     },
@@ -245,6 +251,9 @@
        },
        {
         "$ref": "#/definitions/CardsSlide%3Cstring%3E"
+       },
+       {
+        "$ref": "#/definitions/PictureSlide"
        }
       ]
      },
@@ -263,6 +272,15 @@
   },
   "DeckFile": {
    "$ref": "#/definitions/Deck%3Cstring%3E"
+  },
+  "Frame": {
+   "description": "What a picture is shown in: the window of a program, a phone, or nothing.",
+   "enum": [
+    "none",
+    "window",
+    "phone"
+   ],
+   "type": "string"
   },
   "Motion": {
    "description": "How something appears, and leaves the same way back: fade where it is, slide in from the side, grow from small, or be drawn line by line.",
@@ -341,6 +359,129 @@
    "required": [
     "name",
     "text"
+   ],
+   "type": "object"
+  },
+  "Picture": {
+   "additionalProperties": false,
+   "description": "A photo or a screenshot that a deck shows. It is kept once, and any slide can name it.",
+   "properties": {
+    "alt": {
+     "description": "What it shows, for whoever can't see it.",
+     "type": "string"
+    },
+    "by": {
+     "description": "Whose it is and under which licence, which is written beside it.",
+     "type": "string"
+    },
+    "data": {
+     "description": "The picture itself, written out: data:image/jpeg;base64, and then its data. Also png and webp. Never an address, because a deck is whole by itself.",
+     "type": "string"
+    },
+    "file": {
+     "description": "The name of a file beside the deck. The command reads it, makes it smaller and writes it out in data, w and h.",
+     "type": "string"
+    },
+    "h": {
+     "type": "number"
+    },
+    "own": {
+     "description": "True if it is the author's, and nobody has to be named.",
+     "type": "boolean"
+    },
+    "w": {
+     "description": "Its size in dots. The longest side has 2,000 at most.",
+     "type": "number"
+    }
+   },
+   "required": [
+    "alt"
+   ],
+   "type": "object"
+  },
+  "PictureSlide": {
+   "additionalProperties": false,
+   "description": "A photo or a screenshot. First all of it, and then one mark at a time.",
+   "properties": {
+    "change": {
+     "$ref": "#/definitions/Change"
+    },
+    "frame": {
+     "$ref": "#/definitions/Frame",
+     "description": "For a screenshot: the window of a program, or a phone."
+    },
+    "layout": {
+     "const": "picture",
+     "type": "string"
+    },
+    "marks": {
+     "description": "What to look at, and what to say about it. at is a box: how far from the left and from the top, how wide and how high, each from 0 to 1.",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "at": {
+        "items": [
+         {
+          "title": "x",
+          "type": "number"
+         },
+         {
+          "title": "y",
+          "type": "number"
+         },
+         {
+          "title": "w",
+          "type": "number"
+         },
+         {
+          "title": "h",
+          "type": "number"
+         }
+        ],
+        "maxItems": 4,
+        "minItems": 4,
+        "type": "array"
+       },
+       "say": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "at",
+       "say"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "motion": {
+     "$ref": "#/definitions/Motion"
+    },
+    "notes": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     ]
+    },
+    "picture": {
+     "description": "One of the pictures of the deck.",
+     "type": "string"
+    },
+    "title": {
+     "description": "Without a title, and without marks, it goes to the edges if that doesn't cut much off.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "layout",
+    "picture"
    ],
    "type": "object"
   },
@@ -459,6 +600,10 @@
     },
     "part": {
      "description": "The part to draw beside the words.",
+     "type": "string"
+    },
+    "picture": {
+     "description": "One of the pictures of the deck, behind the words. Not with points, and not with a part.",
      "type": "string"
     },
     "points": {

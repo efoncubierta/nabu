@@ -1,7 +1,7 @@
 import { type Change, between } from './change.ts';
 import type { Show } from './deck.ts';
 import { drags, keyed, sliders } from './dials.ts';
-import type { DialState, Thing } from './player.ts';
+import { type DialState, type Thing, redraw } from './player.ts';
 
 export const SLIDE_WORDS = { back: 'Back', forward: 'Next', slide: 'Slide', full: 'Full screen', notes: 'Notes', none: 'No notes here.', coming: 'Next', last: 'That was the last one.', clock: 'Time', reset: 'Restart the clock', speaker: 'Speaker view', theme: 'Light or dark' };
 export type SlideWords = typeof SLIDE_WORDS;
@@ -68,9 +68,9 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
   const tell = (name: string, detail: object) => el.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
 
   const draw = () => {
-    if (swap) { screen.innerHTML = between(swap.from, swap.to, swap.how, swap.at / swap.time, swap.back); return; }
+    if (swap) { redraw(screen, between(swap.from, swap.to, swap.how, swap.at / swap.time, swap.back)); return; }
     const { film } = now(), held = on ? undefined : markOf(page().activeElement);
-    screen.innerHTML = film.frame(t, tall, on || !(film.thing || values) ? undefined : { chosen: chosen?.id, values });
+    redraw(screen, film.frame(t, tall, on || !(film.thing || values) ? undefined : { chosen: chosen?.id, values }));
     if (film.dials) turned?.(film.dials(t, { values }, tall));
     if (held) [...screen.querySelectorAll<SVGElement>('[tabindex]')].find(n => markOf(n) === held)?.focus({ preventScroll: true });
   };

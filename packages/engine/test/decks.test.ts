@@ -1,5 +1,6 @@
 // What a deck does beyond its words: how one slide takes the place of another, scenes that fill a slide, pictures, and the newer layouts.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { kit as clean } from '../../../packs/clean/src/kit.js';
 import { kit as sketchbook } from '../../../packs/sketchbook/src/kit.js';
@@ -7,9 +8,11 @@ import { root } from '../../../tools/lib.ts';
 import { open } from '../../../tools/open.ts';
 import { loadProject } from '../../../tools/project.ts';
 import { connect } from '../src/index.ts';
+import { wide } from '../src/boxes.ts';
 import { CHANGES, between } from '../src/change.ts';
 import { decks } from '../src/deck.ts';
 import { counted, layouts } from '../src/layouts.ts';
+import { WASH } from '../src/picture.ts';
 import type { Style } from '../src/style.ts';
 
 const STYLES = [clean, sketchbook].map(k => k.style as Style), make = (style = STYLES[0]!, films = {}) => decks(style, films), deck = (slides: object[], more: object = {}): any => ({ id: 'test', title: 'A test', slides, ...more });
@@ -84,4 +87,42 @@ test('a number counts up to what is written, with its marks where they were', ()
 test('a style can draw a layout its own way, and one that knows nothing of them still works', () => {
   const own = { ...STYLES[0]!, more: { quote: (o: { tall: boolean }) => ({ ...layouts(STYLES[0]!).quote(o), art: '<g id="mine"/>' }) } } as Style; assert.match(make(own).show(deck([fresh(3, 'quote')])).slides[0]!.film.frame(9, false), /id="mine"/);
   const bare = { ...STYLES[0]!, board: { ...STYLES[0]!.board, part: undefined } } as Style; make(bare).show(deck([{ layout: 'cards', title: 'x', cards: [{ name: 'a', part: 'note' }, { name: 'b' }] }])).slides[0]!.film.frame(9, true);
+});
+
+const DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', shot = (more: object = {}) => ({ data: DOT, w: 1600, h: 1000, alt: 'A screen', own: true, ...more }), book = (more: object = {}) => ({ pictures: { it: shot(more) } });
+const said = (slides: object[], more: object) => make().checkDeck(deck(slides, more)).join('\n'), alone = { layout: 'picture', picture: 'it' };
+test('a picture is written out in the deck, says what it shows and whose it is, and is not too heavy', () => {
+  assert.equal(said([alone], book()), ''); assert.match(said([alone], {}), /no picture called it/); assert.match(said([{ ...alone, picture: 'toString' }], book()), /no picture called toString/);
+  for (const data of ['https://x.org/a.png', 'data:image/svg+xml;base64,AAAA', 'data:image/png;base64,"><script>']) assert.match(said([alone], book({ data })), /JPEG, PNG or WebP/);
+  assert.match(said([alone], book({ data: undefined, file: 'a.png' })), /still a file, a.png/); assert.match(said([alone], book({ alt: ' ' })), /needs alt/); assert.match(said([alone], book({ own: false })), /whose it is/); assert.equal(said([alone], book({ own: undefined, by: 'NASA, public domain' })), '');
+  assert.match(said([alone], book({ w: 2400 })), /2000 are the most/); assert.match(said([alone], book({ h: undefined })), /size in dots/); assert.match(said([alone], book({ data: `data:image/png;base64,${'A'.repeat(6_000_000)}` })), /too heavy together.*it \(6000022\)/);
+  assert.match(said([{ layout: 'title', title: 'x', picture: 'it', part: 'note' }], book()), /not both/); assert.match(said([{ layout: 'points', title: 'x', points: ['a'], picture: 'it' }], book()), /points are not read well/); assert.match(said([{ ...alone, frame: 'tv' }], book()), /no frame called tv/);
+});
+/** Where a picture is on the slide, and what is seen of it. */
+const shown = (svg: string) => { const m = svg.match(/<svg x="(\S+)" y="(\S+)" width="(\S+)" height="(\S+)" viewBox="(\S+) (\S+) (\S+) (\S+)"/)!.slice(1).map(Number) as number[]; return { at: m.slice(0, 4), seen: m.slice(4) }; };
+test('a picture keeps its proportions, and stays on the slide with its title and its frame', () => {
+  for (const [w, h] of [[1600, 1000], [1000, 2000], [2000, 400], [1000, 1000]]) for (const frame of [undefined, 'window', 'phone']) for (const title of [undefined, 'A title']) for (const tall of [false, true]) {
+    const { film, name } = make().show(deck([{ ...alone, frame, title }], book({ w, h }))).slides[0]!, f = film.frame(9, tall), { at, seen } = shown(f), [x, y, W, H] = at as [number, number, number, number], [SW, SH] = tall ? [720, 960] : [1280, 720]; assert.equal(name, title ?? 'A screen');
+    assert.ok(Math.abs(W / H - seen[2]! / seen[3]!) < .02, 'nothing is stretched'); assert.ok(x >= 0 && y >= 0 && x + W <= SW! + .1 && y + H <= SH! + .1); if (title) assert.ok(y - (frame === 'window' ? 36 : frame ? 23 : 0) > 125, `${y} is over the title`);
+    assert.match(f, title ? /aria-label="A title. A screen"/ : /aria-label="A screen"/);
+  }
+});
+test('marks come one at a time, with their words beside the picture and never over it', () => {
+  const marks = [{ at: [.1, .1, .2, .1], say: 'Here it starts to go wrong, a little after noon' }, { at: [.7, .8, .3, .2], say: 'And here it ends' }], of = (m: object[]) => [{ ...alone, title: 'A screen', marks: m, notes: ['a', 'b', 'c'].slice(0, m.length + 1) }];
+  const { film, stops, notes } = make().show(deck(of(marks), book())).slides[0]!; assert.deepEqual([stops.length, notes], [3, ['a', 'b', 'c']]); assert.match(said([{ ...of(marks)[0], notes: ['a'] }], book()), /3 stops and 1 notes/);
+  for (const tall of [false, true]) stops.forEach(n => {
+    const f = film.frame(film.beats[n]!.rest, tall), { at, seen } = shown(f), [x, y, w, h] = at as [number, number, number, number], say = wordsAt(f).filter(t => t.px >= 28 && t.y > 170); assert.equal(say.length > 0, n > 0); assert.equal(/fill-rule="evenodd"/.test(f), n > 0);
+    for (const t of say) assert.ok(tall ? t.y - t.px > y + h : t.x > x + w, `${t.says} lies on the picture`);
+    if (n) { const [mx, my, mw, mh] = marks[n - 1]!.at as [number, number, number, number]; assert.ok(seen[0]! <= mx * 1600 + 1 && seen[1]! <= my * 1000 + 1 && seen[0]! + seen[2]! >= (mx + mw) * 1600 - 1 && seen[1]! + seen[3]! >= (my + mh) * 1000 - 1, 'the mark is in sight'); assert.ok(seen[2]! < 1600); }
+  });
+  for (const at of [[.9, 0, .2, .1], [0, 0, 0, .1], [-.1, 0, .2, .1], [0, 0, 1], ['a', 0, 1, 1]]) assert.match(said(of([{ at, say: 'x' }]), book()), /mark 1 is not inside/);
+  assert.match(said(of([{ at: [0, 0, 1, 1], say: 'word '.repeat(80) }]), book()), /what is said about mark 1 in the wide version is too long/);
+});
+test('words over a picture can be read, on a white one and on a black one', async () => {
+  const lum = (c: number[]) => { const [r, g, b] = c.map(n => { const s = n / 255; return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4; }) as [number, number, number]; return .2126 * r + .7152 * g + .0722 * b; }, hex = (s: string) => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+  for (const pack of ['clean', 'sketchbook']) { 
+    for (const theme of ['light', 'dark']) { const text = await readFile(`${root}/packs/${pack}/tokens.json`, 'utf8'), of = (name: string) => hex(new RegExp(`"name": "${name}",[^}]*?"${theme}": "(#[0-9a-fA-F]{6})"`).exec(text)![1]!), ink = lum(of('ink')), bg = of('bg');
+      for (const under of [0, 255]) for (const wash of [WASH, .9]) { const back = lum(bg.map(c => c * wash + under * (1 - wash))), ratio = (Math.max(ink, back) + .05) / (Math.min(ink, back) + .05); assert.ok(ratio >= 4.5, `${pack} ${theme} on ${under}: ${ratio}`); } } }
+  for (const [i, style] of STYLES.entries()) for (const layout of ['title', 'section', 'statement', 'close']) { const s = { layout, title: 'Some words that go on', text: 'And then a few more, to see where they end when there are many of them', picture: 'it' }, d = deck([s], book({ by: 'Somebody, CC BY 4.0' })); if (make(style).checkDeck(d).length) assert.fail(make(style).checkDeck(d).join());
+    for (const tall of [false, true]) { const f = make(style).show(d).slides[0]!.film.frame(9, tall); assert.match(f, /url\(#nabu-wash-/); for (const w of wordsAt(f).filter(w => !w.says.startsWith('Somebody'))) assert.ok(tall ? w.y <= 595 : w.x + wide(w.says, w.px, style.letters.name) < 819, `${i} ${layout}: ${w.says}`); } }
 });

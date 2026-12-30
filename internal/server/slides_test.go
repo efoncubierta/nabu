@@ -1,15 +1,20 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/efoncubierta/nabu/api"
 	"github.com/efoncubierta/nabu/internal/chrome"
+	"github.com/efoncubierta/nabu/internal/cli"
 )
 
 // talking makes the slides of a deck, opens them as somebody would who got the file, and gives what runs a script there. The script has press, for a key, wait, until and seen, which is what the slide shows.
@@ -80,5 +85,49 @@ func TestSlidesWithoutAChange(t *testing.T) {
 	var ok bool
 	if run(`press('ArrowRight');for(let n=0;n<20;n++){if(/>One</.test(seen()))return false;await wait(10)}return true`, &ok); !ok {
 		t.Error("the slide before is still there")
+	}
+}
+
+// A deck names files beside it, and what comes out of the command is one page with them in it.
+func TestSlidesWithPicturesFromFiles(t *testing.T) {
+	if _, err := chrome.Find(""); err != nil {
+		t.Skip("needs Google Chrome")
+	}
+	h, _ := start(t)
+	t.Setenv("NABU_URL", h.URL)
+	t.Setenv("NABU_TOKEN", token)
+	t.Setenv("NABU_WORKSPACE", "mine")
+	folder := t.TempDir()
+	m := image.NewGray(image.Rect(0, 0, 80, 60))
+	var b bytes.Buffer
+	if err := png.Encode(&b, m); err != nil {
+		t.Fatal(err)
+	}
+	talk := filepath.Join(folder, "talk.json")
+	write := func(file string) {
+		deck := `{"id":"talk","title":"Talk","pictures":{"it":{"file":"` + file + `","alt":"Black","own":true}},"slides":[{"layout":"picture","picture":"it"}]}`
+		if os.WriteFile(filepath.Join(folder, "it.png"), b.Bytes(), 0o600) != nil || os.WriteFile(talk, []byte(deck), 0o600) != nil {
+			t.Fatal("no files")
+		}
+	}
+	run := func(args ...string) (int, string) {
+		var out, errs bytes.Buffer
+		code := cli.Run(t.Context(), "test", args, strings.NewReader(""), &out, &errs)
+		return code, out.String() + errs.String()
+	}
+	write("it.png")
+	if code, said := run("check", "-style", "clean", talk); code != 0 {
+		t.Errorf("check: %d %s", code, said)
+	}
+	if code, said := run("make", "-style", "clean", "-o", folder, "slides", talk); code != 0 {
+		t.Errorf("make: %d %s", code, said)
+	}
+	page, err := os.ReadFile(filepath.Join(folder, "talk.html"))
+	if err != nil || !bytes.Contains(page, []byte("data:image/png;base64,")) || bytes.Contains(page, []byte("it.png")) {
+		t.Errorf("the page has no picture in it: %v", err)
+	}
+	write("../it.png")
+	if code, said := run("check", "-style", "clean", talk); code == 0 || !strings.Contains(said, "not in the folder of the deck") {
+		t.Errorf("a file of another folder: %d %s", code, said)
 	}
 }

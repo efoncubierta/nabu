@@ -8,6 +8,10 @@ A deck is a talk: slides that play a scene of the project one step at a time, or
 - `number` shows one large number, with what it means as its title. Write it with its sign and its unit. It counts up as it arrives. One in a talk is remembered, and five are not.
 - `quote` shows what somebody said, as its title and without quotation marks, and `by` says who. Only quote what you can point to.
 - `cards` shows two to four things side by side, each with a `name`, and a `text` and a `part` if they help. They arrive one at a time.
+- `picture` shows a photo or a screenshot. Put it in `pictures` of the deck, by a name: `{ "file": "graph.png", "alt": "what it shows", "own": true }`, or `by` with whose it is and its licence instead of `own`. The file has to be in the folder of the deck, in JPEG, PNG or WebP: the command, and the MCP server on your computer, read it, make it smaller and write it out in the deck. Nothing is fetched from an address.
+  - Alone it goes to the edges. With a `title` it goes below it. `frame` puts a screenshot in a `window` or a `phone`.
+  - `marks` point at one thing after another: `{ "at": [0.5, 0.3, 0.2, 0.1], "say": "It starts here." }`. `at` is how far from the left and from the top, how wide and how high, each from 0 to 1. The first stop shows all of the picture. Then it comes nearer, the rest gets darker, and the words are beside it. Look at a render: a box that you guessed is often a little off.
+  - `picture` on `title`, `section`, `statement` or `close` lies behind the words, and the colour of the page over it keeps them readable. Pick one that is calm on the left, where the words are.
 - `code` shows code, and then one mark at a time with what to say about it. `compare` puts two options side by side.
 - A stop is a moment where the talk waits: every step of a scene, every point, every mark, every option. `notes` is one text for the slide, or a list with one for each stop.
 - Let the scenes explain and the words frame them. One idea for each slide, and few words: the speaker says the rest.
