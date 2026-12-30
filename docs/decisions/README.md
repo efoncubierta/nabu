@@ -31,3 +31,4 @@ A decision is never rewritten when it changes. The new one says which it replace
 | [0023](0023-flat-sides.md) | A solid is made of its flat sides | Accepted |
 | [0024](0024-photos.md) | A photo can lie on a board | Accepted |
 | [0025](0025-numbers-in-a-part.md) | A number inside a part is drawn as lines | Accepted |
+| [0026](0026-figures.md) | A figure says what it is, and becomes items | Accepted |

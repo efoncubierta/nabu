@@ -18,7 +18,7 @@ The contract between the first two is `packages/engine/src/style.ts`. Packs and 
 
 **Still fixed in the engine:** the two frame sizes (1280 by 720, and 720 by 960), the text sizes in a scene, the caption at the top left and the legend at the bottom. Two themes, light and dark. Change these when a real project needs it.
 
-**Two kinds of scene, one player.** A diagram (`scene.ts`) has parts on a floor and lays out its own arrows. A board (`board.ts`) has maths at fixed places, tied to named values by sums. Sums are text (`maths.ts` reads them) so that a board stays plain data and can't run code. Named values are also what a viewer can move.
+**Two kinds of scene, one player.** A diagram (`scene.ts`) has parts on a floor and lays out its own arrows. A board (`board.ts`) has maths at fixed places, tied to named values by sums. Sums are text (`maths.ts` reads them) so that a board stays plain data and can't run code. Named values are also what a viewer can move. A figure (`figures/`) becomes items before any of that, so nothing below it knows about figures.
 
 **Slides are films.** A slide of words becomes the same kind of film a scene is, so the runner (`slides.ts`) knows only films and the steps to stop at. It has no address bar, windows or themes: the page around it (`apps/site/src/talk.js`) adds those. Another site can use the runner inside its own pages.
 

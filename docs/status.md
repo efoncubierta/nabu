@@ -13,6 +13,7 @@
 - **The catalogue**: `nabu catalogue` opens a page to look at every workspace, with its projects, kits and styles. It only reads. [How](runbooks/run-a-server.md#look-at-what-is-in-it).
 - **Boards a viewer can move**: a slider can take hold of a dot or the tip of a line in the picture, for a point on a number line or a hand that turns, with the mouse, a finger or the keys. See `projects/hands-on`. A slider can also be a switch with two states, or quiet: then its number is neither written nor spoken.
 - **Parts on a board**: a drawing of the style or a kit, which can follow a value: a hand that turns, or counters that grow in number. Everyday has the face of a clock, its two hands and a ten frame. [Why](decisions/0022-values-drive-parts.md).
+- **Figures**: an item that says what it is and gives its values, and draws and describes itself. The first one is `fraction`. [Why, and how to add one](decisions/0026-figures.md).
 - **Solids in a space**, side by side, that fold and turn with a value. [Why](decisions/0023-flat-sides.md).
 - **Photos on a board**, written out in the file, with whose they are below. Lines and circles can point at them. [Why](decisions/0024-photos.md).
 - **Choosing on a board**: items can be marked `choosable`, so that a page can ask which of some of them a viewer picks.
@@ -50,6 +51,7 @@ The engine comes first: whatever is built with Nabu waits for it.
 - The format is still at 1, so bringing something up to date was only tried with a format 2 made up in the tests.
 - An agent made a good kit from the design system alone. What it stumbled on is [put right](../evals/README.md), and has not been tried again.
 - Your own pictures in a scene: not started.
+- A figure can be chosen by its pieces, and not as a whole. Where a slider goes further than a figure can, `min` stops the picture, and the number beside the slider goes on.
 
 ## To be decided by the owner
 

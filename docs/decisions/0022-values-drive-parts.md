@@ -1,6 +1,6 @@
 # 0022: A part of a kit may name a value, and its shapes follow it
 
-**Accepted**, 28 December 2026. Built. It adds to [0011](0011-kits-are-data.md), and uses what [0020](0020-motions-on-boards-and-slides.md) did for boards.
+**Accepted**, 28 December 2026. Built. It adds to [0011](0011-kits-are-data.md), and uses what [0020](0020-motions-on-boards-and-slides.md) did for boards. [0026](0026-figures.md) changes one thing: there is a new kind of item after all, `figure`, which becomes items that a board has already, so no style has to draw it.
 
 **Why.** A board can move a dot or the tip of a line with a value, and a viewer can move the value. That is enough for a point on a number line. It is not enough for a picture that is made of drawings: a hand on a clock, a spinner, ten counters in a ten frame that fill up as a number grows. Those are the pictures that people reach for when they teach counting and time, and a kit already holds good drawings of things. But a board does not place the parts of a kit at all, and a part is a fixed drawing. Whoever wants a clock today draws it again, line by line, in every board.
 
