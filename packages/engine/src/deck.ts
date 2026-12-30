@@ -1,4 +1,5 @@
 import { size, letters, wide } from './boxes.ts';
+import { CHANGES, type Change } from './change.ts';
 import { T, clamp, ease, esc, rect, svg } from './draw.ts';
 import type { Film } from './player.ts';
 import type { Block, Motion, Place, Style } from './style.ts';
@@ -9,8 +10,8 @@ import type { Block, Motion, Place, Style } from './style.ts';
  */
 
 type Arriving = { /** How what arrives on the slide does so: its points, its marks or its options, or its words if it has none of those. Leave it out for most slides. Lines of code only fade, or are drawn. */ motion?: Motion };
-/** What the speaker reads. */
-type Notes = { /** What the speaker reads. One text for the slide, or one for each stop. */ notes?: string | string[] };
+/** What every slide can have: what the speaker reads, and how it comes. */
+type Notes = { /** How it takes the place of the slide before it, if not in the way of the whole deck. */ change?: Change; /** What the speaker reads. One text for the slide, or one for each stop. */ notes?: string | string[] };
 export interface SceneSlide extends Notes { /** The id of a scene. */ scene: string; /** The first and last step to play, counting from 1. */ from?: number; to?: number }
 export interface WordSlide<Part extends string = string> extends Notes, Arriving {
   layout: 'title' | 'section' | 'statement' | 'points' | 'close';
@@ -33,10 +34,10 @@ export interface Option<Part extends string = string> { name: string; text: stri
 /** Two options side by side. The second one arrives with a click. */
 export interface CompareSlide<Part extends string = string> extends Notes, Arriving { layout: 'compare'; title: string; sides: [Option<Part>, Option<Part>] }
 type Told<Part extends string = string> = WordSlide<Part> | CodeSlide | CompareSlide<Part>;
-export interface Deck<Part extends string = string> { id: string; title: string; /** A short line at the foot of slides with words. */ sign?: string; slides: (SceneSlide | Told<Part>)[] }
+export interface Deck<Part extends string = string> { id: string; title: string; /** A short line at the foot of slides with words. */ sign?: string; /** How one slide takes the place of another: cut, which is what it does without this; fade; push, from the side; zoom, into it; or carry, where what both slides have moves to its new place. */ change?: Change; slides: (SceneSlide | Told<Part>)[] }
 
 /** A deck ready to play. A stop is a moment where the talk waits for the speaker. */
-export interface Slide { name: string; film: Film; /** The steps of the film to stop at. */ stops: number[]; notes: string[] }
+export interface Slide { name: string; film: Film; /** The steps of the film to stop at. */ stops: number[]; notes: string[]; /** How it comes after the one before it, and in how many seconds. Without it, at once. */ change?: { how: Change; time: number } }
 export interface Show { id: string; title: string; slides: Slide[] }
 
 export function decks(style: Style, films: Record<string, Film>) {
@@ -122,8 +123,10 @@ export function decks(style: Style, films: Record<string, Film>) {
     if (!d.title) out.push({ message: 'the deck has no title', fits: true });
     if (!d.slides.length) out.push({ message: 'the deck has no slides', fits: false });
     if (d.slides.length > LAST) out.push({ message: `${d.slides.length} slides is a hostage situation`, fits: true });
+    if (d.change !== undefined && !CHANGES.includes(d.change)) out.push({ message: `there is no change called ${d.change}: there is ${CHANGES.join(', ')}`, fits: false });
     d.slides.forEach((s, i) => {
       const say = (m: string, fits = false) => out.push({ message: `slide ${i + 1}: ${m}`, fits }); let stops = 1;
+      if (s.change !== undefined && !CHANGES.includes(s.change)) return say(`there is no change called ${s.change}: there is ${CHANGES.join(', ')}`);
       if ('scene' in s) {
         const film = films[s.scene]; if (!film) return say(`there is no scene called ${s.scene}`);
         const from = s.from ?? 1, to = s.to ?? film.beats.length;
@@ -161,10 +164,11 @@ export function decks(style: Style, films: Record<string, Film>) {
   function show(d: Deck, anyway = false): Show {
     const wrong = findings(d).filter(f => !anyway || !f.fits).map(f => f.message); if (wrong.length) throw new Error(`Deck ${d.id}: ${wrong.join('; ')}`);
     const seen: Record<string, number> = {};
-    return { id: d.id, title: d.title, slides: d.slides.map((s): Slide => {
+    return { id: d.id, title: d.title, slides: d.slides.map((s, n): Slide => {
       const film = 'scene' in s ? films[s.scene] : wordFilm(s, seen[s.layout] = (seen[s.layout] ?? 0) + 1, d.sign);
       const from = 'scene' in s ? s.from ?? 1 : 1, to = 'scene' in s ? s.to ?? film.beats.length : film.beats.length, stops = Array.from({ length: to - from + 1 }, (_, i) => from - 1 + i);
-      return { film, stops, name: 'scene' in s ? (film.beats[from - 1].say ?? []).join(' ') || film.beats[from - 1].name || s.scene : flat(s.title), notes: stops.map((_, i) => (Array.isArray(s.notes) ? s.notes[i] : s.notes) ?? '') };
+      const how = s.change ?? d.change ?? 'cut';
+      return { film, stops, ...(n && how !== 'cut' ? { change: { how, time: style.motion.change } } : {}), name: 'scene' in s ? (film.beats[from - 1].say ?? []).join(' ') || film.beats[from - 1].name || s.scene : flat(s.title), notes: stops.map((_, i) => (Array.isArray(s.notes) ? s.notes[i] : s.notes) ?? '') };
     }) };
   }
   return { show, checkDeck, findings };

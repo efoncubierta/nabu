@@ -1,3 +1,4 @@
+import { type Change, between } from './change.ts';
 import type { Show } from './deck.ts';
 import { drags, keyed, sliders } from './dials.ts';
 import type { DialState, Thing } from './player.ts';
@@ -58,6 +59,8 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
   for (const a of all) { const b = document.createElement('button'); b.type = 'button'; b.textContent = a.label; b.title = `${a.label} (${a.key.toUpperCase()})`; b.setAttribute('aria-keyshortcuts', a.key); b.onclick = a.run; rest.append(b); }
 
   let at: Place = { slide: 0, stop: 0 }, t = 0, on = false, last = 0, tall = false, chosen: Thing | undefined, turn = 0, values: Place['values'], turned: ReturnType<typeof sliders> | undefined, rowOf = -1, quiet: ReturnType<typeof setTimeout>;
+  /** One slide taking the place of another: the two pictures, and how far it has come. */
+  let swap: { from: string; to: string; how: Change; back: boolean; time: number; at: number } | undefined;
   const now = () => { const s = show.slides[at.slide]; return { film: s.film, beat: s.film.beats[s.stops[at.stop]] }; };
   const page = () => el.getRootNode() as Document | ShadowRoot;
   const idOf = (n: Element | null | undefined) => n && screen.contains(n) ? n.closest<SVGElement>('[data-id]')?.dataset.id : undefined;
@@ -65,6 +68,7 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
   const tell = (name: string, detail: object) => el.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
 
   const draw = () => {
+    if (swap) { screen.innerHTML = between(swap.from, swap.to, swap.how, swap.at / swap.time, swap.back); return; }
     const { film } = now(), held = on ? undefined : markOf(page().activeElement);
     screen.innerHTML = film.frame(t, tall, on || !(film.thing || values) ? undefined : { chosen: chosen?.id, values });
     if (film.dials) turned?.(film.dials(t, { values }, tall));
@@ -76,19 +80,23 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
     if (chosen) { const b = document.createElement('b'); b.textContent = chosen.name; about.prepend(b); live.textContent = about.textContent; }
     if (chosen?.id !== was) tell('choose', { id: null, ...chosen, ...at });
   };
-  const arrive = (p: Place, move: boolean) => {
+  const arrive = (p: Place, move: boolean, back = false) => {
+    const { film: was } = now(), { change } = show.slides[back ? at.slide : p.slide], turns = p.slide !== at.slide && change && !calm.matches && (back ? change.how === 'push' : move), from = turns ? was.frame(t, tall, values && { values, plain: true }) : '';
     at = { slide: p.slide, stop: p.stop }; values = undefined; choose(undefined);
     if (rowOf !== at.slide) { rowOf = at.slide; const all = offer(show, at.slide); turned = sliders(row, all, run.turn); if (!all.length) turned = undefined; }
     const { beat } = now(), mine = ++turn;
-    on = move && !calm.matches; t = on ? beat.from : beat.rest; draw();
+    on = move && !calm.matches && !(turns && (change.how === 'carry' || change.how === 'zoom')); t = on ? beat.from : beat.rest; swap = turns ? { from, to: now().film.frame(t, tall), how: change.how, back, time: change.time, at: 0 } : undefined; draw();
     live.textContent = (beat.say ?? []).join(' '); list.value = String(at.slide); before.disabled = !beside(show, at, -1); after.disabled = !beside(show, at, 1);
     tell('step', { ...at, name: beat.name });
-    const tick = (time: number) => { if (mine !== turn || !on) return; if (!el.isConnected) { on = false; return; } t = Math.min(now().beat.rest, t + Math.max(0, Math.min(.1, (time - last) / 1000))); last = time; if (t >= now().beat.rest) on = false; draw(); if (on) requestAnimationFrame(tick); };
-    if (on) { last = performance.now(); requestAnimationFrame(tick); }
+    const tick = (time: number) => { if (mine !== turn || !(on || swap)) return; if (!el.isConnected) { on = false; swap = undefined; return; }
+      if (swap) { swap.at += Math.max(0, Math.min(.1, (time - last) / 1000)); last = time; if (swap.at >= swap.time) swap = undefined; draw(); if (on || swap) requestAnimationFrame(tick); return; }
+      t = Math.min(now().beat.rest, t + Math.max(0, Math.min(.1, (time - last) / 1000))); last = time; if (t >= now().beat.rest) on = false; draw(); if (on) requestAnimationFrame(tick); };
+    if (on || swap) { last = performance.now(); requestAnimationFrame(tick); }
   };
-  const move = (by: 1 | -1) => { const p = beside(show, at, by); if (p) arrive(p, by > 0); };
+  /** A press while slides change finishes that, and nothing more. */
+  const move = (by: 1 | -1) => { if (swap) { settle(); return; } const p = beside(show, at, by); if (p) arrive(p, by > 0, by < 0); };
   /** Finishes the step, so that a click lands on what will stay there. */
-  const settle = () => { if (!on) return; on = false; t = now().beat.rest; draw(); };
+  const settle = () => { if (!on && !swap) return; on = false; swap = undefined; t = now().beat.rest; draw(); };
   release(row);
   const run: Run = {
     place: () => ({ ...at, ...(values ? { values } : {}) }), go: p => { const q = nearest(show, p); if (q.slide !== at.slide || q.stop !== at.stop) arrive(q, false); }, next: () => move(1), back: () => move(-1),
@@ -126,7 +134,7 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
   screen.onpointerup = e => { if (down && e.pointerType !== 'mouse' && Math.abs(e.clientX - down.x) > 50 && Math.abs(e.clientX - down.x) > 2 * Math.abs(e.clientY - down.y)) { swiped = true; move(e.clientX < down.x ? 1 : -1); } down = undefined; };
   screen.onclick = e => {
     if (swiped) { swiped = false; return; }
-    settle(); const at = page().elementFromPoint(e.clientX, e.clientY); if (at?.closest('[data-dial]')) return; const id = idOf(at);
+    const busy = !!swap; settle(); if (busy) return; const at = page().elementFromPoint(e.clientX, e.clientY); if (at?.closest('[data-dial]')) return; const id = idOf(at);
     if (id !== undefined) { choose(id === chosen?.id ? undefined : id); draw(); } else if (chosen) { choose(undefined); draw(); } else move(1);
   };
   // A finger turns slides, so only a mouse turns what is on them.
@@ -134,7 +142,7 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
   // In full screen, the bar and the pointer leave when nobody moves.
   const wake = () => { el.classList.remove('idle'); clearTimeout(quiet); quiet = setTimeout(() => el.classList.add('idle'), 2500); };
   el.addEventListener('pointermove', wake); wake();
-  new ResizeObserver(([e]) => { const n = e.contentRect.width < e.contentRect.height; if (n !== tall) { tall = n; draw(); } }).observe(screen);
+  new ResizeObserver(([e]) => { const n = e.contentRect.width < e.contentRect.height; if (n !== tall) { tall = n; swap = undefined; draw(); } }).observe(screen);
   arrive(at, false);
   return run;
 }
