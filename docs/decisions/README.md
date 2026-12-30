@@ -29,3 +29,4 @@ A decision is never rewritten when it changes. The new one says which it replace
 | [0021](0021-the-licence.md) | Apache 2.0 | Accepted |
 | [0022](0022-values-drive-parts.md) | A part of a kit may name a value, and its shapes follow it | Accepted |
 | [0023](0023-flat-sides.md) | A solid is made of its flat sides | Accepted |
+| [0024](0024-photos.md) | A photo can lie on a board | Accepted |

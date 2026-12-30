@@ -14,6 +14,7 @@
 - **Boards a viewer can move**: a slider can take hold of a dot or the tip of a line in the picture, for a point on a number line or a hand that turns, with the mouse, a finger or the keys. See `projects/hands-on`. A slider can also be a switch with two states, or quiet: then its number is neither written nor spoken.
 - **Parts on a board**: a drawing of the style or a kit, which can follow a value: a hand that turns, or counters that grow in number. Everyday has two clock hands and a ten frame. [Why](decisions/0022-values-drive-parts.md).
 - **Solids in a space**, side by side, that fold and turn with a value. [Why](decisions/0023-flat-sides.md).
+- **Photos on a board**, written out in the file, with whose they are below. Lines and circles can point at them. [Why](decisions/0024-photos.md).
 - **Choosing on a board**: items can be marked `choosable`, so that a page can ask which of some of them a viewer picks.
 - **The player**, to show materials in any web page.
 - **Two styles**: Clean, which the kits and the examples start from, and Sketchbook, a pencil.

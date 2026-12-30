@@ -59,6 +59,12 @@ export interface Area extends Shown, Drawn { kind: 'area'; y: Num; base?: Num; f
 /** A grid that a matrix can bend. Its columns are where the two unit arrows land. */
 export interface Grid extends Shown { kind: 'grid'; on: string; matrix?: [[Num, Num], [Num, Num]] }
 export interface Equation extends Shown { kind: 'equation'; /** Its middle, on the baseline. */ at: At; size?: number; is: Maths }
+/** A photograph, or any picture made of dots, below everything else on the board. Axes in the same place let lines, circles and dots point at what it shows. */
+export interface Photo extends Shown {
+  kind: 'photo'; /** Top left corner and size, in pixels. Give it the proportions of the picture, or some of it is cut off. */ at: At; size: At;
+  /** The picture itself, written out: data:image/jpeg;base64, and then its data. Also png and webp. Never an address, because a file of Nabu is whole by itself. Some 700 dots across are enough, and 600,000 letters are the most. */ source: string;
+  /** Whose it is, as its licence asks, such as 'Photo: NASA'. It is written below the picture. */ credit: string;
+}
 /** A part of a kit or of the style. */
 export interface PartItem extends Shown {
   kind: 'part'; /** Which part. */ part: string;
@@ -68,7 +74,7 @@ export interface PartItem extends Shown {
   /** What each value that the part takes is: a sum of the values of the board, such as { "angle": "m * 6" }. */ with?: Record<string, Num>;
   /** Another colour, in place of the part's own. Only for a part of a kit. */ role?: string;
 }
-export type Item = PartItem | Axes | Space | Line | Path | Surface | Face | Curve | Vector | Dot | Arc | Bars | Area | Grid | Equation;
+export type Item = PartItem | Photo | Axes | Space | Line | Path | Surface | Face | Curve | Vector | Dot | Arc | Bars | Area | Grid | Equation;
 
 export interface BoardStep {
   name?: string; say?: string[]; show?: string[]; hide?: string[]; highlight?: string[];
@@ -107,7 +113,7 @@ export interface Board {
   /** Drawn in this order. */
   items: Item[];
   steps: BoardStep[];
-  /** Where axes, spaces, equations and the parts on the page go in the portrait version. */
+  /** Where axes, spaces, photos, equations and the parts on the page go in the portrait version. */
   tall: Record<string, { at?: At; size?: At | number; /** Moves its label there, instead of the nudge of the wide version. */ nudge?: At }>;
 }
 
@@ -116,9 +122,11 @@ type Plan = { end: number; beats: { from: number; rest: number; name?: string; s
 const ROOM = 148;
 /** How much is left of something behind a hill. */
 const GHOST = .3;
+/** A picture that is written out. Nothing else gets in, so a file can't make a page ask anybody for anything. */
+const PHOTO = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/, HEAVY = 600000;
 /** What comes along its own way, for each motion that lets it. Everything else is brought in whole by the style. */
 const LINES = ['axes', 'curve', 'line', 'path', 'arc', 'vector', 'area'], ALONG: Record<Motion, string[]> = { draw: LINES, grow: [...LINES, 'bars', 'surface'], fade: [], slide: [] };
-const ORDER = { axes: 0, space: 0, line: 2.5, path: 2.5, surface: 1.6, face: 4, grid: 1, area: 1.5, bars: 2, curve: 2, arc: 2, vector: 3, part: 3.5, dot: 4, equation: 5 };
+const ORDER = { photo: -1, axes: 0, space: 0, line: 2.5, path: 2.5, surface: 1.6, face: 4, grid: 1, area: 1.5, bars: 2, curve: 2, arc: 2, vector: 3, part: 3.5, dot: 4, equation: 5 };
 
 /** words are what the player says, for what is said in the picture. */
 export function board(style: Style, words: { step: string } = wordsIn(style.lang)) {
@@ -176,7 +184,12 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       if (i.kind === 'arc') { sum(i.from, i.id); sum(i.to, i.id); }
       if (i.kind === 'grid') i.matrix?.flat().forEach(n => sum(n, i.id));
       if (i.kind === 'equation') maths(i.is, i.id);
-      if ((i.kind === 'axes' || i.kind === 'space' || i.kind === 'equation') && !s.tall[i.id]) out.push(`${i.id} has no place in the tall version`);
+      if (i.kind === 'photo') {
+        if (i.source.length > HEAVY) out.push(`${i.id} is too heavy: it has ${i.source.length} letters, and ${HEAVY} are the most. Make the picture smaller`); else if (!PHOTO.test(i.source)) out.push(`${i.id} needs its picture written out, as data:image/jpeg;base64, or png or webp, and not an address`);
+        if (!i.credit.trim()) out.push(`${i.id} doesn't say whose picture it is`);
+        const t = (s.tall[i.id]?.size ?? i.size) as At; if (![...i.size, ...[t].flat()].every(n => n > 0) || !Array.isArray(t)) out.push(`${i.id} has no size`); else if (Math.abs(i.size[0] / i.size[1] / (t[0] / t[1]) - 1) > .02) out.push(`${i.id} has other proportions in the tall version, so one of them cuts it`);
+      }
+      if ((i.kind === 'axes' || i.kind === 'space' || i.kind === 'photo' || i.kind === 'equation') && !s.tall[i.id]) out.push(`${i.id} has no place in the tall version`);
     }
     for (const [v, d] of Object.entries(s.dials ?? {})) {
       const who = `the slider for ${v}`;
@@ -247,7 +260,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
   /** Where a quiet dial is, in words. */
   const quietly = (d: Dial, at: number) => { const n = stepsOf(range(d), at); return { ...n, text: words.step.replace('{n}', String(n.at)).replace('{all}', String(n.all)) }; };
   const within = (s: Board, moved: Record<string, number> = {}) => Object.fromEntries(Object.entries(moved).flatMap(([k, n]) => { const d = s.dials?.[k]; if (!d) return []; const { from, to } = range(d); return [[k, d.kind === 'switch' ? +(n >= .5) : Math.max(from, Math.min(to, n))]]; }));
-  const spotOf = (s: Board, i: Axes | Space | Equation | PartItem, tall: boolean) => ({ at: i.at, size: i.size, ...(tall ? s.tall[i.id] : {}) });
+  const spotOf = (s: Board, i: Axes | Space | Photo | Equation | PartItem, tall: boolean) => ({ at: i.at, size: i.size, ...(tall ? s.tall[i.id] : {}) });
   /** Where an item of axes goes on the page, and the edges of its frame. */
   const frameOf = (s: Board, i: Axes, tall: boolean) => {
     const { at, size: [w, h] } = spotOf(s, i, tall) as { at: At; size: At }, to = (x: number, y: number): P => [at[0] + (x - i.x[0]) / (i.x[1] - i.x[0]) * w, at[1] + h - (y - i.y[0]) / (i.y[1] - i.y[0]) * h];
@@ -302,7 +315,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
   function place(s: Board, st: State, tall: boolean, viewer?: Viewer, bare = false) {
     const B = bare ? nothing : style.board;
     const Z = size(tall), boxes: Box[] = [], v = st.v, drawn: [number, string][] = [];
-    const spot = (i: Axes | Space | Equation) => spotOf(s, i, tall);
+    const spot = (i: Axes | Space | Photo | Equation) => spotOf(s, i, tall);
     const frames = new Map(s.items.flatMap(i => i.kind === 'axes' ? [[i.id, frameOf(s, i, tall)] as const] : []));
     const spaces = new Map(s.items.flatMap(i => {
       if (i.kind !== 'space') return [];
@@ -375,6 +388,10 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
         if (i.labels?.[0]) marks += words(`the name of the x axis`, i.id, x1 + run, oy + (tx ? 2 * low + 22 : low + 14), i.labels[0], low, 'end');
         if (i.labels?.[1]) marks += words(`the name of the y axis`, i.id, ox + 18, y0 - run + low * .6, i.labels[1], low, 'start');
         if (late > 0) art += faded(late, 0)(marks);
+      } else if (i.kind === 'photo') {
+        const [x, y] = spot(i).at as At, [w, h] = spot(i).size as At, low = Z.label * .8;
+        art += soft(`<image x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" preserveAspectRatio="xMidYMid slice" href="${esc(i.source)}"/>`) + faded(late, 0)(words(`the credit of ${i.id}`, i.id, x, y + h + low * 1.15, i.credit, low, 'start'));
+        const rim: P[] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; boxes.push({ what: `the picture ${i.id}`, owner: i.id, kind: 'edge', points: rim }); area += block(rim);
       } else if (i.kind === 'part') {
         const { at, s: k, values } = partOf(s, i, v, tall), part = dataOf(i.part), made = part && artOf(part, values), to = ([x, y]: P): P => [at[0] + x * k, at[1] + y * k], half = made ? 0 : viewOf(s).foot(i.part, 0)[0];
         if (made && i.role) for (const q of made.strokes) { if (q.fill === part.role) q.fill = i.role; if (q.on === part.role) q.on = i.role; }

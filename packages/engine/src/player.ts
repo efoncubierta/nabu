@@ -67,7 +67,9 @@ export function player(el: HTMLElement, film: Film, words: Words = WORDS): Contr
   const show = () => {
     // Drawing replaces everything on screen, so give the keyboard its place back.
     const held = on ? undefined : markOf(page().activeElement);
-    screen.innerHTML = film.frame(t, tall, on || !(film.thing || values) ? undefined : { chosen, values }); screen.classList.toggle('playing', on);
+    // A photograph that is there already stays: read again sixty times a second, it would flicker.
+    const kept = new Map([...screen.querySelectorAll('image')].map(i => [i.getAttribute('href'), i]));
+    screen.innerHTML = film.frame(t, tall, on || !(film.thing || values) ? undefined : { chosen, values }); for (const i of kept.size ? screen.querySelectorAll('image') : []) { const old = kept.get(i.getAttribute('href')); if (old) { kept.delete(i.getAttribute('href')); for (const n of ['x', 'y', 'width', 'height']) old.setAttribute(n, i.getAttribute(n)!); i.replaceWith(old); } } screen.classList.toggle('playing', on);
     if (held) [...screen.querySelectorAll<SVGElement>('[tabindex]')].find(n => markOf(n) === held)?.focus({ preventScroll: true });
     bar.value = String(t); clock.textContent = Math.floor(t) + ' / ' + Math.round(END) + ' s';
     if (film.dials) turned?.(film.dials(t, { values }, tall));

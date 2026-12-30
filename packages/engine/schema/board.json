@@ -450,7 +450,7 @@
       },
       "type": "object"
      },
-     "description": "Where axes, spaces, equations and the parts on the page go in the portrait version.",
+     "description": "Where axes, spaces, photos, equations and the parts on the page go in the portrait version.",
      "type": "object"
     },
     "values": {
@@ -906,6 +906,9 @@
      "$ref": "#/definitions/PartItem"
     },
     {
+     "$ref": "#/definitions/Photo"
+    },
+    {
      "$ref": "#/definitions/Axes"
     },
     {
@@ -1291,6 +1294,80 @@
     "on",
     "role",
     "to"
+   ],
+   "type": "object"
+  },
+  "Photo": {
+   "additionalProperties": false,
+   "description": "A photograph, or any picture made of dots, below everything else on the board. Axes in the same place let lines, circles and dots point at what it shows.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "at": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "For a page that asks which of these: true marks what a viewer may choose, with a click, a tap, Enter or Space, and it reports with the same choose event as a part of a scene. Once any item says it, only those items can be chosen. If none does, all of them can.",
+     "type": "boolean"
+    },
+    "credit": {
+     "description": "Whose it is, as its licence asks, such as 'Photo: NASA'. It is written below the picture.",
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "photo",
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "size": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "source": {
+     "description": "The picture itself, written out: data:image/jpeg;base64, and then its data. Also png and webp. Never an address, because a file of Nabu is whole by itself. Some 700 dots across are enough, and 600,000 letters are the most.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "about",
+    "at",
+    "credit",
+    "id",
+    "kind",
+    "name",
+    "size",
+    "source"
    ],
    "type": "object"
   },
