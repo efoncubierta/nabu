@@ -60,8 +60,10 @@ export const circuit: Figure<CircuitValues> = {
   },
   odd: (now, w) => ways(w).some((_, i) => now[`bulbs${i + 1}`] < 1) ? `has a way without any bulb. In a real one that is a short circuit: the wires get hot, and a cell can burst. It isn't drawn, so put at least one bulb there` : undefined,
   draw(w, tools) {
-    const { of, warm, cool, tall } = tools, p = pen(tools), t = WORDS[tools.lang], symbols = w.as === 'symbols', branches = ways(w), W = tall ? 1.25 : 1.7, items: Piece[] = [];
-    const low = .1, first = low + .44, rungs = branches.map((_, i) => first + i * .46), top = rungs.at(-1)!, ask = of('ask'), known = q`1 - ${ask}`, stuff = pieces(w);
+    const { of, warm, cool, room } = tools, p = pen(tools), t = WORDS[tools.lang], symbols = w.as === 'symbols', branches = ways(w), items: Piece[] = [];
+    // As high as the brightest bulb needs, and then as wide as the page allows, up to twice that.
+    const brightest = branches.map((_, i) => tools.most('cells') / Math.max(1, tools.least(`bulbs${i + 1}`))), need = (now: number) => (symbols ? .08 : .212) + .055 + .045 * Math.min(3, now), low = symbols ? .11 : .08, first = low + (symbols && w.write ? .44 : .37), rungs = branches.map((_, i) => first + (i ? Math.max(tools.most('ask') > 0 ? .36 : .3, need(brightest[0])) + (w.write ? symbols ? .19 : .14 : symbols ? .11 : .05) : 0)), top = rungs.at(-1)!, high = top + Math.max(need(brightest.at(-1)!), symbols ? .23 : .35), W = Math.max(1.25, Math.min(room.w / room.h, 2.1) * high),
+      ask = of('ask'), known = q`1 - ${ask}`, stuff = pieces(w);
     // Closed all the way, or not at all: a switch that is on its way lets nothing through.
     const shut = (name: string) => q`floor(${of(name)} + .001)`, main = both(1, ...(w.switch === undefined ? [] : [shut('switch')]), ...(stuff.length ? [q`${`pick(${of('which')}, ${stuff.map(s => +LETS[s]).join(', ')}, 0)`}`] : []))!;
 
@@ -72,7 +74,7 @@ export const circuit: Figure<CircuitValues> = {
     };
 
     // The sides, with the switch for all of it on the left and the gap on the right.
-    const from = low + .1, to = from + .2;
+    const from = low + .09, to = from + .2;
     if (w.switch === undefined) items.push(p.line('wire.left', [0, low], [0, top])); else { items.push(p.line('wire.left1', [0, low], [0, from]), p.line('wire.left2', [0, to], [0, top])); gate('switch', 'switch', [0, from], true, t.switch); }
     if (!stuff.length) items.push(p.line('wire.right', [W, low], [W, top])); else {
       items.push(p.line('wire.right1', [W, low], [W, from]), p.line('wire.right2', [W, to], [W, top]));
@@ -109,7 +111,7 @@ export const circuit: Figure<CircuitValues> = {
         if (w.write) items.push(p.words(`${id}.number`, [x, y - (symbols ? .14 : .09)], .072, { value: r ? q`${of('bulbs1')} + ${i}` : i }, { when }));
       }
     });
-    return { size: [W, top + .38], items };
+    return { size: [W, high], full: true, items };
   },
   says(now, w, { lang, value, hushed, there }) {
     const t = WORDS[lang], branches = ways(w), stuff = pieces(w), out = [w.branches ? t.two : t.one]; let count = 0;

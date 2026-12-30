@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { currents } from '../src/circuit.ts';
-import { alt, heard, kit, live, maker, near, pencil, pieces, refused, sixTongues, slider, sound, told } from './bench.ts';
+import { alt, heard, kit, live, maker, near, pencil, pieces, refused, fills, sixTongues, slider, sound, told } from './bench.ts';
 
 const board = maker('circuit'), paint = (svg: string) => Object.entries<any>(pieces(svg)).filter(([id]) => id.endsWith('.light')).map(([, p]) => p.paint), rays = (svg: string) => (svg.match(/<path|<line/g) ?? []).length;
 const press = (name: string, grab: string) => ({ [name]: { kind: 'switch', name: 'It', with: 'f', grab, say: ['Press it.'] } });
@@ -47,6 +47,8 @@ test('every size of it is sound, in pictures and in symbols', () => {
   // On its way from one number to another it always has whole things.
   const film = kit.sceneFilm(board({ cells: 'c', bulbs: 'b' }, {}, { values: { c: 1, b: 1 }, steps: [{ name: 'One' }, { name: 'Two', set: { c: 3, b: 4 } }] })); for (let t = 0; t <= film.end; t += .05) { const n = paint(film.frame(t, false, {})).length; assert.ok(n <= 4); assert.doesNotMatch(film.frame(t, false), /NaN|Infinity/); }
 });
+
+test('it fills the page', () => { for (const w of [{ bulbs: 1 }, { bulbs: 4, cells: 3 }, { branches: [{ bulbs: 1, switch: 1 }, { bulbs: 3 }], switch: 1, write: true }, { bulbs: 2, as: 'symbols' }]) for (const tall of [false, true]) assert.ok(fills(board(w), tall) > .8, JSON.stringify(w)); });
 
 test('its switches are pressed in the picture, each its own', () => {
   const s = board({ branches: [{ bulbs: 1 }, { bulbs: 1, switch: 'two' }], switch: 'all' }, {}, { values: { all: 1, two: 0 }, dials: { ...press('all', 'f.switch'), ...press('two', 'f.branch2') } }); sound(s);

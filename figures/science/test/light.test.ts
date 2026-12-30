@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nearest } from '../../../packages/engine/src/dials.ts';
 import { shadowOf } from '../src/light.ts';
-import { alt, heard, kit, live, maker, near, pencil, pieces, refused, sixTongues, slider, sound, told } from './bench.ts';
+import { alt, fills, heard, kit, live, maker, near, pencil, pieces, refused, sixTongues, slider, sound, told } from './bench.ts';
 
 const board = maker('light');
 
@@ -41,6 +41,8 @@ test('it says what there is to see, and what it means only if asked', () => {
   assert.match(heard(board(s, { tells: 'value' })), /Height of the shadow: 60 cm\. The shadow is 3 times as high as the object, as the screen is 3 times as far from the lamp\.$/); assert.match(heard(board({ ...s, unit: 'm' })), /30 m\./);
   assert.doesNotMatch(heard(board({ mirror: { angle: 40 } })), /40/); assert.match(heard(board({ mirror: { angle: 40 }, write: true })), /It leaves at the same angle: 40°/);
 });
+
+test('it fills the page', () => { for (const w of [{ shadow: { object: 30, screen: 90, height: 20 } }, { shadow: { object: 60, screen: 90, height: 20 }, write: true }, { mirror: { angle: 40 } }]) for (const tall of [false, true]) assert.ok(fills(board(w), tall) > .8, JSON.stringify(w)); });
 
 test('a number in the picture is the one in the words, with the digits it needs', () => {
   const s = (object: number, screen: number, height: number, unit = 'cm') => board({ shadow: { object, screen, height }, unit, write: true }), both = (b: object, text: string) => { const svg = live(b); assert.match(heard(b), new RegExp(`Height of the shadow: ${text.replace('.', '\\.')} c?m\\.`)); assert.ok(told(svg.replace(/aria-label="[^"]*"/g, '')).includes(text), text); assert.equal(svg.match(new RegExp(`>${text.replace('.', '\\.')}[ <]`, 'g'))?.length, 1, text); };

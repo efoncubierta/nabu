@@ -34,48 +34,53 @@ const STEPS = [1, 2, 5, 10, 20, 25, 50, 100];
 export function marks(from: number, to: number): { each: number; small: number } { const each = STEPS.find(s => (to - from) / s <= 11) ?? 200; return { each, small: STEPS.find(s => each % s === 0 && (to - from) / s <= 40) ?? each }; }
 const multiples = (from: number, to: number, step: number) => { const a = Math.ceil(from / step - 1e-9), b = Math.floor(to / step + 1e-9); return Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => (a + i) * step); };
 
-const TUBE = .034, BULB = .062;
+const TUBE = .045, BULB = .08;
 /** A thermometer that stands on a point. level is where the liquid ends, up from there. */
 function tube(id: string, p: ReturnType<typeof pen>, [x, y]: [Num, number], high: number, level: Num, colour: string, title?: { name: string; about: string }): Piece[] {
   const neck = BULB * .82, line = (n: string, side: number) => p.line(`${id}.${n}`, [q`${x} + ${side * TUBE}`, y + neck], [q`${x} + ${side * TUBE}`, y + high]);
-  // The liquid is one shape, bulb and tube, so that no line goes through it.
+  // The liquid is one shape, bulb and tube, so that no line goes through it. It is there twice, because an area lets some of what is behind it through.
   const across = `abs(x - ${typeof x === 'number' ? x : `(${x})`})`;
-  return [{ id: `${id}.liquid`, kind: 'area', role: colour, mute: !title, ...title, y: q`${y} + ${`pick(1 + sign(max(0, ${across} - ${TUBE})), ${level}, sqrt(max(0, ${BULB ** 2} - ${across} ^ 2)))`}`, base: q`${y} - ${`sqrt(max(0, ${BULB ** 2} - ${across} ^ 2))`}`, from: q`${x} - ${BULB}`, to: q`${x} + ${BULB}` },
+  return [...[true, false].map((mute): Piece => ({ id: `${id}.${mute ? 'full' : 'liquid'}`, kind: 'area', role: colour, strong: true, mute: mute || !title, ...title, y: q`${y} + ${`pick(1 + sign(max(0, ${across} - ${TUBE})), ${level}, sqrt(max(0, ${BULB ** 2} - ${across} ^ 2)))`}`, base: q`${y} - ${`sqrt(max(0, ${BULB ** 2} - ${across} ^ 2))`}`, from: q`${x} - ${BULB}`, to: q`${x} + ${BULB}` })),
     line('left', -1), line('right', 1), p.line(`${id}.level`, [q`${x} - ${TUBE}`, q`${y} + ${level}`], [q`${x} + ${TUBE}`, q`${y} + ${level}`]), { id: `${id}.top`, kind: 'path', role: colour, thin: true, mute: true, at: [q`${x} + ${TUBE} * cos(t)`, q`${y + high} + ${TUBE} * sin(t)`], to: 'pi' }, { id: `${id}.bulb`, kind: 'path', role: colour, thin: true, mute: true, at: [q`${x} + ${BULB} * sin(t)`, q`${y} - ${BULB} * cos(t)`], from: Math.asin(TUBE / BULB) - Math.PI, to: Math.PI - Math.asin(TUBE / BULB) } as Piece];
 }
 
 function drawOne(w: HeatValues, tools: Tools) {
   const { of, warm } = tools, p = pen(tools), t = WORDS[tools.lang], [from, to] = ends(w), { each, small } = marks(from, to), two = w.unit === 'both', beside = !!w.write, items: Piece[] = [];
-  const x = two ? .33 : .3, y = .08, low = y + .13, high = .82, at = (n: number) => low + (n - from) / (to - from) * high, level = q`${low - y} + (${of('temperature')} - ${from}) / ${to - from} * ${high}`;
+  const x = two ? .35 : .32, y = .09, low = y + .14, high = .8, at = (n: number) => low + (n - from) / (to - from) * high, level = q`${low - y} + (${of('temperature')} - ${from}) / ${to - from} * ${high}`;
   items.push(...tube('tube', p, [x, y], low - y + high + .03, level, warm, { name: t.liquid, about: t.tells }));
   const scale = (id: string, side: number, all: number[], few: number[], where: (n: number) => number) => {
     for (const [i, n] of all.entries()) items.push(p.line(`${id}.mark${i + 1}`, [x + side * (TUBE + .012), where(n)], [x + side * (TUBE + (few.includes(n) ? .055 : .03)), where(n)]));
-    for (const [i, n] of few.entries()) items.push(p.words(`${id}.number${i + 1}`, [x + side * .15, where(n)], .05, { value: n }));
+    for (const [i, n] of few.entries()) items.push(p.words(`${id}.number${i + 1}`, [x + side * .175, where(n)], .058, { value: n }));
   };
   scale('scale', -1, multiples(from, to, small), multiples(from, to, each), at);
-  items.push(p.words('scale.unit', [x - .15, low + high + .085], .055, w.unit === 'F' ? '°F' : '°C'));
-  if (two) { const [a, b] = [fahrenheit(from), fahrenheit(to)], m = marks(a, b), back = (n: number) => at((n - 32) * 5 / 9); scale('other', 1, multiples(a, b, m.small), multiples(a, b, m.each), back); items.push(p.words('other.unit', [x + .15, low + high + .085], .055, '°F')); }
-  const right = x + (two ? .24 : .09), top: Num = q`${y} + ${level}`;
-  if (beside) items.push(...p.number('value', [right + .13, top], .085, of('temperature'), 1, w.unit === 'F' ? ' °F' : ' °C', { when: q`1 - ${of('ask')}` }), p.words('ask', [right + .13, top], .1, '?', { when: of('ask') }));
+  items.push(p.words('scale.unit', [x - .175, low + high + .09], .062, w.unit === 'F' ? '°F' : '°C'));
+  if (two) { const [a, b] = [fahrenheit(from), fahrenheit(to)], m = marks(a, b), back = (n: number) => at((n - 32) * 5 / 9); scale('other', 1, multiples(a, b, m.small), multiples(a, b, m.each), back); items.push(p.words('other.unit', [x + .175, low + high + .09], .062, '°F')); }
+  const right = x + (two ? .26 : .1), top: Num = q`${y} + ${level}`;
+  if (beside) items.push(...p.number('value', [right + .2, top], .11, of('temperature'), 1, w.unit === 'F' ? ' °F' : ' °C', { when: q`1 - ${of('ask')}` }), p.words('ask', [right + .2, top], .13, '?', { when: of('ask') }));
   items.push(p.line('handle', [x, top], [x, top], { when: 0 }));
-  return { size: [right + (beside ? .28 : two ? 0 : .1), low + high + .13] as [number, number], items };
+  return { size: [right + (beside ? .42 : two ? 0 : .1), low + high + .14] as [number, number], full: true, items };
 }
 
 function drawTwo(w: HeatValues, tools: Tools) {
-  const { of, most, warm } = tools, p = pen(tools), t = WORDS[tools.lang], [from, to] = ends(w), items: Piece[] = [], unit = w.unit === 'F' ? ' °F' : ' °C';
+  const { of, most, least, warm, cool, room } = tools, p = pen(tools), t = WORDS[tools.lang], [from, to] = ends(w), items: Piece[] = [], unit = w.unit === 'F' ? ' °F' : ' °C';
   // As wide as there is of it, so that the same height of colour is the same heat for each degree. They always touch in the same place.
-  const each = (tools.tall ? 1.15 : 1.5) / (most('amount1') + most('amount2')), touch = .03 + most('amount1') * each, floor = .16, high = .4, wide = [1, 2].map(i => q`${of(`amount${i}`)} * ${each}`);
+  const floor = .15, high = .52, tall = .4, above = .235, H = floor + high + tall + above, long = Math.max(1.15, Math.min(2.2, room.w / room.h) * H) - .06, each = long / (most('amount1') + most('amount2')), touch = .03 + most('amount1') * each, wide = [1, 2].map(i => q`${of(`amount${i}`)} * ${each}`);
   const middle = [q`${touch} - ${wide[0]} / 2`, q`${touch} + ${wide[1]} / 2`], end = tools.define('end', ['a'], String(q`(${of('amount1')} * ${of('temperature1')} + ${of('amount2')} * ${of('temperature2')}) / (${of('amount1')} + ${of('amount2')})`));
-  const now = [1, 2].map(i => `${tools.define(`now${i}`, ['a'], String(q`${of(`temperature${i}`)} + (${`${end}(0)`} - ${of(`temperature${i}`)}) * ${of('passed')}`))}(0)`), share = (n: Num) => q`(${n} - ${from}) / ${to - from}`, tall = .55;
+  const now = [1, 2].map(i => `${tools.define(`now${i}`, ['a'], String(q`${of(`temperature${i}`)} + (${`${end}(0)`} - ${of(`temperature${i}`)}) * ${of('passed')}`))}(0)`), share = (n: Num) => q`(${n} - ${from}) / ${to - from}`;
   for (const [i, x] of middle.entries()) {
-    items.push(...p.box(`body${i + 1}`, [x, floor + high / 2], wide[i], high, warm, { paint: q`.12 + .88 * ${share(now[i])}`, name: t.bodies[i], about: t.body }));
-    items.push(...tube(`body${i + 1}.tube`, p, [x, floor + high - .13], tall + .2, q`.13 + ${share(now[i])} * ${tall}`, warm), p.words(`body${i + 1}.value`, [x, floor + high + tall + .2], .08, { value: now[i], digits: 0, unit }));
+    // Its colour goes from the cool one to the warm one, and most of the way in the middle of the scale, where bodies usually are.
+    const warmth = q`max(0, min(1, .5 + 1.6 * (${share(now[i])} - .5)))`;
+    items.push(...p.box(`body${i + 1}`, [x, floor + high / 2], wide[i], high, warm, { paint: warmth, name: t.bodies[i], about: t.body }), { id: `body${i + 1}.cool`, kind: 'area', role: cool, mute: true, y: floor + high, base: floor, from: q`${x} - ${wide[i]} / 2`, to: q`${x} + ${wide[i]} / 2`, paint: q`1 - ${warmth}` });
+    // Waves, higher where it is warmer, so that nobody needs the colour. As many for each piece of it, whatever its temperature is.
+    const parts = Math.ceil(most(`amount${i + 1}`) * each / .5), left = q`${x} - ${wide[i]} / 2 + .04`, run = q`${wide[i]} - .08`;
+    for (const row of [1, 2]) for (const k of range(parts)) items.push({ id: `body${i + 1}.wave${row}${k}`, kind: 'path', role: warm, thin: true, mute: true, at: [q`${left} + ${run} * t`, q`${floor + .1 + .1 * row} + .042 * ${share(now[i])} * sin(2 * pi * ${run} * t / .11)`], from: (k - 1) / parts, to: k / parts });
+    items.push(...tube(`body${i + 1}.tube`, p, [x, floor + high - .1], tall + .13, q`.1 + ${share(now[i])} * ${tall}`, warm), p.words(`body${i + 1}.value`, [x, floor + high + tall + .17], Math.min(.1, (least('amount1') + least('amount2')) * each * .135), { value: now[i], digits: 0, unit }));
     for (const k of range(4)) items.push(p.line(`body${i + 1}.mark${k}`, [q`${x} - ${TUBE + .035}`, floor + high + tall * k / 4], [q`${x} - ${TUBE + .012}`, floor + high + tall * k / 4]));
   }
   // The heat, from the warmer one to the cooler one. The more there is between them, the longer the arrow. Nothing else ever goes across.
-  const gap = q`${now[0]} - ${now[1]}`, dir = q`sign(${gap})`, known = q`1 - ${of('ask')}`, reach = q`min(${`min(${wide[0]}, ${wide[1]})`} * .8, .1 + .16 * abs(${gap}) / ${to - from})`, y = floor + .1, moves = q`abs(${gap}) - .05`;
-  items.push(p.arrow('heat.way', [q`${touch} - ${dir} * ${reach}`, y], [q`${touch} + ${dir} * ${reach}`, y], warm, { when: both(known, moves), name: t.way, about: t.goer }), p.words('heat.name', [touch, floor - .08], .075, t.heat, { when: both(known, moves) }), p.words('heat.ask', [touch, floor - .08], .1, '?', { when: of('ask') }));
-  return { size: [touch + most('amount2') * each + .03, floor + high + tall + .27] as [number, number], items };
+  const gap = q`${now[0]} - ${now[1]}`, dir = q`sign(${gap})`, known = q`1 - ${of('ask')}`, reach = q`min(${`min(${wide[0]}, ${wide[1]})`} * .8, .1 + .16 * abs(${gap}) / ${to - from})`, y = floor + .085, moves = q`abs(${gap}) - .05`;
+  items.push(p.arrow('heat.way', [q`${touch} - ${dir} * ${reach}`, y], [q`${touch} + ${dir} * ${reach}`, y], warm, { when: both(known, moves), name: t.way, about: t.goer }), p.words('heat.name', [touch, floor - .08], .09, t.heat, { when: both(known, moves) }), p.words('heat.ask', [touch, floor - .08], .11, '?', { when: of('ask') }));
+  return { size: [long + .06, H] as [number, number], full: true, items };
 }
 
 export const heat: Figure<HeatValues> = {

@@ -26,6 +26,12 @@ export const pieces = (svg: string) => Object.fromEntries([...svg.matchAll(/<g d
   return [id, { left, right, high, low, wide: right - left, tall: low - high, x: (left + right) / 2, y: (high + low) / 2, at, paint: (m => m ? +(m[1] ?? 1) : 0)(all.match(/pointer-events="all"\/>(?:<g opacity="([\d.]+)">)?<path[^>]*fill="var/)) }];
 }));
 export const near = (a: number, b: number, by: number, why = '') => assert.ok(Math.abs(a - b) <= by, `${why} ${a} is not ${b}`);
+/** How much of the room that a board leaves free is used, across and up, with its words. */
+export const fills = (s: object, tall = false, k = kit) => {
+  const svg = live(s, {}, tall, k), at = [...svg.matchAll(/ d="([^"]+)"/g)].flatMap(m => [...m[1].matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(p => [+p[1], +p[2]])), top = tall ? 210 : 180;
+  for (const [, x, y, size, text] of svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*font-size="([\d.]+)"[^>]*>([^<]+)/g)) if (+y > top) at.push([+x, +y], [+x + text.length * +size / 2, +y]);
+  const [w, h] = tall ? [630, 700] : [1140, 500], long = (i: number) => Math.max(...at.map(p => p[i])) - Math.min(...at.map(p => p[i])); return Math.max(long(0) / w, long(1) / h);
+};
 /** Says itself in six languages, each with words of its own, and what it says when asked for the meaning starts with what there is to see. */
 export function sixTongues(boards: any[]) {
   for (const s of boards) { const seen = new Set<string>(); for (const lang of LANGS) { const undo = speak(raw.style, lang); try {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nearest } from '../../../packages/engine/src/dials.ts';
 import { LEAN, hoursOfLight, sunAt } from '../src/day.ts';
-import { heard, kit, live, maker, near, pencil, pieces, refused, sixTongues, slider, sound, told } from './bench.ts';
+import { fills, heard, kit, live, maker, near, pencil, pieces, refused, sixTongues, slider, sound, told } from './bench.ts';
 
 const board = maker('day'), RAD = Math.PI / 180;
 /** The Earth on its way round the Sun, in space: the axis stands still, and the Sun is seen from another side each month. */
@@ -53,6 +53,23 @@ test('it says that it is not to scale, and nothing about being near the Sun', ()
   for (const seen of ['above', 'side']) for (const month of [1, 6, 12]) for (const k of [kit, pencil]) { const svg = live(board({ latitude: 40, month, seen }, { tells: 'value' }), {}, false, k); assert.match(told(svg), /Not to scale/); assert.match(svg, /Sizes and distances are not to scale\./); assert.doesNotMatch(told(svg), /nearer|further|closer|summer|winter/i); }
   // The Sun and the Earth stay where they are whatever the month is.
   const at = (month: number) => { const p = pieces(live(board({ latitude: 40, month, seen: 'side' }))); return [p['f.sun.light'].right, p['f.earth.globe'].left, p['f.earth.globe'].wide]; }; assert.deepEqual(at(1), at(7));
+});
+
+test('the globe is the largest thing, and the words are beside it on a wide page', () => {
+  const words = (svg: string) => [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*font-size="([\d.]+)"[^>]*>([^<]+)/g)].map(m => ({ x: +m[1], y: +m[2], size: +m[3], text: m[4] }));
+  for (const seen of ['above', 'side']) for (const write of [false, true]) {
+    const s = board({ latitude: 40, month: 9, hour: 9, seen, write }), svg = live(s), g = pieces(svg)['f.earth.globe']; assert.ok(g.tall > 340, `${seen} ${g.tall}`); assert.ok(words(svg).filter(t => t.text.length > 1 && t.y > 180).every(t => t.x > g.right)); assert.ok(fills(s) > .8 && fills(s, true) > .8);
+    // What there is with write and without it is in the same place.
+    const at = (w: boolean) => words(live(board({ latitude: 40, month: 9, hour: 9, seen, write: w }))).find(t => t.text === 'scale')!.y; assert.equal(at(true), at(false));
+  }
+  for (const seen of ['above', 'side']) sound(board({ latitude: 'l', month: 'm', seen, write: true }, {}, { values: { l: 40, m: 9 }, dials: { l: slider(-90, 90, 30, { digits: 0 }), m: slider(1, 12, 1, { digits: 0 }) } }));
+});
+
+test('two of them say once what they share, in letters that can be read on a phone', () => {
+  const pair = (more: object, steps: object[] = [{ name: 'One', say: ['Look.'] }]) => { const w = { latitude: 60, month: 5, hour: 20, ...more }, one = board(w); return { ...one, items: [one.items[0], { ...one.items[0], id: 'g', with: { ...w, seen: 'side' } }], steps }; };
+  for (const write of [false, true]) for (const tall of [false, true]) { const s = pair({ write }), svg = live(s, {}, tall); sound(s); assert.equal(svg.match(/>scale</g)!.length, 1); if (write) assert.equal(svg.match(/>May</g)!.length, 1); else for (const m of svg.matchAll(/font-size="([\d.]+)"[^>]*>(?:above|side|scale|Pole)</g)) assert.ok(+m[1] > 27, m[0]); }
+  // If a step takes the first one away, the other has the note too.
+  assert.equal(live(pair({}, [{ name: 'One' }, { name: 'Two', hide: ['f'] }])).match(/>scale</g)!.length, 1);
 });
 
 test('it is right in words, and gives the hours of light only if asked or written', () => {

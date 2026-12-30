@@ -44,6 +44,8 @@ export function pen({ role }: Pick<Tools, 'role'>) {
   };
 }
 
+/** A text in lines of at most this many letters, where a word allows it. */
+export function wrap(text: string, most: number): string[] { const out: string[] = []; for (const w of text.split(' ')) { const last = out.at(-1); if (last !== undefined && last.length + 1 + w.length <= most) out[out.length - 1] = `${last} ${w}`; else out.push(w); } return out; }
 /** A number in a sentence, without zeros that say nothing. */
 export const said = (n: number, digits: number, lang: string): string => { const s = String(Math.round(n * 10 ** digits) / 10 ** digits || 0).replace('-', '−'); return lang === 'en' ? s : s.replace('.', ','); };
 /** Puts words in their places: {n}, {m}. */

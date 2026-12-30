@@ -21,12 +21,12 @@
   - The Sun and the Earth stay as far apart in every month, and each picture says that it is not to scale, in the picture and in words. Nothing there is called summer or winter.
   - Heat has an arrow, from the warmer to the cooler. There is none for cold, and none when both are the same.
   - Equal bulbs in a row are equally bright.
-- **Nothing is told by colour alone.** A brighter bulb has more and longer rays, a warmer body has a thermometer with its number, the night has an edge, and a place that can't be seen from here is a ring.
+- **Nothing is told by colour alone.** A brighter bulb has more and longer rays, a warmer body has higher waves in it, and a thermometer with its number, the night has an edge, and a place that can't be seen from here is a ring.
 - **`ask`** keeps what a page asks about to itself: a question mark stands in its place, and neither the words, a name nor an id gives it away. It is a value like any other, so a step can answer.
 - **`passed` in `heat` is a share of the heat, and not a time.** With a time it would have to say how fast, which depends on much that isn't there.
 - **A bulb needs a way**: a branch without one would be a short circuit, and is refused with the reason. A child could copy it.
 
-**Changed in the engine for it**, each of use to any figure: a switch can be held in the picture; a style says which of its colours are warm and cool by nature; a figure hears what a step hides; a step can show a figure and hide a group of its pieces; and a shadow is dark on the blackboard of Sketchbook.
+**Changed in the engine for it**, each of use to any figure: a switch can be held in the picture; a style says which of its colours are warm and cool by nature; a figure hears what a step hides; a step can show a figure and hide a group of its pieces; a figure hears how much room it has, can be as wide as the page, and leaves out what another one beside it says already; and a shadow is dark on the blackboard of Sketchbook.
 
 **Weighed.**
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nearest } from '../../../packages/engine/src/dials.ts';
 import { fahrenheit, marks, together } from '../src/heat.ts';
-import { heard, kit, live, maker, near, pieces, refused, sixTongues, slider, sound, told } from './bench.ts';
+import { fills, heard, kit, live, maker, near, pieces, refused, sixTongues, slider, sound, told } from './bench.ts';
 
 const board = maker('heat'), two = (a: number, ta: number, b: number, tb: number, more: object = {}) => ({ bodies: [{ amount: a, temperature: ta }, { amount: b, temperature: tb }], ...more });
 
@@ -21,6 +21,14 @@ test('on the way, the heat that is there stays the same, and it always goes to t
   // The arrow in the picture points to the same side as the words, and is gone at the end.
   const arrow = (w: object) => pieces(live(board(w)))['f.heat.way']; for (const [w, dir] of [[two(1, 80, 2, 20), 1], [two(1, 20, 2, 80), -1]] as const) { const { at } = arrow(w); assert.equal(Math.sign(at.at(-1)![0] - at[0][0]), dir); } assert.equal(arrow(two(1, 80, 2, 20, { passed: 1 })), undefined); assert.equal(arrow(two(1, 30, 2, 30)), undefined);
   assert.ok(arrow(two(2, 90, 2, 10)).wide > arrow(two(2, 60, 2, 40)).wide); assert.doesNotMatch(told(live(board(two(1, 80, 2, 20), { tells: 'value', choosable: true }))), /\bcold\b/i);
+});
+
+test('warm and cool are told apart by colour and by waves, and it fills the page', () => {
+  const s = board(two(1, 80, 2, 20)), svg = live(s), p = pieces(svg); assert.ok(p['f.body1.inside'].paint > .9 && p['f.body2.inside'].paint < .1);
+  // How high the waves of each body are: the thin lines that are inside it.
+  const waves = (w: object, body: string) => { const svg = live(board(w)), b = pieces(svg)[body], all = [...svg.matchAll(/<path d="(M[^"Z]+)" fill="none" stroke="var\(--outline\)"/g)].map(m => [...m[1].matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(q => [+q[1], +q[2]])).filter(q => q.length > 30 && q.every(([x, y]) => x > b.left && x < b.right && y > b.high + b.tall * .25 && y < b.low)); assert.ok(all.length >= 2, String(all.length)); return Math.max(...all.map(q => Math.max(...q.map(o => o[1])) - Math.min(...q.map(o => o[1])))); };
+  assert.ok(waves(two(1, 80, 2, 20), 'f.body1.inside') > 3 * waves(two(1, 80, 2, 20), 'f.body2.inside')); near(waves(two(1, 50, 2, 50), 'f.body1.inside'), waves(two(1, 50, 2, 50), 'f.body2.inside'), 1);
+  for (const w of [{ temperature: 20 }, two(1, 80, 2, 20)]) for (const tall of [false, true]) assert.ok(fills(board(w), tall) > .8);
 });
 
 test('a body is as wide as there is of it', () => { const p = pieces(live(board(two(1, 80, 3, 20)))); near(p['f.body2.inside'].wide / p['f.body1.inside'].wide, 3, .02); near(p['f.body1.inside'].right, p['f.body2.inside'].left, .5); });
