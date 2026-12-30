@@ -109,6 +109,8 @@ export interface Style {
   elsewhere?: Record<string, string>;
   /** The language it is in: see words.ts. */
   lang?: string;
+  /** The colour that stands out most beside the first one, for something that has two. Left out, the next one that a part has. */
+  second?: string;
   /** Colour roles besides the ones that parts have. */
   roles?: string[];
   /** For a style where up is up: how far down each part belongs, from the sky to under the ground. Parts without a place are put so. */

@@ -132,7 +132,7 @@ type Plan = { end: number; beats: { from: number; rest: number; name?: string; s
 /** From side to side in the room of a part. */
 const ROOM = 148;
 /** How much is left of something behind a hill. */
-const GHOST = .3, /** How much of a part can be seen while it has no colour. */ FAINT = .25;
+const GHOST = .3, /** How much of a part or a line can be seen while it has no colour. Less, and nobody could count them on a dark page. */ FAINT = .5;
 /** A picture that is written out. Nothing else gets in, so a file can't make a page ask anybody for anything. */
 const PHOTO = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/, HEAVY = 600000;
 /** What comes along its own way, for each motion that lets it. Everything else is brought in whole by the style. */
@@ -148,12 +148,14 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
 
   /** Boards with their figures as items, wide and tall. Everything below draws and checks those. */
   const opened = new WeakMap<Board, [Unfolded?, Unfolded?]>(), speaking = new WeakSet<Plain>();
-  const open = (s: Board, tall = false): Unfolded => { const both = opened.get(s) ?? []; opened.set(s, both); const u = both[+tall] ??= unfold(s, { tall, role: Object.values(style.parts)[0][1], lang: style.lang, parts: style.parts, figures: style.figures, elsewhere: style.elsewhere }); if (u.told.length || u.wrong.length) speaking.add(u.board); return u; };
+  /** The colours of the style, and first the one that goes best with the first of all. */
+  const coloursOf = () => [...new Set([...(style.second ? [style.second] : []), ...Object.values(style.parts).map(p => p[1])])];
+  const open = (s: Board, tall = false): Unfolded => { const both = opened.get(s) ?? []; opened.set(s, both); const u = both[+tall] ??= unfold(s, { tall, role: Object.values(style.parts)[0][1], roles: coloursOf(), lang: style.lang, parts: style.parts, figures: style.figures, elsewhere: style.elsewhere }); if (u.told.length || u.wrong.length) speaking.add(u.board); return u; };
   const made = (s: Board, tall = false): Plain => { const u = open(s, tall); if (u.wrong.length) throw new Error(`Scene ${s.id}: ${mistakes(s).join('; ')}`); return u.board; };
   /** What can't be drawn. The figures say what is wrong with them, and the rest is checked without them. */
   const mistakes = (s: Board): string[] => { const u = open(s); return [...validate(u.board), ...u.wrong]; };
-  /** What is said to whoever can't see it, at a moment: what the author wrote, and then every figure on screen. */
-  const heardOf = (s: Board, st: State): string => { const all = open(s).told.filter(f => st.on[f.with] > 0).map(f => f.says(st.raw, st.on)), own = s.alt?.trim() ?? ''; return !all.length ? s.alt ?? '' : [...(own ? [/[.!?…]$/.test(own) ? own : `${own}.`] : []), ...all].join(' '); };
+  /** What is said to whoever can't see it, at a moment, about the wide version or the tall one: what the author wrote, and then every figure on screen. */
+  const heardOf = (s: Board, st: State, tall = false): string => { const all = open(s, tall).told.filter(f => st.on[f.with] > 0).map(f => f.says(st.raw, st.on)), own = s.alt?.trim() ?? ''; return !all.length ? s.alt ?? '' : [...(own ? [/[.!?…]$/.test(own) ? own : `${own}.`] : []), ...all].join(' '); };
 
   function validate(s: Plain): string[] {
     const out: string[] = [], ids = new Map(s.items.map(i => [i.id, i])), values = new Set(Object.keys(s.values ?? {})), made = new Map<string, number>();
@@ -531,7 +533,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
         } else if (i.kind === 'path') {
           const page = way(i, v, on).map(p => up(p as P)), ls = inFrame(page); if (long(page) > 2) { art += ls.map(l => B.curve(l, i.role, false, i.thin)).join(''); line(`the path ${i.id}`, ls); const last = ls.at(-1)?.at(-1); if (last) name(i, last, [1, 0]); }
         } else if (i.kind === 'line') {
-          const a = up(i.from.map(n => num(n, v)) as P), b = up(i.to.map(n => num(n, v)) as P); art += share([[a, b]], on).map(l => B.curve(l, i.role, i.thick, i.thin)).join(''); line(`the line ${i.id}`, [[a, b]]); name(i, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [0, -1]);
+          const a = up(i.from.map(n => num(n, v)) as P), b = up(i.to.map(n => num(n, v)) as P); art += faded(i.paint === undefined ? 1 : mixed(FAINT, 1, clamp(num(i.paint, v))), 0)(share([[a, b]], on).map(l => B.curve(l, i.role, i.thick, i.thin)).join('')); line(`the line ${i.id}`, [[a, b]]); name(i, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [0, -1]);
         } else if (i.kind === 'dot') {
           const p = up(bend(i.by, i.at.map(n => num(n, v)) as P)), own = i.size === undefined ? undefined : i.size * (f.x1 - f.x0) / (f.i.x[1] - f.i.x[0]) / 2, r = own ?? 12;
           art += soft(B.dot(p, i.role, own, i.paint === undefined ? undefined : clamp(num(i.paint, v)))); const box: P[] = [[p[0] - r, p[1] - r], [p[0] + r, p[1] - r], [p[0] + r, p[1] + r], [p[0] - r, p[1] + r]];
@@ -592,7 +594,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     const say = o.caption === false ? '' : lines(moved.length ? s.dials![moved.at(-1)!].say : beat.say, Z.say, SAY, Z.W - Z.sayX - (tall ? 20 : 36), 2).map((l, i) => T(Z.sayX, Z.sayY + i * Z.sayGap, esc(l), { f: SAY.font, s: Z.say, w: SAY.weight, halo: 'bg' })).join('');
     const live = !!o.viewer && !o.viewer.plain, { bits } = place(s, st, tall, live ? o.viewer : undefined), back = s.background && s.background !== 'plain' ? viewOf(s).ground(s.background, { x: 0, y: 0, s: 1 }, Z.W, H) : '';
     const ground = rect(0, 0, Z.W, H, 'bg') + back;
-    return { W: Z.W, H, live, alt: heardOf(board, st), bits: [{ id: 'ground', like: ground, art: ground }, ...(top ? [{ art: `<g transform="translate(0 ${f1(-top)})">${bits.map(b => b.art).join('')}</g>` }] : bits), { art: say }] };
+    return { W: Z.W, H, live, alt: heardOf(board, st, tall), bits: [{ id: 'ground', like: ground, art: ground }, ...(top ? [{ art: `<g transform="translate(0 ${f1(-top)})">${bits.map(b => b.art).join('')}</g>` }] : bits), { art: say }] };
   }
   const sceneStill = (s: Board, step?: number, o: FrameOptions = {}) => { const b = plan(made(s)).beats; return sceneFrame(s, b[(step ?? b.length) - 1].rest, { caption: false, trim: true, ...o }); };
 

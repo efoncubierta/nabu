@@ -35,7 +35,7 @@ type Loose<A> = A extends unknown ? Omit<A, 'on' | 'name' | 'about'> & { name?: 
 /** What the engine knows about an item that came out of a figure, and no document can say. */
 export interface Extra {
   /** It is there while this is more than 0. */ when?: Num;
-  /** How much of its colour an area, a dot or a part has, from 0 to 1. Without colour it can still be chosen: a dot keeps its edge, and a part is faint. */ paint?: Num;
+  /** How much of its colour an area, a dot, a part or a line has, from 0 to 1. Without colour it can still be chosen: a dot keeps its edge, and a part or a line is faint. */ paint?: Num;
   /** Nobody can choose it: a line, or words. */ mute?: boolean;
   /** The id of the figure it is a piece of. */ figure?: string;
 }
@@ -45,7 +45,7 @@ export type Piece = Loose<Known> & Extra;
 
 /** What a figure can use while it draws. */
 export interface Tools {
-  tall: boolean; role: string; lang: Lang; /** The author lets viewers choose its pieces. What nobody would choose otherwise, such as each of a hundred marks, is mute without it, so that the keyboard doesn't stop at all of them. */ choosable: boolean;
+  tall: boolean; role: string; /** Another colour of the style, for a figure that needs two. */ second: string; lang: Lang; /** The author lets viewers choose its pieces. What nobody would choose otherwise, such as each of a hundred marks, is mute without it, so that the keyboard doesn't stop at all of them. */ choosable: boolean;
   /** One of its values, as a sum for its items. */ of(name: string): Num;
   /** The most and the least that one of its values can be, in any step and wherever a slider goes. */ most(name: string): number; least(name: string): number;
   /** Makes a function for its sums, and gives its name. */ define(name: string, takes: string[], body: string): string;
@@ -60,7 +60,7 @@ export interface Figure<W = any> {
   odd(now: Values, w: W): string | undefined;
   draw(w: W, tools: Tools): Drawing;
   /** What it says of itself. hushed are the values that a quiet slider keeps to itself, and written is true while the piece called value, or row2.value, is in the picture. */
-  says(now: Values, w: W, o: { lang: Lang; value: boolean; hushed: Set<string>; written: boolean; /** What a part of the style or its kits is called. */ called(part: string): string }): string;
+  says(now: Values, w: W, o: { /** Which version is on screen, for a figure that draws less on a tall page. */ tall: boolean; lang: Lang; value: boolean; hushed: Set<string>; written: boolean; /** What a part of the style or its kits is called. */ called(part: string): string }): string;
 }
 
 /** Some figures that belong together. A set is a folder, figures/<id>, whose src/index.ts gives this as `set`. */

@@ -67,12 +67,13 @@ function* places(s: Board, matter: Set<string>): Generator<{ values: Values; whe
 }
 
 /** Turns the figures of a board into items. Without any, the board comes back as it was. */
-export function unfold(s: Board, { tall, role, lang, ...stock }: { tall: boolean; role: string; lang?: string } & Stock): Unfolded {
+export function unfold(s: Board, { tall, role, roles = [], lang, ...stock }: { tall: boolean; role: string; /** Other colours, for a figure that needs two. */ roles?: string[]; lang?: string } & Stock): Unfolded {
   const figures = s.items.filter(isFigure), of = new Map<string, string>(), wrong: string[] = [], told: Told[] = [];
   if (!figures.length) return { board: (s.tall ? s : { ...s, tall: {} }) as Plain, wrong, told };
   const values = new Set(Object.keys(s.values ?? {})), functions = { ...s.functions }, own = (LANGS as readonly string[]).includes(langOf(lang)) ? langOf(lang) as Lang : 'en';
   const taken = [...values, ...Object.keys(functions)]; let first = 'fig'; while (taken.some(n => n.startsWith(first))) first += '_';
   const loose = figures.filter(f => !(tall ? s.tall?.[f.id]?.at : f.at)), page = PAGE[tall ? 'tall' : 'wide'], made = new Map<string, Made[]>();
+  const named = new Set(s.steps.flatMap(q => [...q.show ?? [], ...q.hide ?? [], ...q.highlight ?? [], ...Object.keys(q.write ?? {})]));
   /** The dials that keep a value quiet. */
   const quiet = new Set(Object.entries(s.dials ?? {}).filter(([, d]) => d.quiet).map(([v]) => v));
 
@@ -100,18 +101,18 @@ export function unfold(s: Board, { tall, role, lang, ...stock }: { tall: boolean
     // Its values become functions, because a function reads the values of the board whatever letters the sum around it uses.
     const mark = `${first}${n}_`, define = (name: string, takes: string[], body: string) => { functions[`${mark}${name}(${takes.join(', ')})`] = body; return `${mark}${name}`; };
     const sums = new Map(all.map(({ name, is, whole }): [string, Num] => { const steady = !uses(is, functions).length, k = steady && num(is, scope(s.functions, {})); return [name, typeof k === 'number' ? whole ? Math.round(k) : k : `${define(name, [`${mark}x`], whole === 'builds' ? `round(${is})` : `${is}`)}(0)`]; }));
-    const { size: [w, h], items } = figure.draw(f.with, { tall, role: f.role ?? role, lang: own, choosable: !!f.choosable, of: k => sums.get(k)!, most: k => most.get(k)!, least: k => least.get(k)!, define });
+    const { size: [w, h], items } = figure.draw(f.with, { tall, role: f.role ?? role, second: roles.find(r => r !== (f.role ?? role)) ?? role, lang: own, choosable: !!f.choosable, of: k => sums.get(k)!, most: k => most.get(k)!, least: k => least.get(k)!, define });
     // Those without a place share the page: side by side if it is wide, one below the other if it is tall.
     const k = Math.max(0, loose.indexOf(f)), parts = Math.max(1, loose.length), gap = 50, cell = tall ? { x: page.x, y: page.y + k * (page.h + gap) / parts, w: page.w, h: (page.h + gap) / parts - gap } : { x: page.x + k * (page.w + gap) / parts, y: page.y, w: (page.w + gap) / parts - gap, h: page.h };
     const there = tall ? s.tall?.[f.id] : f, fit = Math.min(cell.w, WIDEST, cell.h * w / h), high = typeof there?.size === 'number' ? there.size : fit, unit = high / w, [x, y] = there?.at ?? [cell.x + cell.w / 2, cell.y + cell.h / 2], edge = EDGE * Math.max(w, h);
     const axes: Made = { id: `${f.id}.axes`, kind: 'axes', name: f.figure, about: f.figure, at: [x - (w / 2 + edge) * unit, y - (h / 2 + edge) * unit], size: [(w + 2 * edge) * unit, (h + 2 * edge) * unit], x: [-edge, w + edge], y: [-edge, h + edge], ticks: [0, 0], when: 0, mute: true, figure: f.id };
     const full = (i: Piece): Made => ({ name: f.figure, about: f.figure, ...i, id: `${f.id}.${i.id}`, on: axes.id, figure: f.id, ...(i.kind === 'equation' ? { size: Math.round(Math.max(LETTERS[0], Math.min(LETTERS[1], (i.size ?? .1) * unit))) } : {}), ...(f.choosable && !i.mute ? { choosable: true } : {}) }) as Made;
     const missing = new Set(items.flatMap(i => i.kind === 'part' && !has(stock.parts, i.part) ? [i.part] : [])); for (const m of missing) say(`is made of ${m}, and there is no part called that in this style or its kits`); if (missing.size) return;
-    // What is never there is left out, except for what a slider takes hold of.
-    const out = [axes, ...items.filter(i => typeof i.when !== 'number' || i.when > 0 || HANDLE.test(i.id)).map(full)]; made.set(f.id, out); for (const i of out) of.set(i.id, f.id);
+    // What is never there is left out, except for what a slider takes hold of, and what a step names: a figure can draw less on a tall page.
+    const out = [axes, ...items.filter(i => typeof i.when !== 'number' || i.when > 0 || HANDLE.test(i.id) || named.has(`${f.id}.${i.id}`)).map(full)]; made.set(f.id, out); for (const i of out) of.set(i.id, f.id);
 
     const hushed = new Set(all.filter(v => uses(v.is, s.functions).some(u => quiet.has(u))).map(v => v.name));
-    told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { lang: own, value: f.tells === 'value', hushed, written: out.some(i => /\.value(\.|$)/.test(i.id) && on[i.id] > 0), called: part => has(stock.parts, part)?.[0] ?? part }); } });
+    told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { tall, lang: own, value: f.tells === 'value', hushed, written: out.some(i => /\.value(\.|$)/.test(i.id) && on[i.id] > 0), called: part => has(stock.parts, part)?.[0] ?? part }); } });
   });
 
   // Where something is wrong, the rest of the board can still be checked: an empty place stands for the figure.

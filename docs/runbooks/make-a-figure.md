@@ -32,7 +32,7 @@
    | `draw` | Its size and its items, in units of its own |
    | `says` | What it says of itself, in each of the six languages |
 
-   An item called `handle` is a line whose end a slider can take hold of, with `"grab": "f"`. `handle2` is another one that moves with the same value, such as the other hand of a clock, and both have a `name`. The piece called `value` is what the figure writes about itself: `says` knows if it is on screen.
+   An item called `handle` is a line whose end a slider can take hold of, with `"grab": "f"`. `handle2` is another one that moves with the same value, such as the other hand of a clock, and both have a `name`. The piece called `value` is what the figure writes about itself: `says` knows if it is on screen. `tools.second` is another colour of the style, for a figure that needs two. `draw` and `says` both know if the page is `tall`, so a figure can draw less there and say so. A piece that is only on the wide page has `"when": 0` on the tall one.
 2. `src/index.ts`: its import, its name in `figures`, and its interface in `Item`: `FractionItem | ClockItem`.
 3. `set.json`: its name, in the same order, and what it is for.
 4. `examples/<figure>.json`, with a value that a slider moves if it has one, and a part in `guide.md`.
