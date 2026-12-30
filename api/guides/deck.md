@@ -5,6 +5,9 @@ A deck is a talk: slides that play a scene of the project one step at a time, or
 - Layouts with words: `title`, `section`, `statement`, `points` (up to a few short ones, which arrive one at a time) and `close`. `part` draws one part of the style beside them.
 - `change` on the deck says how one slide takes the place of another: `fade`, `push` or `zoom`. Without it there is only a cut. A slide can say its own. Use one in the whole talk, and another only where it means something.
 - A scene with `"fill": true` gets as large as the slide allows, and what each step says goes to a band at the foot. It can have a `title` above it. A scene of few parts gains most: one that is already as wide as the slide does not get larger. If its letters would be too small to read from the back, checking says so: show fewer steps with `from` and `to`, or take the title out.
+- `number` shows one large number, with what it means as its title. Write it with its sign and its unit. It counts up as it arrives. One in a talk is remembered, and five are not.
+- `quote` shows what somebody said, as its title and without quotation marks, and `by` says who. Only quote what you can point to.
+- `cards` shows two to four things side by side, each with a `name`, and a `text` and a `part` if they help. They arrive one at a time.
 - `code` shows code, and then one mark at a time with what to say about it. `compare` puts two options side by side.
 - A stop is a moment where the talk waits: every step of a scene, every point, every mark, every option. `notes` is one text for the slide, or a list with one for each stop.
 - Let the scenes explain and the words frame them. One idea for each slide, and few words: the speaker says the rest.

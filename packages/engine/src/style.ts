@@ -1,3 +1,4 @@
+import type { More } from './layouts.ts';
 import type { P } from './draw.ts';
 import type { OwnPart } from './kits.ts';
 import type { Patch } from './space.ts';
@@ -125,6 +126,8 @@ export interface Style {
   board: Board;
   /** The same layouts in every style, so a deck can change style. */
   slides: Record<'title' | 'section' | 'statement' | 'points' | 'close', DrawLook> & { code: DrawCode; compare: DrawCompare };
+  /** Its own look for the layouts that the engine makes by itself. */
+  more?: More;
 }
 
 /** Tokens the engine draws with, so every pack must define them. */

@@ -2,6 +2,68 @@
  "$ref": "#/definitions/DeckFile",
  "$schema": "http://json-schema.org/draft-07/schema#",
  "definitions": {
+  "Card<string>": {
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "part": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "type": "object"
+  },
+  "CardsSlide<string>": {
+   "additionalProperties": false,
+   "description": "Two to four things side by side. They arrive one at a time.",
+   "properties": {
+    "cards": {
+     "items": {
+      "$ref": "#/definitions/Card%3Cstring%3E"
+     },
+     "type": "array"
+    },
+    "change": {
+     "$ref": "#/definitions/Change"
+    },
+    "layout": {
+     "const": "cards",
+     "type": "string"
+    },
+    "motion": {
+     "$ref": "#/definitions/Motion"
+    },
+    "notes": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     ]
+    },
+    "title": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "layout",
+    "title",
+    "cards"
+   ],
+   "type": "object"
+  },
   "Change": {
    "description": "How one slide takes the place of another.",
    "enum": [
@@ -174,6 +236,15 @@
        },
        {
         "$ref": "#/definitions/CompareSlide%3Cstring%3E"
+       },
+       {
+        "$ref": "#/definitions/NumberSlide"
+       },
+       {
+        "$ref": "#/definitions/QuoteSlide"
+       },
+       {
+        "$ref": "#/definitions/CardsSlide%3Cstring%3E"
        }
       ]
      },
@@ -203,6 +274,47 @@
    ],
    "type": "string"
   },
+  "NumberSlide": {
+   "additionalProperties": false,
+   "description": "One large number, with what it means as its title. If there is one number in it, it counts up.",
+   "properties": {
+    "change": {
+     "$ref": "#/definitions/Change"
+    },
+    "layout": {
+     "const": "number",
+     "type": "string"
+    },
+    "motion": {
+     "$ref": "#/definitions/Motion"
+    },
+    "notes": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     ]
+    },
+    "number": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "layout",
+    "number",
+    "title"
+   ],
+   "type": "object"
+  },
   "Option<string>": {
    "additionalProperties": false,
    "properties": {
@@ -229,6 +341,47 @@
    "required": [
     "name",
     "text"
+   ],
+   "type": "object"
+  },
+  "QuoteSlide": {
+   "additionalProperties": false,
+   "description": "What somebody said. The title is what, without quotation marks.",
+   "properties": {
+    "by": {
+     "type": "string"
+    },
+    "change": {
+     "$ref": "#/definitions/Change"
+    },
+    "layout": {
+     "const": "quote",
+     "type": "string"
+    },
+    "motion": {
+     "$ref": "#/definitions/Motion"
+    },
+    "notes": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     ]
+    },
+    "title": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "layout",
+    "title",
+    "by"
    ],
    "type": "object"
   },

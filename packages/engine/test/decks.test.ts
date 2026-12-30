@@ -9,6 +9,7 @@ import { loadProject } from '../../../tools/project.ts';
 import { connect } from '../src/index.ts';
 import { CHANGES, between } from '../src/change.ts';
 import { decks } from '../src/deck.ts';
+import { counted, layouts } from '../src/layouts.ts';
 import type { Style } from '../src/style.ts';
 
 const STYLES = [clean, sketchbook].map(k => k.style as Style), make = (style = STYLES[0]!, films = {}) => decks(style, films), deck = (slides: object[], more: object = {}): any => ({ id: 'test', title: 'A test', slides, ...more });
@@ -54,4 +55,33 @@ test('what can’t be read from the back is told', () => {
   const nodes = Array.from({ length: 54 }, (_, i) => ({ id: `n${i}`, kind: 'note', at: [i % 6, Math.floor(i / 6)], label: `Number ${i}` })), films = filmsOf({ many: { id: 'many', alt: 'Many', nodes, edges: [], tall: { at: Object.fromEntries(nodes.map((x, i) => [x.id, [i % 3, Math.floor(i / 3)]])) } }, lone: lone() });
   assert.match(make(STYLES[0], films).checkDeck(deck([{ scene: 'many', fill: true, title: 'All' }])).join(), /slide 1: its letters would be \d+ high in the \w+ version, and it takes 18/); assert.deepEqual(make(STYLES[0], films).checkDeck(deck([{ scene: 'lone', fill: true, title: 'Two' }])), []);
   assert.match(make(STYLES[0], films).checkDeck(deck([{ scene: 'lone', title: 'Two' }])).join(), /only if it fills/); assert.match(make(STYLES[0], films).checkDeck(deck([{ scene: 'lone', fill: true, title: 'A title that goes on and on, far beyond anything that somebody could say in one breath or read on a wall' }])).join(), /the title in the \w+ version is too long/);
+});
+
+/** Every word of a picture, with the room it takes. */
+const wordsAt = (svg: string) => [...svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"([^>]*)>([^<]*)</g)].map(m => ({ x: +m[1]!, y: +m[2]!, px: +(m[3]!.match(/font-size[=:]"?([\d.]+)/)?.[1] ?? 0), says: m[4]! }));
+const fresh = (n: number, layout: string): any => layout === 'number' ? { layout, number: '97 %', title: 'x '.repeat(n) } : layout === 'quote' ? { layout, title: 'word '.repeat(n), by: 'An old joke' } : { layout, title: 'Cards', cards: Array.from({ length: 2 + n % 3 }, () => ({ name: 'A name', text: 'word '.repeat(n) })) };
+test('a number, a quote and cards hold the longest words that the checker lets through', () => {
+  for (const [i, style] of STYLES.entries()) for (const layout of ['number', 'quote', 'cards']) for (const more of [0, 1, 2]) {
+    const { checkDeck, show } = make(style); let n = 1; while (n < 300 && !checkDeck(deck([fresh(n + 3, layout)])).length) n += 3;
+    assert.ok(n > 3 && n < 300, `${layout} never fills`); const slide = fresh(n, layout); if (layout === 'cards') slide.cards.length = Math.min(slide.cards.length, 2 + more);
+    if (checkDeck(deck([slide])).length) continue; const { film } = show(deck([slide], { sign: 'The sign' })).slides[0]!;
+    for (const tall of [false, true]) { const all = wordsAt(film.frame(film.beats.at(-1)!.rest, tall)), sign = all.find(w => w.says === 'The sign')!, rest = all.filter(w => w !== sign && w.says.trim()); assert.ok(rest.length > 1); for (const w of rest) assert.ok(w.y > 40 && w.y < sign.y - 16, `${i} ${layout} ${tall}: ${w.says} at ${w.y}, the sign at ${sign.y}`); }
+  }
+});
+test('cards arrive one at a time, and there are two to four', () => {
+  const card = (name: string) => ({ name, text: 'It is so', part: 'note' }), cards = ['Ann', 'Bob', 'Cid'].map(card), { film, stops } = make().show(deck([{ layout: 'cards', title: 'Three', cards }])).slides[0]!; assert.deepEqual(stops, [0, 1, 2]);
+  stops.forEach((n, i) => { const f = film.frame(film.beats[n]!.rest, false); assert.deepEqual(['Ann', 'Bob', 'Cid'].map(x => f.includes(`>${x}<`)), [true, i > 0, i > 1]); });
+  for (const n of [1, 5]) assert.match(make().checkDeck(deck([{ layout: 'cards', title: 'x', cards: Array.from({ length: n }, () => card('a')) }])).join(), /room for two to four/);
+  assert.match(make().checkDeck(deck([{ layout: 'cards', title: 'x', cards: [card('a'), { name: 'b', part: 'ghost' }] }])).join(), /no part called ghost/);
+});
+test('a number counts up to what is written, with its marks where they were', () => {
+  for (const w of ['97 %', '-3.5 °C', '1,250,000', '1.250.000 €', '0.125', '+12,5 %', 'x40', '1 250', '1969', 'None', '3 in 4', '5–10', '12345678901234567890']) { assert.equal(counted(w, 1), w); assert.equal(counted(w, 2), w); }
+  assert.equal(counted('97 %', 0), '0 %'); assert.equal(counted('97 %', .5), '49 %'); assert.equal(counted('-3.5 °C', 0), '-0.0 °C'); assert.equal(counted('0.125', .1), '0.013'); assert.equal(counted('1,250,000', .5), '625,000'); assert.equal(counted('1,250,000', .8), '1,000,000');
+  for (const w of ['None', '3 in 4', '5–10', '12345678901234567890']) assert.equal(counted(w, .2), w);
+  const { film, name } = make().show(deck([{ layout: 'number', number: '97 %', title: 'never ask' }])).slides[0]!; assert.equal(name, '97 % never ask'); assert.match(film.frame(0, false), />0 %</); assert.match(film.frame(0, false), /aria-label="97 % never ask"/); assert.match(film.frame(film.beats[0]!.rest, false), />97 %</);
+  assert.match(make().checkDeck(deck([{ layout: 'number', number: '1,250,000,000,000,000 euros a year', title: 'x' }])).join(), /number in the wide version is too long/); assert.match(make().checkDeck(deck([{ layout: 'number', number: ' ', title: 'x' }])).join(), /no number/);
+});
+test('a style can draw a layout its own way, and one that knows nothing of them still works', () => {
+  const own = { ...STYLES[0]!, more: { quote: (o: { tall: boolean }) => ({ ...layouts(STYLES[0]!).quote(o), art: '<g id="mine"/>' }) } } as Style; assert.match(make(own).show(deck([fresh(3, 'quote')])).slides[0]!.film.frame(9, false), /id="mine"/);
+  const bare = { ...STYLES[0]!, board: { ...STYLES[0]!.board, part: undefined } } as Style; make(bare).show(deck([{ layout: 'cards', title: 'x', cards: [{ name: 'a', part: 'note' }, { name: 'b' }] }])).slides[0]!.film.frame(9, true);
 });
