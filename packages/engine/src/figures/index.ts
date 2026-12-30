@@ -4,7 +4,7 @@ import { type Num, type Values, num, scope } from '../maths.ts';
 import { stepsOf } from '../dials.ts';
 import { LANGS, type Lang, langOf } from '../words.ts';
 import type { Schema } from '../shape.ts';
-import { type Figure, type FigureItem, type Made, type Piece, uses } from './figure.ts';
+import { type Figure, type FigureItem, type Made, type Piece, type Value, uses } from './figure.ts';
 
 /** The figures that there are to draw with, and those that are in a set nobody asked for, each with the name of its set. */
 export interface Stock { figures?: Record<string, Figure>; elsewhere?: Record<string, string>; /** What there is to draw with in the style and its kits, with what it is called first. */ parts?: Record<string, readonly [name: string, ...unknown[]]> }
@@ -68,6 +68,24 @@ function* places(s: Board, matter: Set<string>): Generator<{ values: Values; whe
   }
 }
 
+/** Whether some of a figure is on screen after a step, counting from 0. */
+function shown(s: Board, id: string, step: number): boolean {
+  const some = (list?: string[]) => !!list?.some(i => i === id || i.startsWith(`${id}.`)), first = s.steps.find(q => q.show?.includes(id) || q.hide?.includes(id)); let on = !first?.show?.includes(id);
+  for (const q of s.steps.slice(0, step + 1)) { if (q.hide?.includes(id)) on = false; if (some(q.show)) on = true; } return on;
+}
+/** Where a value goes back while another one goes on by itself, after some step or with a slider at one of its ends. A fall of nearly all its range is no way back: it starts again, as after midnight. */
+function wayBack(s: Board, { is, from, to }: Value, matter: string[], there: (step: number) => boolean): { step: number; by: string } | undefined {
+  const now = { ...s.values };
+  for (const [i, q] of s.steps.entries()) {
+    const old = scope(s.functions, { ...now }); for (const [k, n] of Object.entries(q.set ?? {})) now[k] = num(n, old); if (!there(i)) continue;
+    for (const [v, r] of Object.entries(s.runs ?? {})) {
+      if (!matter.includes(v) || r.steps && !r.steps.includes(i + 1)) continue;
+      const others = Object.entries(s.dials ?? {}).filter(([d]) => d !== v && matter.includes(d)).flatMap(([d, { kind, from, to }]) => (kind === 'switch' ? [0, 1] : [from!, to!]).map(n => ({ [d]: n })));
+      for (const more of [{}, ...others]) { const all = Array.from({ length: 97 }, (_, k) => num(is, scope(s.functions, { ...now, ...more, [v]: r.from + (r.to - r.from) * k / 96 }))), size = to - from; if (all.some((x, k) => { const by = k ? x - all[k - 1] : 0; return by < -1e-6 && -by < size * .4 || r.back && by > 1e-6; })) return { step: i + 1, by: v }; }
+    }
+  }
+}
+
 /** Whether one figure is on screen whenever another one is: no step hides any of it, and it comes no later. */
 function always(s: Board, one: string, other: string): boolean {
   const first = (id: string) => s.steps.findIndex(q => q.show?.some(i => i === id || i.startsWith(`${id}.`)));
@@ -75,7 +93,7 @@ function always(s: Board, one: string, other: string): boolean {
 }
 
 /** Turns the figures of a board into items. Without any, the board comes back as it was. */
-export function unfold(s: Board, { tall, role, roles = [], nature, lang, ...stock }: { tall: boolean; role: string; /** Other colours, for a figure that needs two. */ roles?: string[]; nature?: { warm: string; cool: string }; lang?: string } & Stock): Unfolded {
+export function unfold(s: Board, { tall, role, roles = [], nature, lang, ...stock }: { tall: boolean; role: string; /** Other colours, for a figure that needs two. */ roles?: string[]; nature?: { warm: string; cool: string; hot?: string }; lang?: string } & Stock): Unfolded {
   const figures = s.items.filter(isFigure), of = new Map<string, string>(), wrong: string[] = [], told: Told[] = [];
   if (!figures.length) return { board: (s.tall ? s : { ...s, tall: {} }) as Plain, wrong, told };
   const values = new Set(Object.keys(s.values ?? {})), functions = { ...s.functions }, own = (LANGS as readonly string[]).includes(langOf(lang)) ? langOf(lang) as Lang : 'en';
@@ -105,6 +123,7 @@ export function unfold(s: Board, { tall, role, roles = [], nature, lang, ...stoc
       }
     } catch (e) { return void wrong.push(`${f.id}: ${(e as Error).message}`); }
     if (seen.size || all.length && !most.size) return;
+    for (const v of all) { const b = v.onward && wayBack(s, v, uses(v.is, functions), k => shown(s, f.id, k)); if (b) wrong.push(`the ${v.called} of ${f.id} can't go back by itself, in step ${b.step} while ${b.by} goes on: ${v.onward}`); }
 
     // Its values become functions, because a function reads the values of the board whatever letters the sum around it uses.
     const mark = `${first}${n}_`, define = (name: string, takes: string[], body: string) => { functions[`${mark}${name}(${takes.join(', ')})`] = body; return `${mark}${name}`; };
@@ -112,7 +131,7 @@ export function unfold(s: Board, { tall, role, roles = [], nature, lang, ...stoc
     // Those without a place share the page: side by side if it is wide, one below the other if it is tall.
     const k = Math.max(0, loose.indexOf(f)), parts = Math.max(1, loose.length), gap = 50, cell = tall ? { x: page.x, y: page.y + k * (page.h + gap) / parts, w: page.w, h: (page.h + gap) / parts - gap } : { x: page.x + k * (page.w + gap) / parts, y: page.y, w: (page.w + gap) / parts - gap, h: page.h };
     const there = tall ? s.tall?.[f.id] : f, given = typeof there?.size === 'number' ? there.size : undefined, widest = Math.min(cell.w, figure.full ? Infinity : WIDEST), room = given === undefined ? { w: widest, h: cell.h } : { w: given, h: given * cell.h / widest, given: true }, mine = f.role ?? role;
-    const { size: [w, h], items } = figure.draw(f.with, { tall, room, before: figures.slice(0, n).find(g => g.figure === f.figure && always(s, g.id, f.id))?.with, role: mine, warm: f.role ?? nature?.warm ?? role, cool: nature?.cool ?? role, second: [...nature ? [nature.warm, nature.cool] : [], ...roles].find(r => r !== mine) ?? mine, lang: own, choosable: !!f.choosable, of: k => sums.get(k)!, most: k => most.get(k)!, least: k => least.get(k)!, define });
+    const { size: [w, h], items } = figure.draw(f.with, { tall, room, before: figures.slice(0, n).find(g => g.figure === f.figure && always(s, g.id, f.id))?.with, role: mine, warm: f.role ?? nature?.warm ?? role, cool: nature?.cool ?? role, hot: f.role ?? nature?.hot ?? nature?.warm ?? role, second: [...nature ? [nature.warm, nature.cool] : [], ...roles].find(r => r !== mine) ?? mine, lang: own, choosable: !!f.choosable, of: k => sums.get(k)!, most: k => most.get(k)!, least: k => least.get(k)!, define });
     const high = given ?? Math.min(room.w, room.h * w / h), unit = high / w, [x, y] = there?.at ?? [cell.x + cell.w / 2, cell.y + cell.h / 2], edge = EDGE * Math.max(w, h);
     const axes: Made = { id: `${f.id}.axes`, kind: 'axes', name: f.figure, about: f.figure, at: [x - (w / 2 + edge) * unit, y - (h / 2 + edge) * unit], size: [(w + 2 * edge) * unit, (h + 2 * edge) * unit], x: [-edge, w + edge], y: [-edge, h + edge], ticks: [0, 0], when: 0, mute: true, figure: f.id };
     const full = (i: Piece): Made => ({ name: f.figure, about: f.figure, ...i, id: `${f.id}.${i.id}`, on: axes.id, figure: f.id, ...(i.kind === 'equation' ? { size: Math.round(Math.max(LETTERS[0], Math.min(LETTERS[1], (i.size ?? .1) * unit))) } : {}), ...(f.choosable && !i.mute ? { choosable: true } : {}) }) as Made;

@@ -74,7 +74,7 @@ export const clock: Figure<ClockValues> = {
     if (w.hours !== undefined && w.hours !== 12 && w.hours !== 24) out.push('can have 12 hours or 24');
     return out;
   },
-  values: w => clocks(w).flatMap((t, r): Value[] => t === undefined ? [] : [{ name: `time${r + 1}`, called: `time${w.compare ? ` of clock ${r + 1}` : ''}`, is: isTime(t) ? t.split(':').reduce((n, x) => n * 60 + +x, 0) : t, from: 0, to: DAY, whole: 'moves', hint: 'It counts the minutes from midnight' }]),
+  values: w => clocks(w).flatMap((t, r): Value[] => t === undefined ? [] : [{ name: `time${r + 1}`, called: `time${w.compare ? ` of clock ${r + 1}` : ''}`, is: isTime(t) ? t.split(':').reduce((n, x) => n * 60 + +x, 0) : t, from: 0, to: DAY, whole: 'moves', hint: 'It counts the minutes from midnight', onward: 'a clock only goes forward' }]),
   odd: () => undefined,
   draw(w, tools) {
     const all = clocks(w), face = faceOf(w, all.length, tools.room), { cols, half } = face, t = WORDS[tools.lang], box: [number, number] = [2 * half, 2 * half + (w.write ? BELOW : 0)], rows = Math.ceil(all.length / cols), items: Piece[] = [], size: [number, number] = [cols * box[0] + (cols - 1) * GAP, rows * box[1] + (rows - 1) * GAP];

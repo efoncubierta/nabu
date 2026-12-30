@@ -45,6 +45,11 @@ test('a kit is drawn from data, in its language, and leaves the style as it was'
   undo(); assert.equal(JSON.stringify([style.parts, style.arrows, style.roles]), before); assert.ok(!style.parts.dog);
 });
 
+test('a kit can change the red of what is hot, and it still stands out', () => {
+  const was = tokens(source), t = tokens(dye(source, pond(k => { k.colours = { hot: { light: '#1f7a4d', dark: '#7fd6a8', use: 'Hot.' } }; })));
+  for (const theme of ['light', 'dark'] as const) { assert.notEqual(t.colour('hot-text', theme), was.colour('hot-text', theme)); assert.ok(contrast(t.colour('hot-text', theme), t.colour('bg', theme)) >= 4.5); }
+});
+
 test('words in any colour of a kit, and on it, pass WCAG AA', () => {
   for (const light of ['#ffe600', '#101010', '#7f7f7f', '#ffffff', '#c02060']) {
     const t = tokens(dye(source, pond(k => { k.colours = { mine: { light, use: 'x' } }; })));

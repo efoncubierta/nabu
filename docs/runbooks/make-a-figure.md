@@ -34,7 +34,9 @@
 
    An item called `handle` is a line whose end a slider can take hold of, with `"grab": "f"`. `handle2` is another one that moves with the same value, such as the other hand of a clock, and both have a `name`.
 
-   While it draws, `o.warm` and `o.cool` are the colours of the style for what has one by nature, such as light and water. `o.second` is another colour than its own, for two things that are alike, such as those hands. A style says which they are once, in `nature`. `strong: true` on an area gives it the colour for words, for what has to stand out on a pale one.
+   A value that can't go the other way round, such as time, says why in `onward`: then nothing takes it back by going on by itself, and a slider still can.
+
+   While it draws, `o.warm` and `o.cool` are the colours of the style for what has one by nature, such as light and water, and `o.hot` a red, such as the liquid of a thermometer. `o.second` is another colour than its own, for two things that are alike, such as those hands. A style says which they are once, in `nature`. `strong: true` on an area gives it the colour for words, for what has to stand out on a pale one.
 
    `o.room` is how much page it has, in pixels, for one that is laid out in another way where there is less. It is drawn as large as fits, up to 900 wide, or as wide as the page if the figure has `full: true`. Work sizes out from that, and never from a size of the page that you write down. `o.tall` says if the page is tall, so a figure can draw less there. A piece that is only on the wide page has `"when": 0` on the tall one. `o.before` is how one of the same kind is written that is on screen before it, so that a note is there once.
 

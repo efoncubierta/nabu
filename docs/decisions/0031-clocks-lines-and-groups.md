@@ -29,7 +29,7 @@
 **The groups.**
 
 - **One figure for equal groups, for sharing and for some of a number.** All three are things to count, and what changes is which numbers are given. With `each`, how many in all follows. With `things`, how many in each and what is left over follow, so they can't disagree.
-- **`shared` is how many have been given out**, one by one, once round and again. Things are never made or lost: each goes from where they are together to its place, once. Those that don't make a whole round stay, because that is what left over means.
+- **`shared` is how many have been given out**, one by one, once round and again. Things are never made or lost: each goes from where they are together to its place, once. Those that don't make a whole round stay, because that is what left over means. The sum is written once all that can be is shared out: before, it would say of empty plates what nobody can see yet. `"write": "always"` writes it from the start.
 - **3 of 8 is `taken`, as in a fraction.** A counter without colour keeps its edge, and a picture is faint: a style draws its pictures, and only a kit could be told to leave out the colour. Half of it is left, because with a quarter they could not be counted on a dark page. A dot can have a size now, so a counter is one item and any style can draw it.
 - **`look` says how many are in each group and `value` how many in all.** The product is what the picture is for. `write` says it, because then it can be read.
 - **A plate that comes or goes moves no other.** The places are for the most there can be, so few groups are not in the middle while a slider can bring more: they would go half a place aside at each step, under the finger. Where their number stays, the last row is in the middle.

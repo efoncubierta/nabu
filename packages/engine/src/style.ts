@@ -112,7 +112,7 @@ export interface Style {
   /** Colour roles besides the ones that parts have. */
   roles?: string[];
   /** Which of its colours go with what has one by nature, for a figure that shows some: warm is light and fire, and cool is water and a clear sky. Something with two colours, such as the hands of a clock, has these two. */
-  nature?: { warm: string; cool: string };
+  nature?: { warm: string; cool: string; /** What is hot enough to be red, such as the liquid of a thermometer, which children know so. Left out, warm. */ hot?: string };
   /** For a style where up is up: how far down each part belongs, from the sky to under the ground. Parts without a place are put so. */
   levels?: Record<string, number>;
   /** Every arrow type, in legend order: its name there, and the distance from its line to its label. goes is for what only makes sense one way, like rain. */

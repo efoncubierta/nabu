@@ -91,3 +91,9 @@ test('it can turn by itself, and nobody sees where a day begins, unless its hour
   for (const w of [{}, { seen: 'side' }, { latitude: -70, month: 6 }]) assert.deepEqual(kit.checkScene(b(w)), []);
   assert.match(kit.checkScene(b({ write: true })).join(), /the picture jumps when h starts again/); assert.deepEqual(kit.checkScene(b({ write: true }, { jump: true })), []);
 });
+
+test('neither the Earth nor the year goes back by itself', () => {
+  const b = (w: object, run: object): any => ({ id: 'turns', values: { h: 9 }, runs: { h: { from: 0, to: 24, seconds: 16, ...run } }, items: [{ id: 'f', kind: 'figure', figure: 'day', with: { latitude: 40, month: 12, ...w } }], steps: [{ name: 'One', say: ['Look.'] }] });
+  assert.match(kit.checkScene(b({ hour: 'h' }, { back: true })).join(), /the hour of f can't go back by itself.*turns only one way/); assert.match(kit.checkScene(b({ hour: '24 - h' }, {})).join(), /can't go back by itself/); assert.deepEqual(kit.checkScene(b({ hour: '(24 + h) - 24 * floor((24 + h) / 24)' }, {})), [], 'midnight is no way back');
+  assert.match(kit.checkScene(b({ month: 'h' }, { from: 1, to: 12, step: 1, back: true })).join(), /the month of f can't go back by itself/); assert.doesNotMatch(kit.checkScene(b({ latitude: 'h' }, { back: true })).join(), /go back/);
+});

@@ -91,3 +91,13 @@ test('they can be given out by themselves, and stop on whole ones', () => {
   says(board({ groups: 4, things: 'n', shared: 's' }, {}, { values: { s: 0, n: 13 }, runs: run({ step: 1 }), dials: { n: dial({ from: 10, to: 13 }) } }), /with n at 10 and s at 1[123]/);
   const { alt: _, ...f } = kit.sceneFilm(b({ runs: run({ step: 1 }) })); assert.deepEqual(f.runs(2, { ran: 5 }).map((r: any) => r.stop), [5]);
 });
+
+test('the sum is written once all are shared out, unless the author wants it from the start', () => {
+  const b = (write: unknown, things = 13): any => board({ groups: 4, things, shared: 's', write }, {}, { values: { s: 0 }, runs: { s: { from: 0, to: things, seconds: 14, jump: true, step: 1 } }, dials: { s: dial({ to: things }) } });
+  for (const k of [kit, pencil]) for (const things of [12, 13]) {
+    const s = b(true, things); assert.deepEqual(k.checkScene(s), []); const has = (svg: string) => svg.replace(/ (?:aria-label|data-[a-z-]*)="[^"]*"|<(?:title|desc)>[^<]*/g, '').includes('×');
+    for (const at of [0, 5, 11]) { assert.equal(has(live(s, { s: at }, false, k)), false, `${at}`); assert.doesNotMatch(alt(s, k, { s: at }), /Written/); } for (const at of [12, things]) { assert.equal(has(live(s, { s: at }, false, k)), true, `${at}`); assert.match(alt(s, k, { s: at }), /Written: 1[23] = 4 × 3/); }
+    assert.equal(has(live(b('always', things), { s: 0 }, false, k)), true); assert.match(alt(b('always', things), k, { s: 0 }), /Written/);
+  }
+  assert.match(live(board({ groups: 4, things: 12, write: true })), /data-id="g\.value\.|Written/);
+});

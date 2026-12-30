@@ -1,7 +1,7 @@
 import { type Bit, type Change, between } from './change.ts';
 import type { Show } from './deck.ts';
 import { drags, keyed, sliders } from './dials.ts';
-import { mover, repaint } from './loops.ts';
+import { heard, mover, repaint } from './loops.ts';
 import { type DialState, type Thing, type Viewer, redraw } from './player.ts';
 
 export const SLIDE_WORDS = { back: 'Back', forward: 'Next', slide: 'Slide', full: 'Full screen', notes: 'Notes', none: 'No notes here.', coming: 'Next', last: 'That was the last one.', clock: 'Time', reset: 'Restart the clock', speaker: 'Speaker view', theme: 'Light or dark', halt: 'Stop the movement', move: 'Start the movement' };
@@ -151,7 +151,7 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
   const wake = () => { el.classList.remove('idle'); clearTimeout(quiet); quiet = setTimeout(() => el.classList.add('idle'), 2500); };
   el.addEventListener('pointermove', wake); wake();
   new ResizeObserver(([e]) => { const n = e.contentRect.width < e.contentRect.height; if (n !== tall) { tall = n; swap = undefined; draw(); } }).observe(screen);
-  const goes = mover(screen, moves, words, { film: () => now().film, time: () => t, ready: () => !on && !swap, values: () => values, free: names => { values = values && Object.fromEntries(Object.entries(values).filter(([k]) => !names.includes(k))); if (values && !Object.keys(values).length) values = undefined; choose(undefined); }, show: () => draw(), next: () => { const { film } = now(); repaint(screen, film.bits!(t, tall, { chosen: chosen?.id, ...look() }).map(b => b.art)); if (film.dials) turned?.(film.dials(t, look(), tall), true); } });
+  const goes = mover(screen, moves, words, { film: () => now().film, time: () => t, ready: () => !on && !swap, values: () => values, free: names => { values = values && Object.fromEntries(Object.entries(values).filter(([k]) => !names.includes(k))); if (values && !Object.keys(values).length) values = undefined; choose(undefined); }, show: () => draw(), tell: text => heard(live, text), next: () => { const { film } = now(); repaint(screen, film.bits!(t, tall, { chosen: chosen?.id, ...look() }).map(b => b.art)); if (film.dials) turned?.(film.dials(t, look(), tall), true); } });
   arrive(at, false);
   return run;
 }

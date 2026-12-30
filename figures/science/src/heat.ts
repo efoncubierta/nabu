@@ -53,9 +53,9 @@ function sizeOf(w: HeatValues, room: Room): { wide: number; high: number; px: nu
 }
 
 function drawOne(w: HeatValues, tools: Tools) {
-  const { of, warm } = tools, p = pen(tools), t = WORDS[tools.lang], [from, to] = ends(w), { wide, high: tall, px, out, up } = sizeOf(w, tools.room), { each, small } = marks(from, to, px), two = w.unit === 'both', beside = !!w.write, items: Piece[] = [];
+  const { of, hot } = tools, p = pen(tools), t = WORDS[tools.lang], [from, to] = ends(w), { wide, high: tall, px, out, up } = sizeOf(w, tools.room), { each, small } = marks(from, to, px), two = w.unit === 'both', beside = !!w.write, items: Piece[] = [];
   const x = (two ? .35 : .32) + 2 * out, y = .09, low = y + .14, high = .8, at = (n: number) => low + (n - from) / (to - from) * high, level = q`${low - y} + (${of('temperature')} - ${from}) / ${to - from} * ${high}`;
-  items.push(...tube('tube', p, [x, y], low - y + high + .03, level, warm, { name: t.liquid, about: t.tells }));
+  items.push(...tube('tube', p, [x, y], low - y + high + .03, level, hot, { name: t.liquid, about: t.tells }));
   const scale = (id: string, side: number, all: number[], few: number[], where: (n: number) => number) => {
     for (const [i, n] of all.entries()) items.push(p.line(`${id}.mark${i + 1}`, [x + side * (TUBE + .012), where(n)], [x + side * (TUBE + (few.includes(n) ? .055 : .03)), where(n)]));
     for (const [i, n] of few.entries()) items.push(p.words(`${id}.number${i + 1}`, [x + side * (.175 + out), where(n)], .058, { value: n }));
@@ -70,7 +70,7 @@ function drawOne(w: HeatValues, tools: Tools) {
 }
 
 function drawTwo(w: HeatValues, tools: Tools) {
-  const { of, most, least, warm, cool, room } = tools, p = pen(tools), t = WORDS[tools.lang], [from, to] = ends(w), items: Piece[] = [], unit = w.unit === 'F' ? ' °F' : ' °C';
+  const { of, most, least, warm, cool, hot, room } = tools, p = pen(tools), t = WORDS[tools.lang], [from, to] = ends(w), items: Piece[] = [], unit = w.unit === 'F' ? ' °F' : ' °C';
   // As wide as there is of it, so that the same height of colour is the same heat for each degree. They always touch in the same place.
   const floor = .15, high = .52, tall = .4, above = .235, H = floor + high + tall + above, long = Math.max(1.15, Math.min(2.2, room.w / room.h) * H) - .06, each = long / (most('amount1') + most('amount2')), touch = .03 + most('amount1') * each, wide = [1, 2].map(i => q`${of(`amount${i}`)} * ${each}`);
   const middle = [q`${touch} - ${wide[0]} / 2`, q`${touch} + ${wide[1]} / 2`], end = tools.define('end', ['a'], String(q`(${of('amount1')} * ${of('temperature1')} + ${of('amount2')} * ${of('temperature2')}) / (${of('amount1')} + ${of('amount2')})`));
@@ -82,7 +82,7 @@ function drawTwo(w: HeatValues, tools: Tools) {
     // Waves, higher where it is warmer, so that nobody needs the colour. As many for each piece of it, whatever its temperature is.
     const parts = Math.ceil(most(`amount${i + 1}`) * each / .5), left = q`${x} - ${wide[i]} / 2 + .04`, run = q`${wide[i]} - .08`;
     for (const row of [1, 2]) for (const k of range(parts)) items.push({ id: `body${i + 1}.wave${row}${k}`, kind: 'path', role: warm, thin: true, mute: true, at: [q`${left} + ${run} * t`, q`${floor + .1 + .1 * row} + .042 * ${share(now[i])} * sin(2 * pi * ${run} * t / .11)`], from: (k - 1) / parts, to: k / parts });
-    items.push(...tube(`body${i + 1}.tube`, p, [x, floor + high - .1], tall + .13, q`.1 + ${share(now[i])} * ${tall}`, warm), p.words(`body${i + 1}.value`, [x, floor + high + tall + .17], Math.min(.1, (least('amount1') + least('amount2')) * each * .135), { value: now[i], digits: 0, unit }));
+    items.push(...tube(`body${i + 1}.tube`, p, [x, floor + high - .1], tall + .13, q`.1 + ${share(now[i])} * ${tall}`, hot), p.words(`body${i + 1}.value`, [x, floor + high + tall + .17], Math.min(.1, (least('amount1') + least('amount2')) * each * .135), { value: now[i], digits: 0, unit }));
     for (const k of range(4)) items.push(p.line(`body${i + 1}.mark${k}`, [q`${x} - ${TUBE + .035}`, floor + high + tall * k / 4], [q`${x} - ${TUBE + .012}`, floor + high + tall * k / 4]));
   }
   // The heat, from the warmer one to the cooler one. The more there is between them, the longer the arrow. Nothing else ever goes across.
@@ -104,7 +104,7 @@ export const heat: Figure<HeatValues> = {
   values(w) {
     const [from, to] = ends(w), hint = 'Give the scale other ends with from and to', ask: Value = { name: 'ask', called: 'ask', is: w.ask ?? 0, from: 0, to: 1, whole: 'moves' };
     if (!w.bodies) return [{ name: 'temperature', called: 'temperature', is: w.temperature!, from, to, hint }, ask];
-    return [...w.bodies.flatMap((b, i): Value[] => [{ name: `amount${i + 1}`, called: `amount of body ${i + 1}`, is: b.amount, from: 1, to: 5, hint: 'More of it would leave no room for the other one' }, { name: `temperature${i + 1}`, called: `temperature of body ${i + 1}`, is: b.temperature, from, to, hint }]), { name: 'passed', called: 'passed', is: w.passed ?? 0, from: 0, to: 1 }, ask];
+    return [...w.bodies.flatMap((b, i): Value[] => [{ name: `amount${i + 1}`, called: `amount of body ${i + 1}`, is: b.amount, from: 1, to: 5, hint: 'More of it would leave no room for the other one' }, { name: `temperature${i + 1}`, called: `temperature of body ${i + 1}`, is: b.temperature, from, to, hint }]), { name: 'passed', called: 'passed', is: w.passed ?? 0, from: 0, to: 1, onward: 'heat only goes from the warmer to the cooler' }, ask];
   },
   odd: () => undefined,
   draw: (w, tools) => w.bodies ? drawTwo(w, tools) : drawOne(w, tools),

@@ -331,7 +331,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
   const seenAt = (s: Plain, t: number, viewer?: Viewer) => stateAt(s, t, viewer?.values, gone(s, t, viewer));
   const runsAt = (s: Plain, t: number, viewer?: Viewer): RunState[] => {
     const { raw } = seenAt(s, t, viewer), n = beatOf(s, t);
-    return Object.entries(s.runs ?? {}).map(([value, r]) => ({ value, on: viewer?.ran === 'film' ? stretches(s, value).some(x => x.from <= t && t < x.to) : goesOn(s, value, n), at: raw[value], stop: stopAt(r, r.step ?? s.dials?.[value]?.step, raw[value], r.step ? r.from : s.dials?.[value]?.from) }));
+    return Object.entries(s.runs ?? {}).map(([value, r]) => ({ value, on: viewer?.ran === 'film' ? stretches(s, value).some(x => x.from <= t && t < x.to) : goesOn(s, value, n), at: raw[value], stop: stopAt(r, r.step ?? s.dials?.[value]?.step, raw[value], r.step ? r.from : s.dials?.[value]?.from), ...(r.say ? { say: r.say } : {}) }));
   };
   /** The caption at a moment: of the last slider that was moved, of what goes on by itself, or of the step. */
   const sayAt = (s: Plain, t: number, viewer?: Viewer): string[] => { const moved = Object.keys(within(s, viewer?.values)), { ran } = viewer ?? {}; return moved.length ? s.dials![moved.at(-1)!].say : (ran === undefined ? undefined : runsAt(s, t, viewer).flatMap(r => { const say = r.on && s.runs![r.value].say; return say ? [say] : []; })[0]) ?? plan(s).beats[beatOf(s, t)].say; };

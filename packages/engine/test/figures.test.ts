@@ -35,7 +35,7 @@ test('several sets go together, unless two of them have a figure of the same nam
 });
 
 test('a figure can ask for a colour that is warm or cool by nature, and for what is on screen', () => {
-  const seen: string[][] = [], lamp: Figure = { ...stick, draw: (_, o) => { seen.push([o.role, o.second]); return { size: [10, 2], items: [{ id: 'light', kind: 'line', role: o.warm, from: [0, 1], to: [5, 1] }, { id: 'sea', kind: 'line', role: o.cool, from: [5, 1], to: [9, 1] }, { id: 'far.end', kind: 'line', role: o.role, from: [0, 0], to: [9, 0] }] }; }, says: (_now, _w, { there }) => ['light', 'far', 'sea'].filter(there).join() };
+  const seen: string[][] = [], lamp: Figure = { ...stick, draw: (_, o) => { seen.push([o.role, o.second]); return { size: [10, 2], items: [{ id: 'light', kind: 'line', role: o.warm, from: [0, 1], to: [5, 1] }, { id: 'sea', kind: 'line', role: o.cool, from: [5, 1], to: [9, 1] }, { id: 'far.end', kind: 'line', role: o.role, from: [0, 0], to: [9, 0] }, { id: 'fire', kind: 'line', role: o.hot, from: [0, 2], to: [5, 2] }] }; }, says: (_now, _w, { there }) => ['light', 'far', 'sea'].filter(there).join() };
   for (const [name, style] of [['clean', raw.style], ['sketchbook', (pencil as any).style]]) {
     const undo = dress(style, { figures: [{ id: 'lamps', figures: { lamp } }] }), was = style.nature, first = (Object.values(style.parts) as any)[0][1]; try {
       const kit: any = connect({ ...(name === 'clean' ? raw : pencil as any), films: {} }, {}), of = (more = {}) => ({ ...board('lamp'), id: `${name}${JSON.stringify(more)}`, items: [{ ...board('lamp').items[0], ...more }] }), colours = (s: object) => { const svg: string = kit.sceneStill(s); return [style.nature.warm, style.nature.cool].map(c => svg.includes(`var(--${c})`)); };
@@ -44,7 +44,8 @@ test('a figure can ask for a colour that is warm or cool by nature, and for what
       seen.length = 0; kit.sceneStill({ ...of(), id: `${name} two` }); kit.sceneStill({ ...of({ role: style.nature.cool }), id: `${name} two of cool` }); assert.deepEqual(new Set(seen.map(([a, b]) => `${a} ${b}`)), new Set([`${first} ${first === style.nature.warm ? style.nature.cool : style.nature.warm}`, `${style.nature.cool} ${style.nature.warm}`]));
       // The colour that an author gives is the one of what it shows, and a style without them has one colour for all.
       assert.deepEqual(colours(of({ role: style.nature.cool })), [false, true]); delete style.nature; assert.deepEqual(kit.checkScene({ ...of(), id: `${name} plain` }), []);
-      style.nature = was; assert.equal(alt(kit, { ...of(), id: `${name} steps`, steps: [{ hide: ['f.far'] }] }), 'light,sea');
+      style.nature = was; assert.ok(was.hot); for (const [more, hot] of [[{}, true], [{ role: was.cool }, false]] as const) assert.equal(kit.sceneStill({ ...of(more), id: `${name} hot ${hot}` }).includes(`var(--${was.hot})`), hot);
+      assert.equal(alt(kit, { ...of(), id: `${name} steps`, steps: [{ hide: ['f.far'] }] }), 'light,sea');
       // What is named more closely decides, whatever group it is in.
       assert.equal(alt(kit, { ...of(), id: `${name} all but one`, steps: [{ show: ['f'], hide: ['f.far'] }] }), 'light,sea');
     } finally { style.nature = was; undo(); }
@@ -98,5 +99,16 @@ test('a dot can be something to count, with a size of its own, and it and a part
     const s = (n: number, figure = 'tray'): any => ({ id: `t${n}${figure}`, items: [{ id: 'f', kind: 'figure', figure, with: { n } }], steps: [{}] }); for (const n of [0, 1, 2]) assert.deepEqual(plain.checkScene(s(n)), []);
     const r = plain.sceneStill(s(2)).match(/<circle[^>]* r="([\d.]+)" fill="var\(--main\)" stroke/); assert.ok(+r[1] > 60, 'as wide as a unit of its axes'); assert.match(plain.sceneStill(s(0)), /fill-opacity="0"/); assert.equal(alt(plain, s(1)), 'Each one: Person.'); assert.match(plain.sceneStill(s(1)), /<g opacity="0?\.5"/); assert.doesNotMatch(plain.sceneStill(s(2)), /opacity/);
     assert.deepEqual(plain.checkScene(s(1, 'nobody')), ['f is made of aple, and there is no part called that in this style or its kits']);
+  } finally { undo(); }
+});
+
+test('a figure can say that a value only goes forward, and why, and then nothing goes back by itself', () => {
+  const years: Figure<{ age: number | string }> = { ...stick as any, draw: (_: any, o: any) => ({ size: [101, 2], items: [{ id: 'line', kind: 'line', from: [0, 1], to: [o.of('age'), 1] }] }), says: (now: any) => `A tree of ${now.age}.`, values: (w: any) => [{ name: 'age', called: 'age', is: w.age, from: 0, to: 100, onward: 'nobody gets younger' }] }, undo = dress(raw.style, { figures: [{ id: 'trees', figures: { tree: years as any } }] });
+  try {
+    const said = (age: string, run: object, more: object = {}) => plain.checkScene({ id: JSON.stringify([age, run, more]), values: { a: 10 }, runs: { a: { from: 0, to: 100, seconds: 20, ...run } }, items: [{ id: 'f', kind: 'figure', figure: 'tree', with: { age } }], steps: [{ name: 'One', say: ['Look.'] }], ...more }).join('\n'), no = /the age of f can't go back by itself, in step 1 while a goes on: nobody gets younger/;
+    assert.doesNotMatch(said('a', { jump: true }), /go back/); assert.match(said('a', { back: true }), no); assert.match(said('100 - a', { jump: true }), no, 'a sum can turn it round');
+    assert.doesNotMatch(said('10', { back: true }), /go back/, 'another value may'); assert.doesNotMatch(said('a', { back: true, steps: [2] }, { steps: [{ name: 'One', say: ['Look.'] }, { name: 'Two', say: ['Look.'], hide: ['f'] }] }), /go back/, 'nor where it is not there');
+    assert.match(said('50 + b * (a - 50)', { jump: true }, { values: { a: 10, b: 1 }, dials: { b: { name: 'B', with: 'f', from: -1, to: 1, step: 1, say: ['Here.'] } } }), /can't go back by itself/, 'also where a slider turns it round');
+    assert.equal(plain.checkScene({ id: 'hand', values: { a: 10 }, dials: { a: { name: 'Age', with: 'f', from: 0, to: 100, step: 1, say: ['Here.'] } }, items: [{ id: 'f', kind: 'figure', figure: 'tree', with: { age: 'a' } }], steps: [{ name: 'One', say: ['Look.'] }, { name: 'Two', say: ['Look.'], set: { a: 5 } }] }).join().includes('go back'), false, 'a viewer and a step may take it back');
   } finally { undo(); }
 });

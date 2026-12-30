@@ -337,8 +337,16 @@
      "description": "How many there are in all, to share them out equally. It takes the place of each and over, which are worked out."
     },
     "write": {
-     "description": "Writes it below, such as 3 × 4 + 1 = 13, or 13 = 3 × 4 + 1 with things. It is the piece called value, so a step can show it later.",
-     "type": "boolean"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "const": "always",
+       "type": "string"
+      }
+     ],
+     "description": "Writes it below, such as 3 × 4 + 1 = 13, or 13 = 3 × 4 + 1 with things. It is the piece called value, so a step can show it later. With shared, it is there once all that can be shared equally is shared out, and 'always' writes it from the start."
     }
    },
    "type": "object"

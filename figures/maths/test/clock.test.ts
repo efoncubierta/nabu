@@ -92,3 +92,9 @@ test('the hands have two colours, so that both can be seen at 12', () => {
   assert.deepEqual([drawn(board({ time: '12:00' }), kit), drawn(board({ time: '12:00' }), pencil)], [['choice', 'main'], ['heat', 'water']]);
   assert.deepEqual(drawn(board({ time: '12:00', colours: { long: 'main' } }), kit), ['main']); assert.deepEqual(drawn(board({ time: '12:00' }, { role: 'choice' }), kit), ['choice', 'main'], 'the other one, if the clock has the second');
 });
+
+test('a clock never goes back by itself, and a viewer can still turn it back', () => {
+  const b = (more: object): any => ({ id: 'goes', values: { t: 180 }, items: [{ id: 'c', kind: 'figure', figure: 'clock', with: { time: 't' } }], steps: [{ name: 'One', say: ['Look.'] }], ...more }), run = (more: object) => ({ runs: { t: { from: 0, to: 720, seconds: 48, ...more } } });
+  assert.deepEqual(kit.checkScene(b(run({}))), []); assert.match(kit.checkScene(b(run({ back: true }))).join(), /the time of c can't go back by itself.*a clock only goes forward/);
+  assert.deepEqual(kit.checkScene(b({ dials: { t: { name: 'Time', with: 'c', grab: 'c', from: 0, to: 1440, step: 5, say: ['Turn it.'] } } })), []);
+});

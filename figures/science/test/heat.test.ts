@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nearest } from '../../../packages/engine/src/dials.ts';
+import { kit as clean } from '../../../packs/clean/src/kit.js';
+import { kit as sketchbook } from '../../../packs/sketchbook/src/kit.js';
 import { fahrenheit, marks, together } from '../src/heat.ts';
-import { fills, heard, kit, live, maker, near, pieces, refused, sixTongues, slider, sound, told } from './bench.ts';
+import { fills, heard, kit, pencil, live, maker, near, pieces, refused, sixTongues, slider, sound, told } from './bench.ts';
 
 const board = maker('heat'), two = (a: number, ta: number, b: number, tb: number, more: object = {}) => ({ bodies: [{ amount: a, temperature: ta }, { amount: b, temperature: tb }], ...more });
 
@@ -63,4 +65,16 @@ test('a thermometer that shares the page writes fewer numbers, and says itself b
   const one = board({ temperature: 30, from: 0, to: 100, write: true }), s = { ...one, id: 'shared', items: [one.items[0], { ...one.items[0], id: 'g' }] }; sound(s); sound({ ...one, items: [{ ...one.items[0], size: 200 }] });
   const says = (tall: boolean) => live(s, {}, tall).match(/aria-label="([^"]*)"/)![1];
   assert.match(says(false), /at 30\b/); assert.match(says(true), /above 20\b/, 'where 30 is not written');
+});
+
+test('heat never goes back by itself, and starts afresh', () => {
+  const b = (run: object): any => ({ id: 'evens', values: { p: 0 }, runs: { p: { from: 0, to: 1, seconds: 8, wait: 2, ...run } }, items: [{ id: 'f', kind: 'figure', figure: 'heat', with: { bodies: [{ amount: 1, temperature: 80 }, { amount: 2, temperature: 20 }], passed: 'p' } }], steps: [{ name: 'One', say: ['Look.'] }] });
+  assert.deepEqual(kit.checkScene(b({ jump: true })), []); assert.match(kit.checkScene(b({ back: true })).join(), /can't go back by itself.*heat only goes from the warmer to the cooler/);
+});
+
+test('the liquid is the red of the style, and the bodies are not', () => {
+  for (const [k, { style }] of [[kit, clean], [pencil, sketchbook]] as any[]) for (const w of [{ temperature: 20 }, { bodies: [{ amount: 1, temperature: 80 }, { amount: 2, temperature: 20 }] }]) {
+    const still = (more = {}) => k.sceneStill({ id: `red ${JSON.stringify([w, more])}`, items: [{ id: 'f', kind: 'figure', figure: 'heat', with: w, ...more }], steps: [{ name: 'One', say: ['Look.'] }] }), red = `var(--${style.nature.hot}-text)`;
+    assert.ok(still().includes(red)); if ('bodies' in w) assert.ok(still().includes(`var(--${style.nature.warm})`)); assert.ok(!still({ role: style.nature.cool }).includes(red), 'an author can give it another one');
+  }
 });

@@ -1,5 +1,5 @@
 import { drags, keyed, sliders } from './dials.ts';
-import { mover, repaint } from './loops.ts';
+import { heard, mover, repaint } from './loops.ts';
 import type { Bit } from './change.ts';
 import type { Place } from './style.ts';
 
@@ -7,7 +7,7 @@ import type { Place } from './style.ts';
 export interface Viewer { /** The id of the chosen thing. */ chosen?: string; /** Values the viewer has moved, by name. */ values?: Record<string, number>; /** Shows what the viewer sees, with nothing to choose. */ plain?: boolean;
   /** For how many seconds the values that go on by themselves have done so. Left out, they are what the step says, as in a picture. 'film' is for a video: they go by the time of the film, from when each step has settled. */ ran?: number | 'film'; /** Where each of them was then. Left out, what the step says. */ began?: Record<string, number> }
 /** A value that goes on by itself: whether it does in this step, where it is, and where it would stop. */
-export interface RunState { value: string; on: boolean; at: number; stop: number }
+export interface RunState { value: string; on: boolean; at: number; stop: number; /** What is said while it goes on, if it isn't the caption of the step. */ say?: string[] }
 /** A value the viewer can move, as it is at a moment. on is false while there is nothing on screen to move. A switch is 0 or 1, and has no text. */
 export interface DialState { value: string; name: string; /** A slider, unless it says it is a switch. */ kind?: 'switch'; role?: string; from: number; to: number; step: number; /** Dragging the picture sideways moves it too. */ drag?: true | 'round'; at: number; text: string; /** Said in place of the number, for a slider that keeps it to itself. Its text is empty. */ quiet?: string; on: boolean;
   /** A point of the picture that the viewer can take hold of and move: where it is, and where it would be at another value, in the units of the picture. */
@@ -142,7 +142,7 @@ export function player(el: HTMLElement, film: Film, words: Words = WORDS): Contr
   const calm = () => { play.hidden = still.matches; if (still.matches) pause(); };
   still.addEventListener('change', calm); calm();
   new ResizeObserver(e => { const n = e[0].contentRect.width < 600; if (n !== tall) { tall = n; show(); } }).observe(el);
-  goes = film.runs && mover(screen, get<HTMLButtonElement>('.move'), words, { film: () => film, time: () => t, ready: () => !on, values: () => values, free: names => { values = values && Object.fromEntries(Object.entries(values).filter(([k]) => !names.includes(k))); if (values && !Object.keys(values).length) values = undefined; choose(undefined); }, show, next: () => { repaint(screen, film.bits!(t, tall, { chosen, ...viewer() }).map(b => b.art)); if (film.dials) turned?.(film.dials(t, viewer(), tall), true); } });
+  goes = film.runs && mover(screen, get<HTMLButtonElement>('.move'), words, { film: () => film, time: () => t, ready: () => !on, values: () => values, free: names => { values = values && Object.fromEntries(Object.entries(values).filter(([k]) => !names.includes(k))); if (values && !Object.keys(values).length) values = undefined; choose(undefined); }, show, tell: text => heard(live, text), next: () => { repaint(screen, film.bits!(t, tall, { chosen, ...viewer() }).map(b => b.art)); if (film.dials) turned?.(film.dials(t, viewer(), tall), true); } });
   choose(undefined); show();
   return {
     step: () => beatAt(t) + 1, steps: () => BEATS.length, play: start, pause, run: () => goes?.start(), halt: () => goes?.halt(), running: () => !!goes?.on(),

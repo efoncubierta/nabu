@@ -40,7 +40,7 @@ export const sunAt = (latitude: number, month: number, hour: number): number => 
 export const day: Figure<DayValues> = {
   full: true,
   wrong: w => w.latitude === undefined ? ['needs latitude, such as "with": { "latitude": 40, "month": 6, "hour": 12 }'] : [],
-  values: (w): Value[] => [{ name: 'latitude', called: 'latitude', is: w.latitude, from: -90, to: 90 }, { name: 'month', called: 'month', is: w.month ?? 6, from: 1, to: 12, whole: 'moves' }, { name: 'hour', called: 'hour', is: w.hour ?? 12, from: 0, to: 24 }, { name: 'ask', called: 'ask', is: w.ask ?? 0, from: 0, to: 1, whole: 'moves' }],
+  values: (w): Value[] => [{ name: 'latitude', called: 'latitude', is: w.latitude, from: -90, to: 90 }, { name: 'month', called: 'month', is: w.month ?? 6, from: 1, to: 12, whole: 'moves', onward: 'a year only goes forward' }, { name: 'hour', called: 'hour', is: w.hour ?? 12, from: 0, to: 24, onward: 'the Earth turns only one way' }, { name: 'ask', called: 'ask', is: w.ask ?? 0, from: 0, to: 1, whole: 'moves' }],
   odd: () => undefined,
   draw(w, tools) {
     const { of, warm, cool, define } = tools, p = pen(tools), t = WORDS[tools.lang], side = w.seen === 'side', items: Piece[] = [], ask = of('ask'), known = q`1 - ${ask}`;

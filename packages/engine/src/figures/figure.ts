@@ -25,6 +25,7 @@ export interface Value {
   is: Num; from: number; to: number;
   /** A whole number wherever it stops. 'moves' is for one that flows from one number to the next, and 'builds' for one that decides how many things there are, so it goes in whole steps on the way too. Left out, it can be any number. */ whole?: 'moves' | 'builds';
   /** What to do when it is outside. */ hint?: string;
+  /** Why it only goes forward, for what can't happen the other way round, such as 'heat only goes from the warmer to the cooler'. Then no value may take it back by going on by itself. A step and a viewer still can. */ onward?: string;
 }
 
 /** A figure in a board, as the engine sees it: values that only the figure itself understands. Each set says which figures it has, and what they take. */
@@ -50,7 +51,7 @@ export interface Tools {
   tall: boolean; role: string; lang: Lang;
   /** The room there is for it, in pixels: less if another figure shares the page. Its letters are never less than 26 high. given is true if the author said how wide it is. Then it is as wide as that whatever its height, and h is only the shape that suits the page. */ room: Room;
   /** How another figure of this kind is written, which is on screen whenever this one is and comes before it. So what both would say, such as a note, can be there once. */ before?: Record<string, any>;
-  /** Colours for what has one by nature: light and fire, water and a clear sky. The style says which of its own they are. warm is the one an author gave, if there is one. A style that says nothing has one colour for all, so never tell two things apart by these alone. */ warm: string; cool: string;
+  /** Colours for what has one by nature: light and fire, water and a clear sky. The style says which of its own they are. warm and hot are the one an author gave, if there is one. hot is a red, such as the liquid of a thermometer. A style that says nothing has one colour for all, so never tell two things apart by these alone. */ warm: string; cool: string; hot: string;
   /** Another colour than role, for two things that are alike, such as the hands of a clock: the one of those two that role is not. */ second: string;
   /** The author lets viewers choose its pieces. What nobody would choose otherwise, such as each of a hundred marks, is mute without it, so that the keyboard doesn't stop at all of them. */ choosable: boolean;
   /** One of its values, as a sum for its items. */ of(name: string): Num;

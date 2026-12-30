@@ -75,6 +75,7 @@ export interface Stage {
   /** Whether nothing else is moving there: no step on its way, no slide leaving. */ ready(): boolean;
   /** The values that the viewer moved, and a way to let go of some, because they go on from there. */ values(): Viewer['values']; free(names: string[]): void;
   /** Draws it again: whole, or as the next moment of what goes on, which nobody but the eye may notice. */ show(): void; next(): void;
+  /** Says something to a screen reader, once. */ tell(text: string): void;
 }
 /** Values that go on by themselves, in one player. */
 export interface Mover {
@@ -94,7 +95,7 @@ export interface Mover {
 export function mover(screen: HTMLElement, button: HTMLButtonElement, words: { halt: string; move: string }, stage: Stage): Mover {
   const less = matchMedia('(prefers-reduced-motion: reduce)');
   /** asked: the viewer stopped it, for as long as they like. held: they are looking at something in this step. */
-  let stopped: 'asked' | 'held' | undefined = less.matches ? 'asked' : undefined, look: ReturnType<Mover['look']> = {}, going = false, seen = false, pressed = false, turn = 0;
+  let stopped: 'asked' | 'held' | undefined = less.matches ? 'asked' : undefined, look: ReturnType<Mover['look']> = {}, going = false, seen = false, pressed = false, turn = 0, told = false;
   const viewer = (): Viewer => ({ values: stage.values(), ...look }), runs = (): RunState[] => stage.film().runs?.(stage.time(), viewer()) ?? [], here = () => stage.ready() ? runs().filter(r => r.on) : [];
   /** Where each of them is now, or where it stops. */
   const places = (stop: boolean) => Object.fromEntries(here().map(r => [r.value, stop ? r.stop : r.at]));
@@ -114,7 +115,7 @@ export function mover(screen: HTMLElement, button: HTMLButtonElement, words: { h
   const says = () => { const all = stage.film().runs, some = here().length > 0; button.hidden = !all; button.disabled = !some; const text = going ? words.halt : words.move; if (button.textContent !== text) button.textContent = text; };
   const after = () => {
     const all = here();
-    if (all.length && !stopped && seen && !document.hidden) { if (!going) { if (look.ran === undefined) look = { ran: 0, began: places(false) }; go(); } } else going = false;
+    if (all.length && !stopped && seen && !document.hidden) { if (!going) { if (look.ran === undefined) look = { ran: 0, began: places(false) }; go(); const say = all.find(r => r.say)?.say; if (say && !told) { told = true; stage.tell(say.join(' ')); } } } else going = false;
     says();
   };
   /** Stops it where it is, or on the step next to that. */
@@ -137,10 +138,13 @@ export function mover(screen: HTMLElement, button: HTMLButtonElement, words: { h
   screen.addEventListener('pointerdown', () => { pressed = true; for (const end of ['pointerup', 'pointercancel']) addEventListener(end, release, true); }, true);
   return {
     look: () => look, on: () => going, after, start, halt,
-    anew() { going = false; turn++; look = {}; if (less.matches) stopped = 'asked'; else if (stopped === 'held') stopped = undefined; },
+    anew() { going = false; told = false; turn++; look = {}; if (less.matches) stopped = 'asked'; else if (stopped === 'held') stopped = undefined; },
     hold(back) { stop('held'); if (back) look = {}; }, take(now, stay) { const all = now.filter(r => r.on); if (all.length) look = { ran: 0, began: Object.fromEntries(all.map(r => [r.value, stay ? r.stop : r.at])) }; if (stay) stopped ??= 'held'; },
   };
 }
+
+/** Puts something new after what a live region says, so that only this is read, and what was there isn't cut off. */
+export const heard = (live: HTMLElement, text: string): void => { const it = document.createElement('span'); it.textContent = ` ${text}`; live.append(it); };
 
 const NAMES = ['data-id', 'data-dial', 'data-grip'], nameOf = (n: Node) => n instanceof Element ? n.tagName + NAMES.map(k => `|${n.getAttribute(k) ?? ''}`).join('') : n.nodeName;
 /** Makes the children of old, from one up to another, into those of next. */

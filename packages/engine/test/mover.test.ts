@@ -25,10 +25,10 @@ test.after(() => { performance.now = real; });
 /** Some frames of a screen, one each 16 ms or so. The turn of a message comes in between, as in a browser. */
 const pass = async (n: number) => { for (let i = 0; i < n; i++) { now += 1000 / 60; const all = frames; frames = []; const at = now; all.forEach(f => f(at)); await new Promise(r => setTimeout(r)); await new Promise(r => setTimeout(r)); } };
 const one = (more: Partial<Stage> = {}) => {
-  let drawn = 0, whole = 0, values: Record<string, number> | undefined, at = 0; const button = { hidden: true, disabled: false, textContent: '', onclick: undefined as any }, screen: any = Object.assign(new EventTarget(), { isConnected: true });
-  const film: any = { runs: (_: number, v: any) => [{ value: 'x', on: true, at: v.values?.x ?? (v.began?.x ?? 2) + (v.ran ?? 0), stop: Math.round((v.began?.x ?? 2) + (v.ran ?? 0)) }] };
-  const m = mover(screen, button as any, { halt: 'Stop', move: 'Start' }, { film: () => film, time: () => at, ready: () => true, values: () => values, free: () => { values = undefined; }, show: () => { whole++; m.after(); }, next: () => { drawn++; }, ...more });
-  const sight = sights.at(-1)!; m.after(); return { m, button, screen, see: (is = true) => sight([{ isIntersecting: is }]), get drawn() { return drawn; }, get whole() { return whole; }, set values(v: any) { values = v; } };
+  let say: string[] | undefined; const told: string[] = []; let drawn = 0, whole = 0, values: Record<string, number> | undefined, at = 0; const button = { hidden: true, disabled: false, textContent: '', onclick: undefined as any }, screen: any = Object.assign(new EventTarget(), { isConnected: true });
+  const film: any = { runs: (_: number, v: any) => [{ value: 'x', on: true, at: v.values?.x ?? (v.began?.x ?? 2) + (v.ran ?? 0), stop: Math.round((v.began?.x ?? 2) + (v.ran ?? 0)), say }] };
+  const m = mover(screen, button as any, { halt: 'Stop', move: 'Start' }, { film: () => film, time: () => at, ready: () => true, values: () => values, free: () => { values = undefined; }, show: () => { whole++; m.after(); }, next: () => { drawn++; }, tell: (text: string) => { told.push(text); }, ...more });
+  const sight = sights.at(-1)!; m.after(); return { m, button, screen, told, says(text: string) { say = [text]; }, see: (is = true) => sight([{ isIntersecting: is }]), get drawn() { return drawn; }, get whole() { return whole; }, set values(v: any) { values = v; } };
 };
 
 test('it starts once somebody can see it, and stops while nobody can', async () => {
@@ -58,6 +58,12 @@ test('it waits for whoever chooses something or moves it, until the next step or
 
 test('while something is pressed nothing slips away', async () => {
   const a = one(); a.see(); await pass(5); a.screen.dispatchEvent(new Event('pointerdown')); const { ran } = a.m.look(), { drawn } = a; await pass(20); assert.equal(a.m.look().ran, ran); assert.equal(a.drawn, drawn); assert.equal(a.m.on(), true);
+});
+
+test('what it says is heard once in a step, when it starts, and not each time round', async () => {
+  const a = one(); a.says('Round it goes.'); a.m.after(); assert.deepEqual(a.told, []); a.see(); assert.deepEqual(a.told, ['Round it goes.']); await pass(60); a.see(false); a.see(); a.m.halt(); a.m.start(); assert.equal(a.told.length, 1);
+  a.m.anew(); a.m.after(); assert.equal(a.told.length, 2, 'another step says it again');
+  less = true; const b = one(); b.says('Round.'); b.see(); assert.deepEqual(b.told, []); b.button.onclick(); assert.deepEqual(b.told, ['Round.']);
 });
 
 test('a slow computer gets fewer pictures, at the same pace', async () => {

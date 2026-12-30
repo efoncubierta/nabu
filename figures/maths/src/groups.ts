@@ -12,7 +12,7 @@ export interface GroupsValues {
   /** How many have colour, from the first one on, such as 3 of 8. Left out, all of them. */ taken?: Num;
   /** Something to count from the style or its kits, such as apple. Left out, plain counters. */ of?: string;
   /** On plates, in rows one below the other, or loose. Plates are the usual ones. */ as?: 'plates' | 'rows' | 'loose';
-  /** Writes it below, such as 3 × 4 + 1 = 13, or 13 = 3 × 4 + 1 with things. It is the piece called value, so a step can show it later. */ write?: boolean;
+  /** Writes it below, such as 3 × 4 + 1 = 13, or 13 = 3 × 4 + 1 with things. It is the piece called value, so a step can show it later. With shared, it is there once all that can be shared equally is shared out, and 'always' writes it from the start. */ write?: boolean | 'always';
 }
 export interface GroupsItem extends FigureBase { /** Things to count, in equal groups. */ figure: 'groups'; with: GroupsValues }
 
@@ -116,7 +116,9 @@ export const groups: Figure<GroupsValues> = {
         if (!some || !across) return [inside(groupsX), y(foot)];
         const low = `${pileY + .5} - ${deepNow}`; return tall ? [inside(groupsX), y(low)] : [inside(`(${left} + ${pileRight} - 1 + min(${n}, ${across})) / 2`), y(`min(${foot}, ${low})`)];
       };
-      items.push(quiet('value.sum', { kind: 'equation', at: under(false), size: .5, when: sum(`1 - ${O}`), is: whole(product) }), quiet('value.rest', { kind: 'equation', at: under(true), size: .5, when: O, is: whole(rest) }));
+      // Over plates that are still empty it would say what nobody can see yet.
+      const done = w.shared === undefined || w.write === 'always' ? undefined : `(1 - min(1, 1000 * max(0, ${G} * ${E} - ${tools.of('shared')})))`, once = (x: Num): Num => done === undefined ? x : sum(`min(${x}, ${done})`);
+      items.push(quiet('value.sum', { kind: 'equation', at: under(false), size: .5, when: once(sum(`1 - ${O}`)), is: whole(product) }), quiet('value.rest', { kind: 'equation', at: under(true), size: .5, when: once(O), is: whole(rest) }));
     }
     return { size: [wide, high], items };
   },
@@ -130,7 +132,7 @@ export const groups: Figure<GroupsValues> = {
     else { if (!single && has(...(share ? ['things', 'groups', 'shared'] : ['each']))) out.push(put(names[1], each)); if (over && has(...(share ? ['things', 'groups', 'shared'] : ['over']))) out.push(put(t.left, over)); }
     if (w.taken !== undefined && has('taken')) out.push(put(t.taken, Math.round(now.taken)));
     const known = has('groups', 'each', 'over', 'things'), sentence = `${n} × ${each}${over ? ` + ${over}` : ''}`;
-    if (there('value') && known) out.push(put(t.wrote, share ? `${all} = ${sentence}` : `${sentence} = ${all}`)); else if (value && known && !single) out.push(put(t.all, all));
+    if (there('value') && known && (w.write === 'always' || done >= n * each)) out.push(put(t.wrote, share ? `${all} = ${sentence}` : `${sentence} = ${all}`)); else if (value && known && !single) out.push(put(t.all, all));
     if (value && known && w.taken !== undefined && has('taken')) out.push(`${Math.round(now.taken)}/${all}.`);
     return out.join(' ');
   },
