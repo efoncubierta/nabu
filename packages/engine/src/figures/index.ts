@@ -95,7 +95,7 @@ export function unfold(s: Board, { tall, role, lang, ...stock }: { tall: boolean
         const odd = fine && figure.odd(at, f.with); if (odd) once('odd', `${odd}. Seen in ${where}`);
       }
     } catch (e) { return void wrong.push(`${f.id}: ${(e as Error).message}`); }
-    if (seen.size || !most.size) return;
+    if (seen.size || all.length && !most.size) return;
 
     // Its values become functions, because a function reads the values of the board whatever letters the sum around it uses.
     const mark = `${first}${n}_`, define = (name: string, takes: string[], body: string) => { functions[`${mark}${name}(${takes.join(', ')})`] = body; return `${mark}${name}`; };
@@ -110,7 +110,7 @@ export function unfold(s: Board, { tall, role, lang, ...stock }: { tall: boolean
     const out = [axes, ...items.filter(i => typeof i.when !== 'number' || i.when > 0 || HANDLE.test(i.id)).map(full)]; made.set(f.id, out); for (const i of out) of.set(i.id, f.id);
 
     const hushed = new Set(all.filter(v => uses(v.is, s.functions).some(u => quiet.has(u))).map(v => v.name));
-    told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { lang: own, value: f.tells === 'value', hushed, written: out.some(i => i.kind === 'equation' && on[i.id] > 0) }); } });
+    told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { lang: own, value: f.tells === 'value', hushed, written: out.some(i => /\.value$/.test(i.id) && on[i.id] > 0) }); } });
   });
 
   // Where something is wrong, the rest of the board can still be checked: an empty place stands for the figure.
@@ -122,7 +122,7 @@ export function unfold(s: Board, { tall, role, lang, ...stock }: { tall: boolean
   const dials = s.dials && Object.fromEntries(Object.entries(s.dials).map(([v, d]) => {
     const out: Held = { ...d }, home = made.has(d.with) ? d.with : of.get(d.with); if (home) out.with = `${home}.axes`;
     if (d.grab !== undefined && gone(d.grab)) delete out.grab;
-    const held = d.grab !== undefined && !lost.some(f => f.id === d.grab) ? under(d.grab).filter(i => HANDLE.test(i)) : [], from = [...new Set(held.map(i => i.replace(HANDLE, '')))]; if (lost.some(f => f.id === d.grab)) delete out.grab;
+    const held = d.grab !== undefined && !lost.some(f => f.id === d.grab) ? under(d.grab).filter(i => HANDLE.test(i)).sort() : [], from = [...new Set(held.map(i => i.replace(HANDLE, '')))]; if (lost.some(f => f.id === d.grab)) delete out.grab;
     if (from.length > 1) { wrong.push(`the slider for ${v} takes hold of ${d.grab}, which has more than one place for that. You have to say which: ${from.join(' or ')}`); delete out.grab; }
     else if (held.length) { const i = made.get(of.get(held[0])!)!.find(x => x.id === held[0])!; if (i.kind === 'line' && !i.to.some(n => uses(n, functions).includes(v))) wrong.push(`the slider for ${v} takes hold of ${d.grab}, and nothing there moves with ${v}`); [out.grab, ...out.also] = held; }
     return [v, out];

@@ -1,0 +1,15 @@
+{
+  "nabu": 1,
+  "id": "clock",
+  "values": { "t": 180 },
+  "dials": {
+    "t": { "name": "The time", "with": "clock", "grab": "clock", "from": 0, "to": 1440, "step": 5, "drag": "round", "as": "time", "say": ["Turn either hand.", "The other one goes with it."] }
+  },
+  "items": [
+    { "id": "clock", "kind": "figure", "figure": "clock", "with": { "time": "t", "minutes": true } }
+  ],
+  "steps": [
+    { "name": "Three", "say": ["The long hand is at the 12,", "and the short one at the 3."], "show": ["clock"] },
+    { "name": "Half an hour later", "say": ["The long hand goes half way.", "The short one goes a little."], "set": { "t": 210 } }
+  ]
+}

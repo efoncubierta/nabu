@@ -59,7 +59,7 @@ export interface Figure<W = any> {
   /** What makes no sense about numbers that are fine one by one. */
   odd(now: Values, w: W): string | undefined;
   draw(w: W, tools: Tools): Drawing;
-  /** What it says of itself. hushed are the values that a quiet slider keeps to itself, and written is true while its own words are in the picture. */
+  /** What it says of itself. hushed are the values that a quiet slider keeps to itself, and written is true while the piece called value, or row2.value, is in the picture. */
   says(now: Values, w: W, o: { lang: Lang; value: boolean; hushed: Set<string>; written: boolean }): string;
 }
 

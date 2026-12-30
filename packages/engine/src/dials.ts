@@ -33,17 +33,19 @@ const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
 const ALL = 1500;
 /** After how many steps a handle is back at its start and goes the same way again. Nothing if it never does. */
 const turnOf = (places: [number, number][]): number | undefined => { const last = places.length - 1; for (let p = 2; p <= last; p++) if (places.every(([x, y], k) => k + p > last || Math.abs(x - places[k + p][0]) + Math.abs(y - places[k + p][1]) < .01)) return p; return undefined; };
+/** Where a handle is at each step, if there are not too many. While it is held only its own value moves, so they stay. */
+const placesOf = ({ handle, from, to, step }: DialState): [number, number][] | undefined => { const last = Math.round((to - from) / step); return handle && last <= ALL ? Array.from({ length: last + 1 }, (_, k) => handle.where(round6(from + k * step))) : undefined; };
 
 /**
  * Where a viewer has taken hold of a handle: the value, in steps, whose place is nearest to the pointer.
  * Dots on a line and hands round a face are the same to it. A full turn starts again at its first step.
  * A hand that goes round more than once is in the same place many times. Then it goes the short way from where it is, on past the top or back, and stops at the ends of the slider.
  */
-export function nearest(d: DialState, at: [number, number]): number {
+export function nearest(d: DialState, at: [number, number], places = placesOf(d)): number {
   const { handle, from, step } = d; if (!handle) return d.at;
   const last = Math.round((d.to - from) / step), end = d.drag === 'round' ? last - 1 : last, value = (k: number) => round6(from + k * step);
-  if (last <= ALL) {
-    const places = Array.from({ length: last + 1 }, (_, k) => handle.where(value(k))), turn = turnOf(places) ?? (d.drag === 'round' ? last : undefined);
+  if (places) {
+    const turn = turnOf(places) ?? (d.drag === 'round' ? last : undefined);
     if (turn) {
       const now = stepsOf(d, d.at).at, wrap = (k: number, n: number) => (k % n + n) % n; let best = now, near = Infinity;
       for (let i = 0; i <= turn; i++) { const k = now + (i % 2 ? 1 : -1) * Math.ceil(i / 2), [x, y] = places[wrap(k, turn)], g = (x - at[0]) ** 2 + (y - at[1]) ** 2; if (g < near - 1e-6) { near = g; best = k; } }
@@ -71,13 +73,13 @@ export function keyed(d: DialState, key: string): number | undefined {
  * A click that ends a drag chooses nothing. who says which kinds of pointer may drag sideways.
  */
 export function drags(screen: HTMLElement, state: () => DialState[], moved: (value: string, to: number) => void, who: (pointer: string) => boolean): void {
-  let from: { x: number; d: DialState } | undefined, held: DialState | undefined, grip = 0, moving = false;
+  let from: { x: number; d: DialState } | undefined, held: DialState | undefined, grip = 0, places: ReturnType<typeof placesOf>, moving = false;
   const hand = (n: EventTarget | null) => (n as Element | null)?.closest?.<SVGElement>('[data-dial]')?.dataset;
   // A finger on a handle is not a scroll.
   screen.addEventListener('touchstart', e => { if (hand(e.target)) e.preventDefault(); }, { passive: false });
   screen.addEventListener('pointerdown', e => {
     moving = false; held = undefined; from = undefined; if (e.button !== 0) return;
-    const it = hand(e.target); grip = +(it?.grip ?? 0); held = it && state().find(x => x.value === it.dial && x.on && x.handle);
+    const it = hand(e.target); grip = +(it?.grip ?? 0); places = undefined; held = it && state().find(x => x.value === it.dial && x.on && x.handle);
     if (held) { screen.setPointerCapture(e.pointerId); return; }
     const d = who(e.pointerType) ? state().find(x => x.drag && x.on) : undefined; from = d && { x: e.clientX, d };
   });
@@ -86,7 +88,8 @@ export function drags(screen: HTMLElement, state: () => DialState[], moved: (val
       // The picture is drawn again after every move, so ask where its page is each time.
       const svg = screen.querySelector('svg'), m = svg?.getScreenCTM(); if (!m) return;
       const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()), d = state().find(x => x.value === held!.value && x.on); if (!d) return;
-      moving = true; moved(d.value, nearest(grip ? { ...d, handle: d.more?.[grip - 1] } : d, [p.x, p.y])); return;
+      const mine = grip ? { ...d, handle: d.more?.[grip - 1] } : d; places ??= placesOf(mine);
+      moving = true; moved(d.value, nearest(mine, [p.x, p.y], places)); return;
     }
     if (!from) { screen.style.cursor = who(e.pointerType) && state().some(d => d.drag && d.on) ? 'grab' : ''; return; }
     const { x, d } = from, by = e.clientX - x, size = d.to - d.from; if (!moving && Math.abs(by) < 6) return;

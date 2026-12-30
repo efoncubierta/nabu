@@ -2,6 +2,114 @@
  "$ref": "#/definitions/Item",
  "$schema": "http://json-schema.org/draft-07/schema#",
  "definitions": {
+  "ClockItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "clock",
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/ClockValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
+  "ClockValues": {
+   "additionalProperties": false,
+   "properties": {
+    "colours": {
+     "additionalProperties": false,
+     "description": "Another colour for each hand.",
+     "properties": {
+      "long": {
+       "type": "string"
+      },
+      "short": {
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "compare": {
+     "description": "Two to six clocks, each with its time. It takes the place of time.",
+     "items": {
+      "$ref": "#/definitions/Num"
+     },
+     "type": "array"
+    },
+    "hours": {
+     "description": "24 adds the hours from 13 to 24 inside the others. With this, or with the minutes, there is room for three clocks, and with both for one.",
+     "enum": [
+      12,
+      24
+     ],
+     "type": "number"
+    },
+    "minutes": {
+     "description": "Writes the minutes, 5 to 60, round the outside.",
+     "type": "boolean"
+    },
+    "time": {
+     "$ref": "#/definitions/Num",
+     "description": "What time it is: \"7:25\", or a sum that counts minutes from midnight, such as t for a slider or a step. 445 is 7:25. Left out, the clock has no hands."
+    },
+    "write": {
+     "description": "Writes the time below, as 7:25, or 19:25 with \"hours\": 24. It is the piece called value, so a step can show it later.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
   "FractionItem": {
    "additionalProperties": false,
    "properties": {
@@ -101,7 +209,14 @@
    "type": "object"
   },
   "Item": {
-   "$ref": "#/definitions/FractionItem",
+   "anyOf": [
+    {
+     "$ref": "#/definitions/FractionItem"
+    },
+    {
+     "$ref": "#/definitions/ClockItem"
+    }
+   ],
    "description": "How each one is written in a board. npm run schemas makes schema.json from this."
   },
   "Num": {

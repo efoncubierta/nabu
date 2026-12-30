@@ -31,9 +31,10 @@ test('the engine and the site name no pack, part, arrow, view, role or font', ()
 test('a set of figures knows the engine and nothing else, and the engine knows no set', () => {
   const sets = setFolders();
   for (const s of sets) for (const f of files(join(s.folder, 'src'))) for (const [, from] of text(f).matchAll(/from '([^']+)'/g)) assert.match(from, /^(\.\/|nabu\/engine\/)/, `${f} imports ${from}`);
+  // A class of the player, such as the clock beside its bar, is not a figure.
   for (const f of files(join(root, 'packages/engine/src'))) for (const s of sets) {
     assert.doesNotMatch(text(f), new RegExp(`from '[^']*/${s.id}/`), f);
-    for (const name of Object.keys(s.figures)) assert.doesNotMatch(text(f), new RegExp(`['"]${name}['"]`), `${f} mentions '${name}'`);
+    for (const name of Object.keys(s.figures)) assert.doesNotMatch(text(f).replace(/class="[^"]*"/g, '').replace(/get\('\.[^']*'\)/g, ''), new RegExp(`['"]${name}['"]`), `${f} mentions '${name}'`);
   }
 });
 
