@@ -168,3 +168,28 @@ func TestASetFromAnExtension(t *testing.T) {
 		t.Errorf("without it: %+v %v", a, err)
 	}
 }
+
+// A value that goes on by itself is checked all the way round, and what is wrong with it is said at its place in the file.
+func TestAValueThatGoesOn(t *testing.T) {
+	if _, err := chrome.Find(""); err != nil {
+		t.Skip("needs Google Chrome")
+	}
+	_, c := start(t)
+	check := func(run string) api.CheckResponse {
+		scene := `{"nabu":1,"id":"day","values":{"h":9},"runs":{"h":` + run + `},"items":[{"id":"d","kind":"figure","figure":"day","with":{"latitude":40,"month":6,"hour":"h","write":true}}],"steps":[{"name":"One"}]}`
+		a, err := c.Check(t.Context(), api.CheckRequest{Which: api.Which{Style: "clean,science", Scene: json.RawMessage(scene)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	if a := check(`{"from":0,"to":24,"seconds":16,"jump":true}`); !a.OK {
+		t.Errorf("a day: %+v", a)
+	}
+	if a := check(`{"from":0,"to":24,"seconds":16}`); a.OK || a.Problems[0].Code != "movement" || a.Problems[0].Path != "/runs/h" {
+		t.Errorf("a jump: %+v", a)
+	}
+	if a := check(`{"from":0,"to":24,"seconds":16,"faster":true}`); a.OK || a.Problems[0].Code != "shape" {
+		t.Errorf("a word that isn't there: %+v", a)
+	}
+}

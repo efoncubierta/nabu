@@ -106,7 +106,7 @@ export function mover(screen: HTMLElement, button: HTMLButtonElement, words: { h
       if (mine !== turn || !going) { port1.close(); return; }
       if (!screen.isConnected || !seen || document.hidden) { going = false; port1.close(); return; }
       requestAnimationFrame(tick); if (!pressed) look = { ...look, ran: look.ran! + Math.max(0, Math.min(.1, (now - last) / 1000)) }; last = now;
-      if (pressed || now - drawn < gap - 4) return;
+      if (pressed || now - drawn < gap - 1) return;
       drawn = now; began = performance.now(); stage.next(); port2.postMessage(0);
     };
     requestAnimationFrame(tick);

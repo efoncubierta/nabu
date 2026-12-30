@@ -16,14 +16,14 @@ func TestFramesAreRepeatable(t *testing.T) {
 	if _, err := browser.Find(""); err != nil {
 		t.Skip("needs Google Chrome")
 	}
-	pages := map[string]string{"2D": "../../dist/little-science/site/stage.html", "WebGL": "proof/webgl.html"}
+	pages := map[string][2]string{"2D": {"../../dist/little-science/site/stage.html", "water/the-water-cycle"}, "WebGL": {"proof/webgl.html", "water/the-water-cycle"}, "goes on by itself": {"../../dist/hands-on/site/stage.html", "the-hours-go-by"}}
 	for name, page := range pages {
 		t.Run(name, func(t *testing.T) {
-			path, _ := filepath.Abs(page)
+			path, _ := filepath.Abs(page[0])
 			if _, err := os.Stat(path); err != nil {
 				t.Skip("needs nabu build")
 			}
-			address := url.URL{Scheme: "file", Path: path, RawQuery: "scene=water/the-water-cycle"}
+			address := url.URL{Scheme: "file", Path: path, RawQuery: "scene=" + page[1]}
 			sum := func(tabs int) [32]byte {
 				chrome, err := browser.Start("")
 				if err != nil {
@@ -36,7 +36,11 @@ func TestFramesAreRepeatable(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				times, _ := films.Times(17, 17.4, 60)
+				from := 17.0
+				if name == "goes on by itself" {
+					from = 8
+				}
+				times, _ := films.Times(from, from+.4, 60)
 				all := sha256.New()
 				if err := films.Render(t.Context(), times, painters, func(_ int, png []byte) error { all.Write(png); return nil }); err != nil {
 					t.Fatal(err)

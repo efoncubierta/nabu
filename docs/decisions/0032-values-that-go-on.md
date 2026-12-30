@@ -22,7 +22,15 @@
   - a start that isn't between both ends, and a movement that nothing on screen shows.
   A figure also tries it with every place of the sliders for its other values, and refuses what can't be right together.
 
-**What it costs.** Measured in Chrome at the width of a phone, with six boards, one at a time, on a computer that was busy with other work. A picture takes 1.5 to 4 ms, and most boards are drawn 60 times a second. With the processor made four times slower: 30 to 60 for most, and 9 for the heaviest, two bodies whose colours and waves all change. Six times slower: 23 to 30, and 6. The page was busy for about a third of the time in each of them. Afterwards the heaviest was made to take about half.
+**What it costs.** Measured in headless Chrome at the width of a phone, in both styles, with six boards on a page and one of them in sight, on a computer that was busy with other work.
+
+| Processor | One picture | Pictures a second | The page is busy |
+|---|---|---|---|
+| As it is | 1 to 2.5 ms, and 4 to 6 for the heaviest | 60 | 6 to 14%, and up to 33% |
+| Four times slower | 5 to 10 ms, and 20 to 27 | 30 to 60, and 12 to 15 | 21 to 33% |
+| Six times slower | 9 to 16 ms, and 33 to 44 | 20 to 32, and 8 to 10 | 27 to 37% |
+
+The heaviest is two bodies of the figure `heat`, where all the colours and waves change. Six times slower was measured just before the limit was made a little stricter.
 
 **Weighed.**
 
