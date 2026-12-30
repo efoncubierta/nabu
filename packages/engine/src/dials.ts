@@ -27,6 +27,8 @@ export function sliders(row: HTMLElement, offered: DialState[], moved: (value: s
   }); };
 }
 
+/** The other state of a switch. */
+const over = (d: DialState) => d.at >= .5 ? 0 : 1;
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
 /**
@@ -43,8 +45,9 @@ export function nearest(d: DialState, at: [number, number]): number {
   return value(best);
 }
 
-/** What a key does to a value that has the keyboard: one step with the arrows, the ends with Home and End. Nothing for any other key. */
+/** What a key does to a value that has the keyboard: one step with the arrows, the ends with Home and End. Enter and Space turn a switch over. Nothing for any other key. */
 export function keyed(d: DialState, key: string): number | undefined {
+  if (d.kind === 'switch' && (key === 'Enter' || key === ' ')) return over(d);
   const by = key === 'ArrowRight' || key === 'ArrowUp' ? 1 : key === 'ArrowLeft' || key === 'ArrowDown' ? -1 : 0, size = d.to - d.from;
   if (key === 'Home') return d.from; if (key === 'End') return d.to; if (!by) return undefined;
   const raw = d.at + by * d.step;
@@ -54,16 +57,17 @@ export function keyed(d: DialState, key: string): number | undefined {
 /**
  * Dragging sideways on a picture moves the value that asks for it. The width of the picture is the whole slider.
  * Taking hold of a handle drawn in the picture moves it to where the pointer is, with any kind of pointer.
- * A click that ends a drag chooses nothing. who says which kinds of pointer may drag sideways.
+ * A switch in the picture is turned over by a click or a tap. A click that ends a drag chooses nothing. who says which kinds of pointer may drag sideways.
  */
 export function drags(screen: HTMLElement, state: () => DialState[], moved: (value: string, to: number) => void, who: (pointer: string) => boolean): void {
   let from: { x: number; d: DialState } | undefined, held: DialState | undefined, moving = false;
   const hand = (n: EventTarget | null) => (n as Element | null)?.closest?.<SVGElement>('[data-dial]')?.dataset.dial;
+  const turns = (name: string | undefined) => name === undefined ? undefined : state().find(x => x.value === name && x.on && x.kind === 'switch');
   // A finger on a handle is not a scroll.
-  screen.addEventListener('touchstart', e => { if (hand(e.target)) e.preventDefault(); }, { passive: false });
+  screen.addEventListener('touchstart', e => { const name = hand(e.target); if (name !== undefined && !turns(name)) e.preventDefault(); }, { passive: false });
   screen.addEventListener('pointerdown', e => {
     moving = false; held = undefined; from = undefined; if (e.button !== 0) return;
-    const name = hand(e.target); held = name === undefined ? undefined : state().find(x => x.value === name && x.on && x.handle);
+    const name = hand(e.target); if (turns(name)) return; held = name === undefined ? undefined : state().find(x => x.value === name && x.on && x.handle);
     if (held) { screen.setPointerCapture(e.pointerId); return; }
     const d = who(e.pointerType) ? state().find(x => x.drag && x.on) : undefined; from = d && { x: e.clientX, d };
   });
@@ -81,5 +85,5 @@ export function drags(screen: HTMLElement, state: () => DialState[], moved: (val
     moved(d.value, round6(d.from + Math.round(at / d.step) * d.step));
   });
   for (const end of ['pointerup', 'pointercancel']) screen.addEventListener(end, () => { from = undefined; held = undefined; });
-  screen.addEventListener('click', e => { if (moving) { moving = false; e.stopImmediatePropagation(); } }, true);
+  screen.addEventListener('click', e => { const d = !moving && turns(hand(e.target)); if (!moving && !d) return; moving = false; e.stopImmediatePropagation(); if (d) moved(d.value, over(d)); }, true);
 }

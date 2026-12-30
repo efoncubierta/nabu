@@ -619,7 +619,7 @@
     },
     "kind": {
      "const": "switch",
-     "description": "A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, quiet, drag and grab, and say what is true in both states. A slider is the default.",
+     "description": "A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, quiet and drag, and say what is true in both states. With grab it is on that item too, and a tap there turns it over. A slider is the default.",
      "type": "string"
     },
     "name": {

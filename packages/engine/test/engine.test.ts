@@ -7,7 +7,7 @@ import { loadProject } from '../../../tools/project.ts';
 import { kit as sketchbook } from '../../../packs/sketchbook/src/kit.js';
 import { kit as clean } from '../../../packs/clean/src/kit.js';
 import { connect } from '../src/index.ts';
-import { keyed, nearest as nearestValue } from '../src/dials.ts';
+import { drags, keyed, nearest as nearestValue } from '../src/dials.ts';
 import { beside, nearest, offer, still } from '../src/slides.ts';
 import { behind, heightAt, look, patches, survey } from '../src/space.ts';
 
@@ -335,6 +335,18 @@ test('a switch has two states, and a viewer can only put it in one of them', () 
   // The checker looks at both states, wherever the picture goes.
   says({ ...scene(), items: sums({ kind: 'vector', at: undefined, to: ['n + 9 * two', 1] }).items }, /wide, step 1 with two at 1: the end of dot leaves its axes/);
   const shown = film.frame(t, false, { values: {} }); assert.doesNotMatch(shown, /data-dial/, 'a switch is not a handle in the picture');
+});
+
+test('a switch can be in the picture too, on what it moves, and a tap or a key turns it over', () => {
+  const scene = { ...sums({ at: ['n + two', 'n'] }), values: { n: 2, two: 0 }, dials: { two: { kind: 'switch', name: 'Two more', with: 'dot', grab: 'dot', say: ['Switch it.'] } } };
+  assert.deepEqual(kit.checkScene(scene), []); const film = kit.sceneFilm(scene), t = film.beats[0].rest, knob = (two: number) => film.frame(t, false, { values: { two } }).match(/<g data-dial="two"[^>]*>/)![0];
+  assert.match(knob(0), /role="switch" tabindex="0" aria-label="Two more" aria-checked="false"/); assert.match(knob(1), /aria-checked="true"/); assert.doesNotMatch(knob(1), /aria-value/);
+  const [d] = film.dials(t); assert.deepEqual([keyed(d, ' '), keyed(d, 'Enter'), keyed({ ...d, at: 1 }, 'Enter'), keyed(d, 'a')], [1, 1, 0, undefined]);
+  // Taps, as a page gives them.
+  type On = (e: any) => void; const on: Record<string, On> = {}, screen: any = { style: {}, addEventListener: (k: string, f: On) => { on[k] = f; }, setPointerCapture: () => assert.fail('a tap is not a drag') }, turned: [string, number][] = []; let at = 0;
+  drags(screen, () => film.dials(t, { values: { two: at } }), (v, to) => { at = to; turned.push([v, to]); }, () => true);
+  const target = { closest: (q: string) => q === '[data-dial]' ? { dataset: { dial: 'two' } } : null }, tap = (target: any) => { let kept = true; const e = { button: 0, pointerType: 'touch', clientX: 5, target, stopImmediatePropagation: () => { kept = false; }, preventDefault() {} }; on.pointerdown(e); on.pointermove({ ...e, clientX: 6 }); on.pointerup(e); on.click(e); return kept; };
+  assert.equal(tap(target), false, 'the tap is used up'); tap(target); assert.deepEqual(turned, [['two', 1], ['two', 0]]); assert.equal(tap({ closest: () => null }), true); assert.equal(turned.length, 2);
 });
 
 test('a quiet slider tells nobody its number, and still says where it is', async () => {

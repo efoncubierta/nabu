@@ -98,7 +98,7 @@ export interface BoardStep {
 export interface Dial {
   /** What the slider is called. */ name: string;
   /** The item it belongs to. The slider works while that is on screen. */ with: string;
-  /** A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, quiet, drag and grab, and say what is true in both states. A slider is the default. */ kind?: 'switch';
+  /** A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, quiet and drag, and say what is true in both states. With grab it is on that item too, and a tap there turns it over. A slider is the default. */ kind?: 'switch';
   /** Where the slider starts and ends, and how much it moves at a time. A switch has none. */ from?: number; to?: number; step?: number;
   digits?: number; unit?: string; role?: string;
   /** True keeps the number to itself, for a page that asks for a place, such as 'put the point at 37'. It is not written beside the slider, and a screen reader says how many steps from the start it is, such as 'Step 7 of 20'. The turn event still has it. Write it nowhere else on the board. */ quiet?: true;
@@ -216,7 +216,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       if (!ids.has(d.with)) out.push(`${who} goes with ${d.with}, which is not an item; "with" is the id of what has to be on screen for the slider to work`);
       if (!d.name) out.push(`${who} needs a name`);
       if (d.kind !== undefined && d.kind !== 'switch') out.push(`${who} is a ${d.kind}, and there are only sliders and switches`);
-      if (d.kind === 'switch') { if ([d.from, d.to, d.step, d.digits, d.unit, d.quiet, d.drag, d.grab].some(x => x !== undefined)) out.push(`${who} is a switch, so it has no range, digits, unit, quiet, drag or grab`); }
+      if (d.kind === 'switch') { if ([d.from, d.to, d.step, d.digits, d.unit, d.quiet, d.drag].some(x => x !== undefined)) out.push(`${who} is a switch, so it has no range, digits, unit, quiet or drag`); }
       else if (!(d.from! < d.to! && d.step! > 0 && d.step! <= d.to! - d.from!)) out.push(`${who} has nowhere to go`);
       if (d.role && !everyRole.has(d.role)) out.push(`${who} has an unknown role ${d.role}`);
       if (d.grab !== undefined) { const g = ids.get(d.grab); if (!g) out.push(`${who} takes hold of ${d.grab}, which is not an item`); else if (g.kind === 'part') { const p = dataOf(g.part); if (!p || !tip(p)) out.push(`${who} can't take hold of ${d.grab}, because no value turns anything in ${g.part}`); } else if (!['dot', 'line', 'vector'].includes(g.kind) || ids.get((g as Dot).on)?.kind !== 'axes') out.push(`${who} can only take hold of a dot, a line or a vector on axes, or of a part that turns`); else if ('by' in g && g.by) out.push(`${who} can't take hold of ${d.grab}, which a grid carries along`); }
@@ -542,12 +542,15 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     // A handle is above everything else, so that it is the first thing that a pointer finds.
     if (viewer) for (const [value, d] of Object.entries(s.dials ?? {})) {
       const at = d.grab && st.on[d.with] > 0 && st.on[d.grab] > 0 ? handleAt(s, v, tall, d.grab) : undefined; if (!at) continue;
-      const here = num(value, v), q = d.quiet && quietly(d, here), [low, high, now, text] = q ? [0, q.all, q.at, q.text] : [d.from, d.to, here, written(here, d.digits ?? 0, d.unit, MATHS.comma)], r = tall ? 40 : 34;
-      drawn.push([9, { art: `<g data-dial="${esc(value)}" role="slider" tabindex="0" aria-label="${esc(d.name)}" aria-valuemin="${low}" aria-valuemax="${high}" aria-valuenow="${now}" aria-valuetext="${esc(text)}" style="touch-action:none;cursor:grab"><circle cx="${f1(at[0])}" cy="${f1(at[1])}" r="${r}" fill="none" pointer-events="all"/><circle cx="${f1(at[0])}" cy="${f1(at[1])}" r="18" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4"/></g>` }]);
+      if (d.kind === 'switch') { drawn.push([9, { art: `<g data-dial="${esc(value)}" role="switch" tabindex="0" aria-label="${esc(d.name)}" aria-checked="${num(value, v) >= .5}" style="cursor:pointer">${ring(at, tall)}</g>` }]); continue; }
+      const here = num(value, v), q = d.quiet && quietly(d, here), [low, high, now, text] = q ? [0, q.all, q.at, q.text] : [d.from, d.to, here, written(here, d.digits ?? 0, d.unit, MATHS.comma)];
+      drawn.push([9, { art: `<g data-dial="${esc(value)}" role="slider" tabindex="0" aria-label="${esc(d.name)}" aria-valuemin="${low}" aria-valuemax="${high}" aria-valuenow="${now}" aria-valuetext="${esc(text)}" style="touch-action:none;cursor:grab">${ring(at, tall)}</g>` }]);
     }
     const bits = drawn.sort((a, b) => a[0] - b[0]).map(d => d[1]);
     return { art: bits.map(b => b.art).join(''), bits, boxes };
   }
+  /** What a viewer can take hold of or press, with room round it for a finger. */
+  const ring = ([x, y]: P, tall: boolean) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${tall ? 40 : 34}" fill="none" pointer-events="all"/><circle cx="${f1(x)}" cy="${f1(y)}" r="18" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4"/>`;
   /** The ground of a surface, as far as it has come up. */
   function land(i: Surface, f: Space, v: Scope, on: number) { const own: Scope = { ...v }; return survey(f.x, f.y, i.cells ?? 24, (x, y) => { own.x = x; own.y = y; return mixed(f.z[0], num(i.z, own), on); }); }
   /** Points along a path, as far as it has been walked. */
