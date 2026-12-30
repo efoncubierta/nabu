@@ -46,6 +46,7 @@ export type Piece = Loose<Known> & Extra;
 /** What a figure can use while it draws. */
 export interface Tools {
   tall: boolean; role: string; lang: Lang;
+  /** Colours for what has one by nature: light and fire, water and a clear sky. The style says which of its own they are. warm is the one an author gave, if there is one. A style that says nothing has one colour for all, so never tell two things apart by these alone. */ warm: string; cool: string;
   /** One of its values, as a sum for its items. */ of(name: string): Num;
   /** The most and the least that one of its values can be, in any step and wherever a slider goes. */ most(name: string): number; least(name: string): number;
   /** Makes a function for its sums, and gives its name. */ define(name: string, takes: string[], body: string): string;
@@ -59,8 +60,8 @@ export interface Figure<W = any> {
   /** What makes no sense about numbers that are fine one by one. */
   odd(now: Values, w: W): string | undefined;
   draw(w: W, tools: Tools): Drawing;
-  /** What it says of itself. hushed are the values that a quiet slider keeps to itself, and written is true while its own words are in the picture. */
-  says(now: Values, w: W, o: { lang: Lang; value: boolean; hushed: Set<string>; written: boolean }): string;
+  /** What it says of itself. hushed are the values that a quiet slider keeps to itself, written is true while its own words are in the picture, and there says if a piece is on screen, or anything whose name starts with that one, so that what a step hides is not told. */
+  says(now: Values, w: W, o: { lang: Lang; value: boolean; hushed: Set<string>; written: boolean; there(name: string): boolean }): string;
 }
 
 /** Some figures that belong together. A set is a folder, figures/<id>, whose src/index.ts gives this as `set`. */

@@ -63,7 +63,7 @@ function* places(s: Board, matter: Set<string>): Generator<{ values: Values; whe
 }
 
 /** Turns the figures of a board into items. Without any, the board comes back as it was. */
-export function unfold(s: Board, { tall, role, lang, ...stock }: { tall: boolean; role: string; lang?: string } & Stock): Unfolded {
+export function unfold(s: Board, { tall, role, nature, lang, ...stock }: { tall: boolean; role: string; nature?: { warm: string; cool: string }; lang?: string } & Stock): Unfolded {
   const figures = s.items.filter(isFigure), of = new Map<string, string>(), wrong: string[] = [], told: Told[] = [];
   if (!figures.length) return { board: (s.tall ? s : { ...s, tall: {} }) as Plain, wrong, told };
   const values = new Set(Object.keys(s.values ?? {})), functions = { ...s.functions }, own = (LANGS as readonly string[]).includes(langOf(lang)) ? langOf(lang) as Lang : 'en';
@@ -96,7 +96,7 @@ export function unfold(s: Board, { tall, role, lang, ...stock }: { tall: boolean
     // Its values become functions, because a function reads the values of the board whatever letters the sum around it uses.
     const mark = `${first}${n}_`, define = (name: string, takes: string[], body: string) => { functions[`${mark}${name}(${takes.join(', ')})`] = body; return `${mark}${name}`; };
     const sums = new Map(all.map(({ name, is, whole }): [string, Num] => { const steady = !uses(is, functions).length, k = steady && num(is, scope(s.functions, {})); return [name, typeof k === 'number' ? whole ? Math.round(k) : k : `${define(name, [`${mark}x`], whole === 'builds' ? `round(${is})` : `${is}`)}(0)`]; }));
-    const { size: [w, h], items } = figure.draw(f.with, { tall, role: f.role ?? role, lang: own, of: k => sums.get(k)!, most: k => most.get(k)!, least: k => least.get(k)!, define });
+    const { size: [w, h], items } = figure.draw(f.with, { tall, role: f.role ?? role, warm: f.role ?? nature?.warm ?? role, cool: nature?.cool ?? role, lang: own, of: k => sums.get(k)!, most: k => most.get(k)!, least: k => least.get(k)!, define });
     // Those without a place share the page: side by side if it is wide, one below the other if it is tall.
     const k = Math.max(0, loose.indexOf(f)), parts = Math.max(1, loose.length), gap = 50, cell = tall ? { x: page.x, y: page.y + k * (page.h + gap) / parts, w: page.w, h: (page.h + gap) / parts - gap } : { x: page.x + k * (page.w + gap) / parts, y: page.y, w: (page.w + gap) / parts - gap, h: page.h };
     const there = tall ? s.tall?.[f.id] : f, fit = Math.min(cell.w, WIDEST, cell.h * w / h), high = typeof there?.size === 'number' ? there.size : fit, unit = high / w, [x, y] = there?.at ?? [cell.x + cell.w / 2, cell.y + cell.h / 2], edge = EDGE * Math.max(w, h);
@@ -106,7 +106,7 @@ export function unfold(s: Board, { tall, role, lang, ...stock }: { tall: boolean
     const out = [axes, ...items.filter(i => typeof i.when !== 'number' || i.when > 0 || /(^|\.)handle$/.test(i.id)).map(full)]; made.set(f.id, out); for (const i of out) of.set(i.id, f.id);
 
     const hushed = new Set(all.filter(v => uses(v.is, s.functions).some(u => quiet.has(u))).map(v => v.name));
-    told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { lang: own, value: f.tells === 'value', hushed, written: out.some(i => i.kind === 'equation' && on[i.id] > 0) }); } });
+    told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { lang: own, value: f.tells === 'value', hushed, written: out.some(i => i.kind === 'equation' && on[i.id] > 0), there: name => out.some(i => on[i.id] > 0 && `${i.id}.`.startsWith(`${f.id}.${name}.`)) }); } });
   });
 
   // Where something is wrong, the rest of the board can still be checked: an empty place stands for the figure.

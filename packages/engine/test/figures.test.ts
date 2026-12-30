@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { kit as clean } from '../../../packs/clean/src/kit.js';
+import { kit as pencil } from '../../../packs/sketchbook/src/kit.js';
 import { read } from '../../../tools/lib.ts';
 import type { Figure, FigureSet } from '../src/figures/figure.ts';
 import { strangers, withFigures } from '../src/figures/index.ts';
@@ -30,6 +31,19 @@ test('the engine has no figure of its own, and says which set to ask for', () =>
 test('several sets go together, unless two of them have a figure of the same name', () => {
   const undo = dress(raw.style, { figures: [sticks, dots] }); try { assert.equal(alt(plain, { ...board('stick'), id: 'b' }), 'A stick of 5.'); assert.deepEqual(plain.checkScene({ ...board('dot'), id: 'c' }), []); } finally { undo(); }
   assert.throws(() => dress(raw.style, { figures: [sticks, { id: 'others', figures: { stick: { ...stick } } }] }), /two figures called stick.*others/); assert.equal(raw.style.figures, undefined);
+});
+
+test('a figure can ask for a colour that is warm or cool by nature, and for what is on screen', () => {
+  const lamp: Figure = { ...stick, draw: (_, o) => ({ size: [10, 2], items: [{ id: 'light', kind: 'line', role: o.warm, from: [0, 1], to: [5, 1] }, { id: 'sea', kind: 'line', role: o.cool, from: [5, 1], to: [9, 1] }, { id: 'far.end', kind: 'line', role: o.role, from: [0, 0], to: [9, 0] }] }), says: (_now, _w, { there }) => ['light', 'far', 'sea'].filter(there).join() };
+  for (const [name, style] of [['clean', raw.style], ['sketchbook', (pencil as any).style]]) {
+    const undo = dress(style, { figures: [{ id: 'lamps', figures: { lamp } }] }), was = style.nature; try {
+      const kit: any = connect({ ...(name === 'clean' ? raw : pencil as any), films: {} }, {}), of = (more = {}) => ({ ...board('lamp'), id: `${name}${JSON.stringify(more)}`, items: [{ ...board('lamp').items[0], ...more }] }), colours = (s: object) => { const svg: string = kit.sceneStill(s); return [style.nature.warm, style.nature.cool].map(c => svg.includes(`var(--${c})`)); };
+      assert.ok(style.nature.warm && style.nature.cool && style.nature.warm !== style.nature.cool); assert.deepEqual(kit.checkScene(of()), []); assert.deepEqual(colours(of()), [true, true], name);
+      // The colour that an author gives is the one of what it shows, and a style without them has one colour for all.
+      assert.deepEqual(colours(of({ role: style.nature.cool })), [false, true]); delete style.nature; assert.deepEqual(kit.checkScene({ ...of(), id: `${name} plain` }), []);
+      style.nature = was; assert.equal(alt(kit, { ...of(), id: `${name} steps`, steps: [{ hide: ['f.far'] }] }), 'light,sea');
+    } finally { style.nature = was; undo(); }
+  }
 });
 
 test('the format of a board takes the figures of its sets, and names that are the same in two of them stay apart', () => {

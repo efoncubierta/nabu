@@ -80,7 +80,7 @@ const slides = {
 
 /** @type {import('nabu/engine/style.ts').Style} */
 const style = {
-  parts: PARTS, own, arrow, motion: MOTION, views: { flat }, board, slides,
+  parts: PARTS, own, arrow, motion: MOTION, views: { flat }, board, slides, nature: { warm: 'choice', cool: 'main' },
   arrows: { flows: { name: 'goes to', room: 16 }, answers: { name: 'answers', room: 16 }, needs: { name: 'needs', room: 16 }, becomes: { name: 'becomes', room: 20 } },
   boundary: (c, depth = 0) => { const xs = c.map(p => p[0]), ys = c.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys); return panel(x, y, Math.max(...xs) - x, Math.max(...ys) - y, depth % 2 ? 'bg' : 'raised', 'muted'); },
   // The same as the parts do. What is wide opens a little less, so that it doesn't rush.

@@ -32,6 +32,8 @@
    | `draw` | Its size and its items, in units of its own |
    | `says` | What it says of itself, in each of the six languages |
 
+   While it draws, `o.warm` and `o.cool` are the colours of the style for what has one by nature, such as light and water. While it says itself, `there('shadow')` is false if a step hides that piece, so that nobody hears what nobody sees.
+
    An item called `handle` is a line whose end a slider can take hold of, with `"grab": "f"`.
 2. `src/index.ts`: its import, its name in `figures`, and its interface in `Item`: `FractionItem | ClockItem`.
 3. `set.json`: its name, in the same order, and what it is for.

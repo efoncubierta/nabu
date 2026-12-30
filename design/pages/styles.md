@@ -15,6 +15,7 @@ A style decides how a part, an arrow, a boundary, a slide and a board of maths a
 | Parts | A few of its own, enough to show what it is for |
 | Arrows | Each different in line and in head, so that they differ without colour |
 | Slides | The same seven layouts as every style: `title`, `section`, `statement`, `points`, `code`, `compare`, `close` |
+| Colours by nature | `nature`: which of its roles is `warm`, for light and fire, and which is `cool`, for water. A figure asks for them, so that a lamp doesn't come out blue |
 | Maths | Axes, curves, bars, areas, vectors, dots and surfaces |
 | A way to draw a kit | `own`, which takes the lines of a part and draws them with its pen |
 

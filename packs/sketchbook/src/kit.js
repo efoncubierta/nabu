@@ -101,7 +101,7 @@ const slides = {
 
 /** @type {import('nabu/engine/style.ts').Style} */
 const style = {
-  parts: PARTS, own, arrow, motion: MOTION, views: { paper }, board, slides,
+  parts: PARTS, own, arrow, motion: MOTION, views: { paper }, board, slides, nature: { warm: 'heat', cool: 'water' },
   levels: { sun: 0, cloud: 0, rain: 0, mountain: 1, tree: 1, child: 1, river: 1, sea: 1, soil: 2 },
   arrows: { warms: { name: 'warms', room: 22 }, rises: { name: 'floats up', room: 20, goes: 'up' }, falls: { name: 'falls', room: 18, goes: 'down' }, flows: { name: 'flows', room: 20 } },
   boundary: (c, depth = 0) => `<path d="${dPath(hand([...c, c[0]], 'boundary', 2), null, true)}" fill="${v(depth % 2 ? 'bg' : 'raised')}" stroke="${v('ink')}" stroke-width="${v('line-edge')}" stroke-dasharray="14 9" stroke-linecap="round"/>`,
