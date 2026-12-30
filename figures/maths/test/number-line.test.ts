@@ -98,3 +98,10 @@ test('on a phone the numbers are larger, and fewer if they do not fit, and it sa
   // A step can name a number that only the wide page has, and each id is the same number on both.
   const steps = board({ to: 12, marks: 1, numbers: 1 }, {}, { steps: [{ name: 'One' }, { name: 'Two', hide: ['l.number2', 'l.mark2'] }] }), film = kit.sceneFilm(steps); assert.deepEqual(kit.checkScene(steps), []); assert.ok(!numbers(film.frame(film.end, false)).includes('1')); assert.deepEqual(numbers(film.frame(film.end, true)), numbers(tall));
 });
+
+test('every number that it says is written is in the picture, wide and tall', () => {
+  for (const w of [{ to: 1000000, marks: 100000, numbers: 100000 }, { to: 1000000, marks: 100000 }, { from: -30, to: 30, marks: 1, numbers: 1 }, { from: -7, to: 8, marks: 1, numbers: 1 }, { to: 100, marks: 1, numbers: 5 }, { from: 1000, to: 2000, marks: 50, numbers: 50, hidden: [1500] }, { to: 24, marks: 1, numbers: 1, hidden: [5, 7] }]) for (const tall of [false, true]) {
+    const svg = live(board(w), {}, tall), said = svg.match(/Numbers written: (.*?)\. (?:A hidden|Point)|Numbers written: (.*?)\."/)!, list = said[1] ?? said[2], drawn = texts(svg).filter(t => /\d|\?/.test(t));
+    if (/and so on/.test(list)) { const [a, b, z] = list.match(/^(\S+), (\S+) and so on, up to (\S+)$/)!.slice(1); assert.deepEqual([drawn[0], drawn[1], drawn.at(-1)], [a, b, z], list); } else assert.deepEqual(drawn, list.split(', ').map(t => t === 'a hidden number' ? '?' : t), JSON.stringify([w, tall]));
+  }
+});

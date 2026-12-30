@@ -49,7 +49,7 @@ const put = (s: string, with_: Record<string, string | number>) => s.replace(/\{
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6, whole = (n: number) => near(n, Math.round(n));
 const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-type Plan = { from: number; to: number; gap: number; count: number; /** How many parts a whole has, for fractions. */ parts?: number; /** What is written, or has a question mark, in order. */ written: { at: number; hidden: boolean; /** Its place among those of the wide page, which its id has. */ id: number }[]; digits: number;
+type Plan = { from: number; to: number; gap: number; count: number; /** How many parts a whole has, for fractions. */ parts?: number; /** What is written, or has a question mark, in order. */ written: { at: number; hidden: boolean; }[]; /** All that would be written if there were room, on any page. The place of a number here is in its id. */ base: number[]; digits: number;
   /** The marks that are drawn: on a tall page the small ones of a hundred would be a grey band. */ drawn: number[]; every: number;
   /** The line, the room at each end, the pixels of a unit and the letters. */ side: number; unit: number; L: number };
 /** The number of a mark. A third never ends, so it is worked out from whole parts. */
@@ -93,10 +93,10 @@ function plan(w: LineValues, tall = false): Plan | string {
     // One that writes both ends is better, if it is not far.
     const both = Array.from({ length: k + 1 }, (_, i) => k + i).find(j => (all.length - 1 - zero) % j === 0 && zero % j === 0); list = thin(both ?? k); if (list.length < 2) list = [from, to].filter(n => all.includes(n));
   }
-  const written = [...new Set([...list, ...hidden])].sort((a, b) => a - b).map(n => ({ at: n, hidden: hidden.includes(n), id: base.indexOf(n) + 1 }));
+  const written = [...new Set([...list, ...hidden])].sort((a, b) => a - b).map(n => ({ at: n, hidden: hidden.includes(n) }));
   // Fewer marks, if those that have a number stay in step with them.
   const zero = from <= 0 && to >= 0 && whole(from / gap) ? Math.round(-from / gap) : 0, held = [0, count, ...written.map(m => on(m.at))], least = APART[tall ? 'tall' : 'wide'], every = space >= least ? 1 : [2, 5, 10].find(k => k * space >= least && held.every(i => (i - zero) % k === 0)) ?? 1;
-  return { from, to, gap, count, parts, written, digits, drawn: all.filter((_, i) => (i - zero) % every === 0), every, side, unit, L };
+  return { from, to, gap, count, parts, written, base, digits, drawn: all.filter((_, i) => (i - zero) % every === 0), every, side, unit, L };
 }
 const ready = (w: LineValues, tall = false) => plan(w, tall) as Plan, points = (w: LineValues) => w.points ?? [], jumps = (w: LineValues) => w.jumps ?? [];
 
@@ -146,8 +146,7 @@ export const numberLine: Figure<LineValues> = {
     }
     const row = sum(y - Math.max(.24, dot) - .2 * L - high / 2) as number;
     // Numbers count by themselves, and so do the hidden ones: the place of one in the list would say which it is.
-    const base = ready(w).written.filter(m => !m.hidden);
-    base.forEach(m => { items.push({ id: `number${m.id}`, kind: 'equation', at: [at(m.at), row], size: L, mute: true, is: label(m.at), ...(p.written.some(x => x.at === m.at) ? {} : { when: 0 }) }); });
+    p.base.forEach((n, i) => { items.push({ id: `number${i + 1}`, kind: 'equation', at: [at(n), row], size: L, mute: true, is: label(n), ...(p.written.some(x => x.at === n) ? {} : { when: 0 }) }); });
     p.written.filter(m => m.hidden).forEach((m, i) => { items.push({ id: `hidden${i + 1}`, kind: 'equation', at: [at(m.at), row], size: L * 1.15, name: upper(t.hidden), about: t.about[0], mute: quiet, is: { role: tools.role, is: '?' } }); });
     const live = (n: Num, digits: number): Maths => p.parts ? { over: [{ value: sum(`${n} * ${p.parts}`) }, String(p.parts)] } : { value: n, digits, group: GROUP[tools.lang] };
     jumps(w).forEach((j, n) => {

@@ -19,7 +19,7 @@
 
 - **Its ends and marks don't move.** Points and jumps do. A line whose scale changes while a point stays is another figure.
 - **Fewer numbers are written where they don't fit**, as on an axis, and a tall page has larger ones, because it is seen on a phone. So wide and tall can differ, and each says what it shows itself. A list of numbers is written whole: the check says if it is too many.
-- **On a tall page a hundred marks are a grey band**, so only each fifth is drawn, and it says that the smaller ones are left out. Those between numbers are lighter. A mark or a number keeps its id on both pages, and a step can name one that only the wide page has.
+- **On a tall page a hundred marks are a grey band**, so only each fifth is drawn, and it says that the smaller ones are left out. Those between numbers are lighter. A mark or a number keeps its id on both pages, and a step can name one that is not drawn there.
 - **`look` says places by what can be seen**: *2 marks after 5*, or *between 5 and 10* where there is no mark. `value` says the number.
 - **A hidden number is given away by nothing.** Pieces are counted from the left, and never called by their number, and `hidden1` is counted apart, so that no number in the list is missing. A point on it is said by its marks, also with `value`, and writing the number of that point is refused. Who counts the marks finds it, seen or heard: that is the exercise.
 - **Numbers are written as in each language**: 0.5 and 50,000, 0,5 and 50 000, 0,5 and 50.000. A live number in any equation can have a `group` for that now.
