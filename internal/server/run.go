@@ -25,7 +25,7 @@ import (
 func Run(ctx context.Context, source fs.FS, version string, args []string) error {
 	f := flag.NewFlagSet("nabu-server", flag.ExitOnError)
 	listen := f.String("listen", "127.0.0.1:4322", "address to listen on; port 0 takes a free one")
-	works := f.String("folder", ".", "folder with styles and kits of your own, in packs/ and kits/")
+	works := f.String("folder", ".", "folder with styles, kits and sets of figures of your own, in packs/, kits/ and figures/")
 	keep := f.Bool("workspaces", os.Getenv("NABU_WORKSPACES") != "off", "keep projects and kits; without it every request has to be complete. Also NABU_WORKSPACES=off")
 	page := f.Bool("catalogue", os.Getenv("NABU_CATALOGUE") != "off", "have a page to look at everything in the server, which nabu catalogue opens; also NABU_CATALOGUE=off")
 	data := f.String("data", local.Data(), "folder for what is saved; also NABU_DATA")
