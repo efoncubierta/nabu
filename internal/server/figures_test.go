@@ -109,13 +109,17 @@ func TestASetFromAnExtension(t *testing.T) {
 	if _, err := chrome.Find(""); err != nil {
 		t.Skip("needs Google Chrome")
 	}
-	files := map[string]string{}
-	for _, f := range []string{"set.json", "schema.json", "guide.md", "src/index.ts", "src/fraction.ts"} {
+	// The fraction of maths under another name, by itself.
+	files := map[string]string{
+		"figures/ours/set.json":     `{"title":"Ours","about":"One figure.","figures":{"share":"Equal parts."}}`,
+		"figures/ours/src/index.ts": "import type { FigureSet } from 'nabu/engine/figures/figure.ts';\nimport { fraction } from './fraction.ts';\nexport const set: FigureSet = { id: 'ours', figures: { share: fraction } };\n",
+	}
+	for _, f := range []string{"schema.json", "guide.md", "src/fraction.ts"} {
 		b, err := nabu.Files.ReadFile("figures/maths/" + f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		files["figures/ours/"+f] = strings.NewReplacer(`"fraction":`, `"share":`, `"const": "fraction"`, `"const": "share"`, `id: 'maths', figures: { fraction }`, `id: 'ours', figures: { share: fraction }`).Replace(string(b))
+		files["figures/ours/"+f] = strings.ReplaceAll(string(b), `"const": "fraction"`, `"const": "share"`)
 	}
 	c, ctx := extended(t, map[string]any{"extensions": []any{map[string]string{"from": folder(t, map[string]any{"nabu": 4, "id": "ours", "title": "Ours", "version": "1"}, files)}}}), t.Context()
 	if x, err := c.Extensions(ctx); err != nil || len(x) != 1 || len(x[0].Figures) != 1 {
