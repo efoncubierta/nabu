@@ -1,4 +1,4 @@
-import type { Axes, Board, BoardStep, Item } from '../board.ts';
+import type { Axes, Board, BoardStep, Dial, Item } from '../board.ts';
 import { size } from '../boxes.ts';
 import { type Num, type Values, num, scope } from '../maths.ts';
 import { stepsOf } from '../dials.ts';
@@ -35,11 +35,15 @@ export function withFigures(board: Schema, sets: { id: string; schema: Schema }[
 }
 
 /** A board without figures: they are items now, for the wide version or for the tall one. */
-export type Plain = Omit<Board, 'items' | 'tall'> & { items: Made[]; tall: NonNullable<Board['tall']> };
+export type Plain = Omit<Board, 'items' | 'tall' | 'dials'> & { items: Made[]; tall: NonNullable<Board['tall']>; dials?: Record<string, Held> };
+/** A slider, with what else it takes hold of besides grab: a figure can have several handles that move together. */
+export type Held = Dial & { also?: string[] };
 /** What a figure says at a moment, for the values that a board has then. */
 export type Told = { id: string; /** On screen while this is. */ with: string; says(raw: Values, on: Record<string, number>): string };
 export type Unfolded = { board: Plain; wrong: string[]; told: Told[] };
 
+/** What a slider takes hold of: handle, and handle2 for another one that moves with it. */
+const HANDLE = /(^|\.)handle\d*$/;
 const isFigure = (i: Item): i is FigureItem => i.kind === 'figure';
 /** How far a drawing keeps from the caption and the sides, and how wide it is at the most. */
 const PAGE = { wide: { x: 70, y: 180, w: 1140, h: 500 }, tall: { x: 45, y: 210, w: 630, h: 700 } }, WIDEST = 900, EDGE = .02;
@@ -103,7 +107,7 @@ export function unfold(s: Board, { tall, role, lang, ...stock }: { tall: boolean
     const axes: Made = { id: `${f.id}.axes`, kind: 'axes', name: f.figure, about: f.figure, at: [x - (w / 2 + edge) * unit, y - (h / 2 + edge) * unit], size: [(w + 2 * edge) * unit, (h + 2 * edge) * unit], x: [-edge, w + edge], y: [-edge, h + edge], ticks: [0, 0], when: 0, mute: true, figure: f.id };
     const full = (i: Piece): Made => ({ name: f.figure, about: f.figure, ...i, id: `${f.id}.${i.id}`, on: axes.id, figure: f.id, ...(i.kind === 'equation' ? { size: Math.round(Math.max(LETTERS[0], Math.min(LETTERS[1], (i.size ?? .1) * unit))) } : {}), ...(f.choosable && !i.mute ? { choosable: true } : {}) }) as Made;
     // What is never there is left out, except for what a slider takes hold of.
-    const out = [axes, ...items.filter(i => typeof i.when !== 'number' || i.when > 0 || /(^|\.)handle$/.test(i.id)).map(full)]; made.set(f.id, out); for (const i of out) of.set(i.id, f.id);
+    const out = [axes, ...items.filter(i => typeof i.when !== 'number' || i.when > 0 || HANDLE.test(i.id)).map(full)]; made.set(f.id, out); for (const i of out) of.set(i.id, f.id);
 
     const hushed = new Set(all.filter(v => uses(v.is, s.functions).some(u => quiet.has(u))).map(v => v.name));
     told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { lang: own, value: f.tells === 'value', hushed, written: out.some(i => i.kind === 'equation' && on[i.id] > 0) }); } });
@@ -116,11 +120,11 @@ export function unfold(s: Board, { tall, role, lang, ...stock }: { tall: boolean
   const spread = (list: string[] | undefined, but: string[] = []) => list?.filter(id => !gone(id)).flatMap(id => { const all = under(id); return all.length ? all.filter(i => !but.includes(i)) : [id]; });
   const steps = s.steps.map((q): BoardStep => { const said = { show: q.show, hide: q.hide, highlight: q.highlight }, out = { ...q }; for (const k of ['show', 'hide', 'highlight'] as const) if (said[k]) out[k] = spread(said[k], k === 'show' ? q.hide : k === 'hide' ? q.show : []); return out; });
   const dials = s.dials && Object.fromEntries(Object.entries(s.dials).map(([v, d]) => {
-    const out = { ...d }, home = made.has(d.with) ? d.with : of.get(d.with); if (home) out.with = `${home}.axes`;
+    const out: Held = { ...d }, home = made.has(d.with) ? d.with : of.get(d.with); if (home) out.with = `${home}.axes`;
     if (d.grab !== undefined && gone(d.grab)) delete out.grab;
-    const held = d.grab !== undefined && !lost.some(f => f.id === d.grab) ? under(d.grab).filter(i => i.endsWith('.handle')) : []; if (lost.some(f => f.id === d.grab)) delete out.grab;
-    if (held.length > 1) { wrong.push(`the slider for ${v} takes hold of ${d.grab}, which has more than one place for that. You have to say which: ${held.map(i => i.slice(0, -7)).join(' or ')}`); delete out.grab; }
-    else if (held.length) { const i = made.get(of.get(held[0])!)!.find(x => x.id === held[0])!; if (i.kind === 'line' && !i.to.some(n => uses(n, functions).includes(v))) wrong.push(`the slider for ${v} takes hold of ${d.grab}, and nothing there moves with ${v}`); out.grab = held[0]; }
+    const held = d.grab !== undefined && !lost.some(f => f.id === d.grab) ? under(d.grab).filter(i => HANDLE.test(i)) : [], from = [...new Set(held.map(i => i.replace(HANDLE, '')))]; if (lost.some(f => f.id === d.grab)) delete out.grab;
+    if (from.length > 1) { wrong.push(`the slider for ${v} takes hold of ${d.grab}, which has more than one place for that. You have to say which: ${from.join(' or ')}`); delete out.grab; }
+    else if (held.length) { const i = made.get(of.get(held[0])!)!.find(x => x.id === held[0])!; if (i.kind === 'line' && !i.to.some(n => uses(n, functions).includes(v))) wrong.push(`the slider for ${v} takes hold of ${d.grab}, and nothing there moves with ${v}`); [out.grab, ...out.also] = held; }
     return [v, out];
   }));
   const items = s.items.flatMap((i): Made[] => isFigure(i) ? made.get(i.id) ?? stub(i) : [i]);

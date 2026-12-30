@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { kit as clean } from '../../../packs/clean/src/kit.js';
 import { read } from '../../../tools/lib.ts';
 import type { Figure, FigureSet } from '../src/figures/figure.ts';
+import { nearest } from '../src/dials.ts';
 import { strangers, withFigures } from '../src/figures/index.ts';
 import { connect } from '../src/index.ts';
 import { dress } from '../src/kits.ts';
@@ -37,4 +38,22 @@ test('the format of a board takes the figures of its sets, and names that are th
   assert.equal(withFigures(schema, []), schema); const both = withFigures(schema, [{ id: 'sticks', schema: of('stick', 'long', 'number') }, { id: 'dots', schema: of('dot', 'wide', 'string') }]), wrong = (item: object) => shape(both, { id: 'x', items: [{ id: 'f', kind: 'figure', ...item }], steps: [{}] }).map(p => p.message).join();
   assert.equal(wrong({ figure: 'stick', with: { long: 1 } }), ''); assert.equal(wrong({ figure: 'dot', with: { wide: 'a' } }), ''); assert.match(wrong({ figure: 'dot', with: { long: 1 } }), /needs wide.*can't have long/s); assert.match(wrong({ figure: 'ball', with: {} }), /no figure called ball.*stick or dot/);
   assert.equal(shape(schema, board('anything')).length, 0, 'without a set the format takes any, and the check says what is missing');
+});
+
+test('a figure can have several handles that move together, and a hand that goes round twice stays in its turn', () => {
+  const at = (r: number, by: number, t: any): [string, string] => [`2 + ${r} * sin(2 * pi * ${t} / ${by})`, `2 + ${r} * cos(2 * pi * ${t} / ${by})`];
+  const face: Figure<{ time: number | string }> = { wrong: () => [], values: w => [{ name: 'time', called: 'time', is: w.time, from: 0, to: 1440 }], odd: () => undefined, says: () => 'A face.', draw: (_, o) => ({ size: [4, 4], items: [['handle', 'Long', 1.8, 60], ['handle2', 'Short', .9, 720]].map(([id, name, r, by]) => ({ id, name, kind: 'line', when: 0, from: [2, 2], to: at(+r, +by, o.of('time')) }) as any).concat({ id: 'value', kind: 'equation', at: [2, 2], is: [{ value: `floor(${o.of('time')} / 60)` }] }) }) };
+  const undo = dress(raw.style, { figures: [{ id: 'faces', figures: { face } }] });
+  try {
+    const s = (more: object, value = 710): any => ({ id: 'test', values: { t: value }, items: [{ id: 'f', kind: 'figure', figure: 'face', with: { time: 't' } }], dials: { t: { name: 'Time', with: 'f', grab: 'f', from: 0, to: 1440, step: 5, say: ['Turn it.'], ...more } }, steps: [{ name: 'One' }] }), dial = (b: any, t?: number) => plain.sceneFilm(b).dials(1, t === undefined ? undefined : { values: { t } })[0];
+    const d = dial(s({ as: 'time' })), svg = plain.sceneFilm(s({ as: 'time' })).frame(1, false, { values: {} }); assert.equal(d.more.length, 1); assert.equal(d.text, '11:50');
+    assert.match(svg, /data-dial="t" role="slider" tabindex="0" aria-label="Time: Long"/); assert.match(svg, /data-dial="t" data-grip="1" role="slider"[^>]*aria-label="Time: Short"[^>]*aria-valuetext="11:50"/);
+    // On past the top it is the next hour, and back again it is this one. The other hand gets there too.
+    assert.equal(nearest(d, d.handle.where(5)), 725); assert.equal(nearest(dial(s({}), 725), d.handle.where(50)), 710); assert.equal(nearest({ ...d, handle: d.more[0] }, d.more[0].where(1080)), 360, 'the short way: 350 minutes back, and not 370 on');
+    // At the ends it stops, and with a full turn it goes on.
+    assert.equal(nearest(dial(s({}), 0), d.handle.where(50)), 0); assert.equal(nearest(dial(s({}), 1440), d.handle.where(10)), 1440); assert.equal(nearest(dial(s({ drag: 'round' }), 0), d.handle.where(50)), 1430); assert.equal(nearest(dial(s({ drag: 'round' }), 1435), d.handle.where(5)), 5);
+    // Whatever a figure makes of a quiet value and writes gives it away.
+    assert.match(plain.checkScene(s({ quiet: true })).join(), /f\.value writes t, which its slider keeps quiet/);
+    assert.match(plain.checkScene(s({ as: 'time', unit: 'm' })).join(), /has no digits and no unit/);
+  } finally { undo(); }
 });

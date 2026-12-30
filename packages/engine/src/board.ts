@@ -1,11 +1,11 @@
 import { type Box, type Track, faded, caption as lines, inside, letters, size, spread, track, wide } from './boxes.ts';
 import type { Bit } from './change.ts';
 import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg } from './draw.ts';
-import { type Functions, type Maths, type Num, type Scope, type Values, between, along, compile, lay, num, reserved, roles, scope, signature, spoken, sums, written } from './maths.ts';
+import { type Functions, type Maths, type Num, type Scope, type Values, between, along, compile, lay, num, reserved, roles, scope, signature, spoken, sums, timeOf, written } from './maths.ts';
 import { type P3, behind, corners, heightAt, look, patches, slant, survey } from './space.ts';
 import { stepsOf } from './dials.ts';
-import type { FigureItem, Made } from './figures/figure.ts';
-import { type Plain, type Unfolded, unfold } from './figures/index.ts';
+import { type FigureItem, type Made, uses } from './figures/figure.ts';
+import { type Held, type Plain, type Unfolded, unfold } from './figures/index.ts';
 import { art as artOf, goesRound, tip } from './kits.ts';
 import type { DialState, Film, Thing, Viewer } from './player.ts';
 import type { FrameOptions } from './scene.ts';
@@ -98,9 +98,10 @@ export interface BoardStep {
 export interface Dial {
   /** What the slider is called. */ name: string;
   /** The item it belongs to. The slider works while that is on screen. */ with: string;
-  /** A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, quiet, drag and grab, and say what is true in both states. A slider is the default. */ kind?: 'switch';
+  /** A switch has two states, 0 for off and 1 for on, and is operated by a tap, Space or Enter. Leave out from, to, step, digits, unit, as, quiet, drag and grab, and say what is true in both states. A slider is the default. */ kind?: 'switch';
   /** Where the slider starts and ends, and how much it moves at a time. A switch has none. */ from?: number; to?: number; step?: number;
   digits?: number; unit?: string; role?: string;
+  /** 'time' is for a value that counts minutes from midnight. It is written and said as a time of day: 445 is 7:25. Leave out digits and unit. */ as?: 'time';
   /** True keeps the number to itself, for a page that asks for a place, such as 'put the point at 37'. It is not written beside the slider, and a screen reader says how many steps from the start it is, such as 'Step 7 of 20'. The turn event still has it. Write it nowhere else on the board. */ quiet?: true;
   /** Dragging sideways on the picture moves it too. 'round' starts again after the end, for a full turn. */ drag?: true | 'round';
   /**
@@ -216,8 +217,9 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       if (!ids.has(d.with)) out.push(`${who} goes with ${d.with}, which is not an item; "with" is the id of what has to be on screen for the slider to work`);
       if (!d.name) out.push(`${who} needs a name`);
       if (d.kind !== undefined && d.kind !== 'switch') out.push(`${who} is a ${d.kind}, and there are only sliders and switches`);
-      if (d.kind === 'switch') { if ([d.from, d.to, d.step, d.digits, d.unit, d.quiet, d.drag, d.grab].some(x => x !== undefined)) out.push(`${who} is a switch, so it has no range, digits, unit, quiet, drag or grab`); }
+      if (d.kind === 'switch') { if ([d.from, d.to, d.step, d.digits, d.unit, d.as, d.quiet, d.drag, d.grab].some(x => x !== undefined)) out.push(`${who} is a switch, so it has no range, digits, unit, as, quiet, drag or grab`); }
       else if (!(d.from! < d.to! && d.step! > 0 && d.step! <= d.to! - d.from!)) out.push(`${who} has nowhere to go`);
+      if (d.as !== undefined && (d.as !== 'time' || d.digits !== undefined || d.unit !== undefined)) out.push(`${who} can be written "as": "time", and then it has no digits and no unit`);
       if (d.role && !everyRole.has(d.role)) out.push(`${who} has an unknown role ${d.role}`);
       if (d.grab !== undefined) { const g = ids.get(d.grab); if (!g) out.push(`${who} takes hold of ${d.grab}, which is not an item`); else if (g.kind === 'part') { const p = dataOf(g.part); if (!p || !tip(p)) out.push(`${who} can't take hold of ${d.grab}, because no value turns anything in ${g.part}`); } else if (!['dot', 'line', 'vector'].includes(g.kind) || ids.get((g as Dot).on)?.kind !== 'axes') out.push(`${who} can only take hold of a dot, a line or a vector on axes, or of a part that turns`); else if ('by' in g && g.by) out.push(`${who} can't take hold of ${d.grab}, which a grid carries along`); }
       if (!d.say?.length || d.say.length > 2) out.push(`${who} needs a caption of one or two lines`);
@@ -280,6 +282,8 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
   const range = (d: Dial) => d.kind === 'switch' ? { from: 0, to: 1, step: 1 } : { from: d.from!, to: d.to!, step: d.step! };
   /** Where a quiet dial is, in words. */
   const quietly = (d: Dial, at: number) => { const n = stepsOf(range(d), at); return { ...n, text: words.step.replace('{n}', String(n.at)).replace('{all}', String(n.all)) }; };
+  /** The number of a dial as it is written beside it. */
+  const read = (d: Dial, at: number) => d.as === 'time' ? timeOf(at) : written(at, d.digits ?? 0, d.unit, MATHS.comma);
   const within = (s: Plain, moved: Record<string, number> = {}) => Object.fromEntries(Object.entries(moved).flatMap(([k, n]) => { const d = s.dials?.[k]; if (!d) return []; const { from, to } = range(d); return [[k, d.kind === 'switch' ? +(n >= .5) : Math.max(from, Math.min(to, n))]]; }));
   const spotOf = (s: Plain, i: Axes | Space | Photo | Equation | PartItem, tall: boolean) => ({ at: i.at, size: i.size, ...(tall ? s.tall[i.id] : {}) });
   /** Where an item of axes goes on the page, and the edges of its frame. */
@@ -300,11 +304,13 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     if (!on || on.kind !== 'axes' || (i.kind !== 'dot' && i.kind !== 'line' && i.kind !== 'vector')) return;
     const [x, y] = (i.kind === 'dot' ? i.at : i.to).map(n => num(n, v)); return frameOf(s, on, tall).to(x, y);
   };
+  /** All that the slider takes hold of. */
+  const holds = (d: Held) => d.grab === undefined ? [] : [d.grab, ...d.also ?? []];
   const dials = (s: Plain, t: number, moved?: Record<string, number>, tall = false): DialState[] => {
     const st = stateAt(s, t, moved);
     return Object.entries(s.dials ?? {}).map(([value, d]) => {
-      const at = num(value, st.v), spot = d.grab && handleAt(s, st.v, tall, d.grab), handle = spot ? { at: spot, where: (to: number) => handleAt(s, scope(s.functions, { ...st.raw, [value]: to }), tall, d.grab!)! } : undefined;
-      return { value, name: d.name, role: d.role, ...range(d), drag: d.drag, at, text: d.kind === 'switch' || d.quiet ? '' : written(at, d.digits ?? 0, d.unit, MATHS.comma), ...(d.quiet ? { quiet: quietly(d, at).text } : {}), on: st.on[d.with] > 0, ...(d.kind ? { kind: d.kind } : {}), ...(handle ? { handle } : {}) };
+      const at = num(value, st.v), [handle, ...more] = holds(d).flatMap(id => { const spot = handleAt(s, st.v, tall, id); return spot ? [{ at: spot, where: (to: number) => handleAt(s, scope(s.functions, { ...st.raw, [value]: to }), tall, id)! }] : []; });
+      return { value, name: d.name, role: d.role, ...range(d), drag: d.drag, at, text: d.kind === 'switch' || d.quiet ? '' : read(d, at), ...(d.quiet ? { quiet: quietly(d, at).text } : {}), on: st.on[d.with] > 0, ...(d.kind ? { kind: d.kind } : {}), ...(handle ? { handle } : {}), ...(more.length ? { more } : {}) };
     });
   };
 
@@ -540,11 +546,13 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       drawn.push([order, { ...(like !== undefined && xs.length ? { id: `${i.kind}:${i.id}`, like, place: { x, y, w: Math.max(...xs.map(p => p[0])) - x, h: Math.max(...xs.map(p => p[1])) - y }, on: 1 - .72 * st.dim[i.id] } : {}), art: button(i, art, area) }]);
     }
     // A handle is above everything else, so that it is the first thing that a pointer finds.
-    if (viewer) for (const [value, d] of Object.entries(s.dials ?? {})) {
-      const at = d.grab && st.on[d.with] > 0 && st.on[d.grab] > 0 ? handleAt(s, v, tall, d.grab) : undefined; if (!at) continue;
-      const here = num(value, v), q = d.quiet && quietly(d, here), [low, high, now, text] = q ? [0, q.all, q.at, q.text] : [d.from, d.to, here, written(here, d.digits ?? 0, d.unit, MATHS.comma)], r = tall ? 40 : 34;
-      drawn.push([9, { art: `<g data-dial="${esc(value)}" role="slider" tabindex="0" aria-label="${esc(d.name)}" aria-valuemin="${low}" aria-valuemax="${high}" aria-valuenow="${now}" aria-valuetext="${esc(text)}" style="touch-action:none;cursor:grab"><circle cx="${f1(at[0])}" cy="${f1(at[1])}" r="${r}" fill="none" pointer-events="all"/><circle cx="${f1(at[0])}" cy="${f1(at[1])}" r="18" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4"/></g>` }]);
-    }
+    if (viewer) for (const [value, d] of Object.entries(s.dials ?? {})) holds(d).forEach((id, n, all) => {
+      const at = st.on[d.with] > 0 && st.on[id] > 0 ? handleAt(s, v, tall, id) : undefined; if (!at) return;
+      // Where there are several, each says what it is too.
+      const name = all.length > 1 ? `${d.name}: ${s.items.find(i => i.id === id)!.name}` : d.name;
+      const here = num(value, v), q = d.quiet && quietly(d, here), [low, high, now, text] = q ? [0, q.all, q.at, q.text] : [d.from, d.to, here, read(d, here)], r = tall ? 40 : 34;
+      drawn.push([9, { art: `<g data-dial="${esc(value)}"${n ? ` data-grip="${n}"` : ''} role="slider" tabindex="0" aria-label="${esc(name)}" aria-valuemin="${low}" aria-valuemax="${high}" aria-valuenow="${now}" aria-valuetext="${esc(text)}" style="touch-action:none;cursor:grab"><circle cx="${f1(at[0])}" cy="${f1(at[1])}" r="${r}" fill="none" pointer-events="all"/><circle cx="${f1(at[0])}" cy="${f1(at[1])}" r="18" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4"/></g>` }]);
+    });
     const bits = drawn.sort((a, b) => a[0] - b[0]).map(d => d[1]);
     return { art: bits.map(b => b.art).join(''), bits, boxes };
   }
@@ -593,8 +601,9 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     if (!(stateAt(s, t).on[d.with] > 0)) return [];
     const { from, to, step } = range(d), { all } = stepsOf(range(d), from), some = Math.min(all, 8), places = Array.from({ length: some + 1 }, (_, k) => Math.min(to, from + Math.round(all * k / some) * step)).map(at => ({ at, st: stateAt(s, t, { [value]: at }) }));
     type Live = { value: Num; digits?: number }; const live = (m: Maths): Live[] => typeof m !== 'object' ? [] : Array.isArray(m) ? m.flatMap(live) : 'value' in m ? [m] : (Object.values(m) as (Maths | Maths[][])[]).flatMap(x => live(x as Maths));
-    const tells = ({ value: n, digits = 0 }: Live, more: Values = {}) => typeof n === 'string' && places.every(({ at, st }) => written(num(n, { ...st.v, ...more }), digits) === written(at, digits));
-    return s.items.filter(i => places[0].st.on[i.id] > 0 && (i.kind === 'bars' ? i.digits !== undefined && i.names.some((_, k) => tells({ value: i.write ?? i.y, digits: i.digits }, { i: k + 1 })) : live(i.kind === 'equation' ? places[0].st.eq[i.id].b : 'label' in i && i.label || '').some(l => tells(l)))).map(i => i.id);
+    // A figure works its numbers out for itself, such as the hours and the minutes of a time, so there every sum of the value counts.
+    const makes = (i: Made, n: Num) => i.figure !== undefined && uses(n, s.functions).includes(value), tells = ({ value: n, digits = 0 }: Live, more: Values = {}) => typeof n === 'string' && places.every(({ at, st }) => written(num(n, { ...st.v, ...more }), digits) === written(at, digits));
+    return s.items.filter(i => places[0].st.on[i.id] > 0 && (i.kind === 'bars' ? i.digits !== undefined && i.names.some((_, k) => tells({ value: i.write ?? i.y, digits: i.digits }, { i: k + 1 })) : live(i.kind === 'equation' ? places[0].st.eq[i.id].b : 'label' in i && i.label || '').some(l => makes(i, l.value) || tells(l)))).map(i => i.id);
   }
   /** What a reader would trip over, in every step, wide and tall, and wherever a viewer can leave a slider. */
   function findings(board: Board): Finding[] {

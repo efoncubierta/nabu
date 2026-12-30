@@ -50,7 +50,7 @@ export interface Tools {
   /** The most and the least that one of its values can be, in any step and wherever a slider goes. */ most(name: string): number; least(name: string): number;
   /** Makes a function for its sums, and gives its name. */ define(name: string, takes: string[], body: string): string;
 }
-export interface Drawing { /** How wide and high it is, in units of its own. */ size: [number, number]; /** From 0, 0 at the bottom left. The one called handle, or row2.handle, is a line whose end a slider can take hold of, and is never seen. */ items: Piece[] }
+export interface Drawing { /** How wide and high it is, in units of its own. */ size: [number, number]; /** From 0, 0 at the bottom left. The one called handle, or row2.handle, is a line whose end a slider can take hold of, and is never seen. Another one that moves with it is handle2, and its name says what it is. */ items: Piece[] }
 
 export interface Figure<W = any> {
   /** What is wrong with how it is written, before any number is worked out. */

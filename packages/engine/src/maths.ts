@@ -111,6 +111,9 @@ export const roles = (m: Maths): string[] => typeof m === 'string' ? [] : Array.
 const italic = (s: string) => /^[a-z]$/i.test(s) ? s === 'h' ? 'ℎ' : String.fromCodePoint((s < 'a' ? 0x1D434 - 65 : 0x1D44E - 97) + s.charCodeAt(0)) : s;
 export const written = (n: number, digits: number, unit = '', comma = false): string => ((Math.abs(n) < .5 / 10 ** digits ? 0 : n).toFixed(digits).replace('.', comma ? ',' : '.') + unit).replace('-', '−');
 
+/** Minutes from midnight as a time of day: 445 is 7:25. */
+export const timeOf = (minutes: number): string => { const m = (Math.round(minutes) % 1440 + 1440) % 1440; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+
 /** The equation in words, for people who listen to it. */
 export const spoken = (m: Maths, v: Scope, comma = false): string => (typeof m === 'string' ? m : Array.isArray(m) ? m.map(x => spoken(x, v, comma)).join('') : 'is' in m ? spoken(m.is, v, comma) : 'over' in m ? `${spoken(m.over[0], v, comma)} / ${spoken(m.over[1], v, comma)}` : 'base' in m ? spoken(m.base, v, comma) + (m.sub ? ` ${spoken(m.sub, v, comma)}` : '') + (m.sup ? ` ^ ${spoken(m.sup, v, comma)}` : '') : 'root' in m ? `√(${spoken(m.root, v, comma)})` : 'matrix' in m ? `[${m.matrix.map(r => r.map(x => spoken(x, v, comma)).join(', ')).join('; ')}]` : written(num(m.value, v), m.digits ?? 0, m.unit, comma));
 
