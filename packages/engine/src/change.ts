@@ -6,7 +6,7 @@ export type Change = 'cut' | 'fade' | 'push' | 'zoom' | 'carry';
 export const CHANGES: Change[] = ['cut', 'fade', 'push', 'zoom', 'carry'];
 
 /** Something in a picture. With an id and a place it can be found again in another picture, where like says if it is the same thing: the same drawing, or the same words. */
-export interface Bit { id?: string; like?: string; place?: Place; art: string }
+export interface Bit { id?: string; like?: string; place?: Place; /** How much of it is there, from 0 to 1, as its art already shows it. */ on?: number; art: string }
 /** What two pictures have in common, each with where it was. */
 const common = (a: Bit[], b: Bit[]): Map<Bit, Bit> => { const was = new Map(a.filter(x => x.id).map(x => [x.id, x])); return new Map(b.flatMap(x => { const y = x.id === undefined ? undefined : was.get(x.id); return y && y.like === x.like ? [[x, y] as [Bit, Bit]] : []; })); };
 
@@ -25,8 +25,10 @@ export function between(from: string, to: string, how: Change, here: number, bac
     const kept = new Set(same.values()), gone = 1 - ease(clamp(here * 2)), come = ease(clamp(here * 2 - 1)), rest = (on: number, art: string) => on <= 0 || !art ? '' : on >= 1 ? art : seen(on, art), move = (n: number, m: number) => n + (m - n) * k;
     return all(rect(0, 0, W, H, 'bg') + parts!.from.filter(x => !kept.has(x)).map(x => rest(gone, x.art)).join('') + parts!.to.map(x => {
       const y = same.get(x); if (!y) return rest(come, x.art); const p = x.place, q = y.place; if (!p || !q) return x.art;
-      const s = Math.round(move(Math.max(q.w, q.h) / (Math.max(p.w, p.h) || 1), 1) * 1e4) / 1e4, mid = (o: Place) => [o.x + o.w / 2, o.y + o.h / 2] as const, [px, py] = mid(p), [qx, qy] = mid(q);
-      return `<g transform="translate(${f1(move(qx, px))} ${f1(move(qy, py))}) scale(${s}) translate(${f1(-px)} ${f1(-py)})">${x.art}</g>`;
+      // Of the two, the one that is more there, made as quiet as this moment asks.
+      const was = y.on ?? 1, is = x.on ?? 1, loud = Math.max(was, is), [own, art] = was > is ? [q, y.art] : [p, x.art], on = loud ? move(was, is) / loud : 1;
+      const large = (o: Place) => Math.max(o.w, o.h) || 1, s = Math.round(move(large(q), large(p)) / large(own) * 1e4) / 1e4, [ox, oy] = [own.x + own.w / 2, own.y + own.h / 2], mid = (o: Place) => [o.x + o.w / 2, o.y + o.h / 2] as const, [px, py] = mid(p), [qx, qy] = mid(q);
+      return `<g transform="translate(${f1(move(qx, px))} ${f1(move(qy, py))}) scale(${s}) translate(${f1(-ox)} ${f1(-oy)})">${on > .995 ? art : seen(on, art)}</g>`;
     }).join(''));
   }
   if (how === 'zoom') {

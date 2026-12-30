@@ -19,15 +19,16 @@ const linesOf = (say: string[], tall: boolean, face: Letters): string[] => {
 /** Where the drawing goes, and how much larger it gets: the same for every step that is shown, so nothing jumps. */
 function room(film: Film, tall: boolean, o: Around) {
   const { W, H } = size(tall), { px, gap } = saying(tall), rows = Math.max(0, ...film.bare!.sayings(o.from, o.to).map(s => linesOf(s, tall, o.say).length)), band = rows ? rows * gap + px * 1.1 : 0;
-  const t = o.title?.(tall), b = t?.block, top = b ? b.at[1] + (t!.rows.length - 1) * b.gap + b.size * .7 : 28, all: Place = { x: 36, y: top, w: W - 72, h: H - band - top - 28 }, it = film.bare!.extent(tall, o.from, o.to), k = Math.min(all.w / it.w, all.h / it.h, MOST);
-  return { band, k, dx: all.x + all.w / 2 - (it.x + it.w / 2) * k, dy: all.y + all.h / 2 - (it.y + it.h / 2) * k };
+  const t = o.title?.(tall), b = t?.block, top = b ? b.at[1] + (t!.rows.length - 1) * b.gap + b.size * .7 : 28, it = film.bare!.extent(tall, o.from, o.to), whole = it.x === 0 && it.y === 0 && it.w === W && it.h === H, up = whole && !b ? 0 : top, all: Place = whole ? { x: 0, y: up, w: W, h: H - band - up } : { x: 36, y: top, w: W - 72, h: H - band - top - 28 }, k = Math.min(all.w / it.w, all.h / it.h, MOST);
+  return { band, whole, k, dx: all.x + all.w / 2 - (it.x + it.w / 2) * k, dy: all.y + all.h / 2 - (it.y + it.h / 2) * k };
 }
 
 /** The same film, with its drawing as large as the slide allows. */
 export function filled(film: Film, o: Around): Film {
   const { bare } = film; if (!bare) return film;
   const kept: Record<string, ReturnType<typeof room>> = {}, at = (tall: boolean) => kept[String(tall)] ??= room(film, tall, o);
-  const moved = (tall: boolean, art: string) => { const { k, dx, dy } = at(tall); return `<g transform="translate(${f1(dx)} ${f1(dy)}) scale(${Math.round(k * 1e4) / 1e4})">${art}</g>`; };
+  /** What leaves a frame with a camera of its own is cut there, as it would be without the rest of the slide. */
+  const moved = (tall: boolean, art: string) => { const { whole, k, dx, dy } = at(tall), { W, H } = size(tall); return whole ? `<svg x="${f1(dx)}" y="${f1(dy)}" width="${f1(W * k)}" height="${f1(H * k)}" viewBox="0 0 ${W} ${H}">${art}</svg>` : `<g transform="translate(${f1(dx)} ${f1(dy)}) scale(${Math.round(k * 1e4) / 1e4})">${art}</g>`; };
   const titled = (tall: boolean): Bit[] => {
     const it = o.title?.(tall); if (!it) return []; const { block: b, rows } = it;
     return [{ id: 'title', like: rows.join('\n'), place: { x: b.at[0], y: b.at[1] - b.size, w: Math.max(...rows.map(r => wide(r, b.size, b.letters))), h: (rows.length - 1) * b.gap + b.size * 1.3 }, art: rows.map((r, i) => T(b.at[0], b.at[1] + i * b.gap, esc(r), { f: b.letters.font, s: b.size, w: b.letters.weight, c: b.colour })).join('') }];
@@ -37,14 +38,19 @@ export function filled(film: Film, o: Around): Film {
     const { W, H } = size(tall), { band } = at(tall), { px, gap } = saying(tall), rows = linesOf(bare.words(t, viewer), tall, o.say);
     return band ? [{ id: 'band', like: '', place: { x: 0, y: H - band, w: W, h: band }, art: rect(0, H - band, W, band, 'ink') }, { art: rows.map((r, i) => T(W / 2, H - band / 2 + (i - (rows.length - 1) / 2) * gap + px * .35, esc(r), { f: o.say.font, s: px, w: o.say.weight, a: 'middle', c: 'bg' })).join('') }] : [];
   };
+  /** All that is on the slide. A background that would end before the slide does is drawn as large as the slide. */
+  const bits = (t: number, tall: boolean, viewer?: Viewer): Bit[] => {
+    const { W, H } = size(tall), { k, dx, dy } = at(tall), ground = rect(0, 0, W, H, 'bg'), covers = dx <= 0 && dy <= 0 && dx + W * k >= W && dy + H * k >= H;
+    return [{ id: 'ground', like: ground, art: ground }, ...bare.bits(t, tall, viewer).filter(b => b.art).map((b): Bit => {
+      if (b.id === 'ground') return b.art === ground ? { art: '' } : { id: 'background', like: b.art, ...(covers ? { place: { x: dx, y: dy, w: W * k, h: H * k }, art: moved(tall, b.art) } : { place: { x: 0, y: 0, w: W, h: H }, art: b.art }) };
+      const art = moved(tall, b.art), p = b.place; return p ? { ...b, art, place: { x: p.x * k + dx, y: p.y * k + dy, w: p.w * k, h: p.h * k } } : { ...b, like: art, art };
+    }), ...titled(tall), ...foot(t, tall, viewer)];
+  };
+  let label: string | undefined;
   return {
-    ...film, bare: undefined,
-    ...(bare.bits ? { bits(t: number, tall: boolean): Bit[] {
-      const { W, H } = size(tall), { k, dx, dy } = at(tall), ground = rect(0, 0, W, H, 'bg'), over = titled(tall);
-      return [{ id: 'ground', like: ground, art: ground }, ...bare.bits!(t, tall).filter(b => b.art).map((b): Bit => { const art = moved(tall, b.art), p = b.place; return p ? { ...b, art, place: { x: p.x * k + dx, y: p.y * k + dy, w: p.w * k, h: p.h * k } } : b.id === 'ground' ? { art } : { ...b, like: art, art }; }), ...over, ...foot(t, tall)];
-    } } : {}),
+    ...film, bare: undefined, bits: (t, tall) => bits(t, tall),
     frame(t, tall, viewer) {
-      const { W, H } = size(tall), { label, body } = apart(bare.frame(t, tall, viewer)), picture = svg(W, H, label, rect(0, 0, W, H, 'bg') + moved(tall, body) + [...titled(tall), ...foot(t, tall, viewer)].map(b => b.art).join(''));
+      const { W, H } = size(tall), picture = svg(W, H, label ??= apart(bare.frame(t, tall)).label, bits(t, tall, viewer).map(b => b.art).join(''));
       return viewer && !viewer.plain ? picture.replace('role="img"', 'role="group"') : picture;
     },
     ...(film.dials ? { dials: (t: number, viewer?: Viewer, tall = false) => {
@@ -56,5 +62,5 @@ export function filled(film: Film, o: Around): Film {
 
 /** What nobody could read from the back, in words, or nothing. */
 export function small(film: Film, o: Around): string[] {
-  return !film.bare ? [] : [false, true].flatMap(tall => { const px = size(tall).label * room(film, tall, o).k; return px < LEAST ? [`its letters would be ${Math.floor(px)} high in the ${tall ? 'tall' : 'wide'} version, and it takes ${LEAST} to read them from the back: show fewer steps, a smaller scene, or no title`] : []; });
+  return !film.bare ? [] : [false, true].flatMap(tall => { const { k, whole } = room(film, tall, o), px = size(tall).label * k; return px < LEAST ? [`its letters would be ${Math.floor(px)} high in the ${tall ? 'tall' : 'wide'} version, and it takes ${LEAST} to read them from the back: ${whole ? 'its camera moves, so all of its frame has to fit. Leave out the title, or fill' : 'show fewer steps, a smaller scene, or no title'}`] : []; });
 }

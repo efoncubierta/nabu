@@ -22,7 +22,7 @@ Work like this: describe_style (with for: scene, board or deck) shows what you c
 If the style has no part for what you need, look at the kits first, which go on any style: clean,software. If none has it, make one: a kit is parts and colours as data. describe_style with for: kit shows how, render draws all of it, and write with kit saves it. A project has one revision of its kit, and gets a later one only when you set its style again.
 The names of parts come in the language of the project; write everything else in that language too.
 Save with write, in a project, and change small things with a patch. check and render can take a saved document by its project and document, so you don't send it again. export makes files for a web page, slides or a video.
-A deck can show photos and screenshots: write the name of a file, and it is read from the folder this server was started in. When you read a deck again, each picture is only a short mark: leave it as it is, and it stays.
+A deck can show photos and screenshots: write the name of a file, and it is read from the folder this server was started in. When you read a deck again, each picture is only a short mark: leave it as it is, and it stays, also when you check the deck, give the picture another name or save the deck as another one.
 Whoever runs the server may have added to it: read with extensions says what. Its kinds of document are written, checked and saved like the others, and describe_style with for: <kind> shows how. Its exports are made with export.`
 
 type styleInput struct {
@@ -89,23 +89,36 @@ type exportInput struct {
 	Dark      bool             `json:"dark,omitempty" jsonschema:"video in the dark theme"`
 }
 
-func (w whichInput) which(folder string) (q api.Which, err error) {
+func (w whichInput) which(d docs) (q api.Which, err error) {
 	q = api.Which{Style: w.Style, Project: w.Project, Document: w.Document, Kit: w.Kit, Lang: w.Lang}
 	if w.Scene != nil {
-		q.Scene, err = whole(w.Scene, folder)
+		q.Scene, err = d.whole(w.Scene)
 	}
 	var more error
-	q.Kits, more = raw(w.Kits, folder)
+	q.Kits, more = d.raw(w.Kits)
 	err = errors.Join(err, more)
-	q.Uses, more = raw(w.Uses, folder)
+	q.Uses, more = d.raw(w.Uses)
 	return q, errors.Join(err, more)
 }
 
-// whole is a document as it is sent, with its pictures.
-func whole(d map[string]any, folder string) (json.RawMessage, error) {
-	b, err := json.Marshal(d)
+// docs is how what an agent sends becomes a document: the files it names are read from folder, and the marks of pictures from what is saved.
+type docs struct {
+	ctx    context.Context
+	c      *api.Client
+	folder string
+}
+
+// whole is a document, or a patch, as it is sent, with its pictures.
+func (d docs) whole(sent any) (json.RawMessage, error) {
+	b, err := json.Marshal(sent)
 	if err == nil {
-		b, err = pictures.Inline(b, folder)
+		b, err = pictures.Inline(b, d.folder)
+	}
+	if err == nil {
+		b, err = pictures.Restore(b, func(project, document string, revision int) (json.RawMessage, error) {
+			there, err := d.c.Document(d.ctx, project, document, revision)
+			return there.Content, err
+		})
 	}
 	if err != nil {
 		return nil, &api.Error{Status: 400, Code: "no-picture", Message: err.Error()}
@@ -113,9 +126,9 @@ func whole(d map[string]any, folder string) (json.RawMessage, error) {
 	return b, nil
 }
 
-func raw(all []map[string]any, folder string) (out []json.RawMessage, err error) {
+func (d docs) raw(all []map[string]any) (out []json.RawMessage, err error) {
 	for _, one := range all {
-		b, err := whole(one, folder)
+		b, err := d.whole(one)
 		if err != nil {
 			return nil, err
 		}
@@ -126,7 +139,6 @@ func raw(all []map[string]any, folder string) (out []json.RawMessage, err error)
 
 // New makes the MCP server. The files that a deck names are read from folder. Without one, as on a server for many, none is.
 func New(connect Connect, version, folder string) *mcp.Server {
-	raw := func(all []map[string]any) ([]json.RawMessage, error) { return raw(all, folder) }
 	s := mcp.NewServer(&mcp.Implementation{Name: "nabu", Title: "Nabu", Version: version}, &mcp.ServerOptions{Instructions: about})
 	reads := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}
 
@@ -138,7 +150,7 @@ func New(connect Connect, version, folder string) *mcp.Server {
 				}
 				q := api.StyleRequest{Style: in.Style, For: in.For, Lang: in.Lang}
 				var err error
-				if q.Kits, err = raw(in.Kits); err != nil {
+				if q.Kits, err = (docs{ctx, c, folder}).raw(in.Kits); err != nil {
 					return nil, err
 				}
 				return c.Describe(ctx, q)
@@ -147,7 +159,7 @@ func New(connect Connect, version, folder string) *mcp.Server {
 	mcp.AddTool(s, &mcp.Tool{Name: "check", Annotations: reads, Description: "Finds everything wrong with a scene or board, wide and tall, at every step. If small moves can clear some of it, `fix` is a JSON Patch that was tried, and `left` is what stays. Something written in an older format comes back in the newest one as `scene`, and the patch is for that."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in checkInput) (*mcp.CallToolResult, any, error) {
 			return ask(ctx, connect, func(c *api.Client) (any, error) {
-				w, err := in.which(folder)
+				w, err := in.which(docs{ctx, c, folder})
 				if err != nil {
 					return nil, err
 				}
@@ -157,7 +169,7 @@ func New(connect Connect, version, folder string) *mcp.Server {
 	mcp.AddTool(s, &mcp.Tool{Name: "render", Annotations: reads, Description: "Draws a scene, a board or a kit and gives you the picture, or an outline in words."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in renderInput) (*mcp.CallToolResult, any, error) {
 			return ask(ctx, connect, func(c *api.Client) (any, error) {
-				w, err := in.which(folder)
+				w, err := in.which(docs{ctx, c, folder})
 				if err != nil {
 					return nil, err
 				}
@@ -198,7 +210,7 @@ func New(connect Connect, version, folder string) *mcp.Server {
 					return c.Revisions(ctx, in.Project, in.Document)
 				}
 				d, err := c.Document(ctx, in.Project, in.Document, in.Revision)
-				d.Content = pictures.Short(d.Content)
+				d.Content = pictures.Short(d.Content, in.Project, in.Document, d.Revision)
 				return d, err
 			})
 		})
@@ -223,16 +235,10 @@ func New(connect Connect, version, folder string) *mcp.Server {
 				}
 				q, err := api.SaveRequest{Base: in.Base}, error(nil)
 				if in.Content != nil {
-					q.Content, err = whole(in.Content, folder)
-					if err == nil && in.Kit == "" {
-						q.Content, err = pictures.Restore(q.Content, func() (json.RawMessage, error) {
-							d, err := c.Document(ctx, in.Project, in.Document, in.Base)
-							return d.Content, err
-						})
-					}
+					q.Content, err = docs{ctx, c, folder}.whole(in.Content)
 				}
 				if in.Patch != nil && err == nil {
-					q.Patch, err = json.Marshal(in.Patch)
+					q.Patch, err = docs{ctx, c, folder}.whole(in.Patch)
 				}
 				if err != nil {
 					return nil, err
@@ -256,8 +262,9 @@ func New(connect Connect, version, folder string) *mcp.Server {
 				if in.Contents == nil {
 					return c.StartExport(ctx, in.Project, q)
 				}
-				contents, err := raw(in.Contents)
-				kits, more := raw(in.Kits)
+				d := docs{ctx, c, folder}
+				contents, err := d.raw(in.Contents)
+				kits, more := d.raw(in.Kits)
 				if err := errors.Join(err, more); err != nil {
 					return nil, err
 				}

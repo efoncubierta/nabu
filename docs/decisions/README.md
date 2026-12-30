@@ -31,3 +31,4 @@ A decision is never rewritten when it changes. The new one says which it replace
 | [0023](0023-flat-sides.md) | A solid is made of its flat sides | Accepted |
 | [0024](0024-photos.md) | A photo can lie on a board | Accepted |
 | [0027](0027-better-decks.md) | Decks that can stand in front of a room | Accepted |
+| [0028](0028-an-engine-of-our-own.md) | An engine of our own, and libraries for what is hard | Accepted |

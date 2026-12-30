@@ -40,8 +40,8 @@ export function offer(show: Show, slide: number): DialState[] {
 const release = (row: HTMLElement) => row.addEventListener('pointerup', () => { ((row.getRootNode() as Document | ShadowRoot).activeElement as HTMLElement | null)?.blur(); });
 /** The keys that a slider keeps for itself. A clicker sends others. */
 export const sliding = (e: KeyboardEvent): boolean => !!(e.target as Element).closest?.('.dials input, [data-dial]') && ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape'].includes(e.key);
-/** Every stop as a picture, for printing. */
-export const sheets = (show: Show): string[] => show.slides.flatMap((s, slide) => s.stops.map((_, stop) => still(show, { slide, stop })));
+/** Every stop as a picture, for printing. Each has names of its own for what it paints with: the ones of the slide on the screen are hidden while it prints, and a browser paints nothing with something hidden. */
+export const sheets = (show: Show): string[] => show.slides.flatMap((s, slide) => s.stops.map((_, stop) => still(show, { slide, stop }).replace(/(<[^>]* id="|url\(#)([^")]+)/g, (_all, before, id) => `${before}${id}-sheet-${slide + 1}-${stop + 1}`)));
 
 /**
  * Plays a deck inside an element: keys, clicks, swipes, and a bar of buttons.

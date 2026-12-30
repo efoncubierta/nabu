@@ -105,12 +105,14 @@ export function decks(style: Style, films: Record<string, Film>) {
     if (s.layout === 'picture') {
       const p = book[s.picture]!, { W, H } = size(tall), frame = s.frame ?? 'none', marks = s.marks ?? [], all = { x: 0, y: 0, w: W, h: H }, whole = cover(all, p.w!, p.h!);
       if (!s.title && !marks.length && frame === 'none' && whole.lost < .2) return [{ what: 'the picture', art: placed(p, all, whole.seen) }, ...whose(p, W - 28, H - 24, true)];
-      const l = style.slides.points({ count, tall, sign, plain: true }), words = style.slides.points({ count, tall, plain: true }).text, m = l.title.at[0], top = s.title ? tall ? 210 : 172 : 48, foot = tall ? 880 : 640, [head, side] = rim(frame);
+      const l = style.slides.points({ count, tall, sign, plain: true }), words = style.slides.points({ count, tall, plain: true }).text, top = s.title ? tall ? 210 : 172 : 48, m = l.title.at[0], small = (words: string, px: number) => wide(words, px, style.letters.note);
+      // The sign of the deck has the line at the foot. Whose the picture is goes above it if both don't fit there.
+      const above = !!p.by && !!sign && m + small(sign, 24) + 40 > W - m - small(p.by, tall ? 20 : 18), foot = (tall ? 880 : 640) - (above ? 30 : 0), [head, side] = rim(frame);
       const room = (y: number, w: number, bottom: number) => inside({ x: m + side, y: y + head, w: w - 2 * side, h: bottom - y - head - side }, p.w!, p.h!), first = room(top, W - 2 * m, foot), then = tall ? room(top, W - 2 * m, 640) : room(top, 800, foot), k = come[0] ?? 0;
       // It makes room for what is said about it.
       const at = { x: first.x + (then.x - first.x) * k, y: first.y + (then.y - first.y) * k, w: first.w + (then.w - first.w) * k, h: first.h + (then.h - first.h) * k }, { under, over } = framed(frame, at);
-      return [{ what: 'the art', art: l.art }, ...(s.title ? [title(l.title)] : []), { what: 'the picture', art: under + pointed(p, at, marks.map(x => x.at), come) + over }, ...whose(p, W - m, tall ? 924 : 676, false), ...marks.map((x, i): Piece => {
-        const b: Block = tall ? { ...words, at: [m, 706], size: 30, gap: 40, room: W - 2 * m, floor: 880, colour: undefined } : { ...words, at: [896, 0], size: 28, gap: 38, room: 1280 - 896 - 48, floor: 630, colour: undefined }, rows = wrap(x.say, b), y = tall ? 706 : Math.max(top + 30, (then.y + then.h / 2) - (rows.length - 1) * b.gap / 2 + 10);
+      return [{ what: 'the art', art: l.art }, ...(s.title ? [title(l.title)] : []), { what: 'the picture', art: under + pointed(p, at, marks.map(x => x.at), come) + over }, ...whose(p, W - m, above ? foot + 24 : tall ? 924 : 676, false), ...marks.map((x, i): Piece => {
+        const b: Block = tall ? { ...words, at: [m, 706], size: 30, gap: 40, room: W - 2 * m, floor: foot, colour: undefined } : { ...words, at: [896, 0], size: 28, gap: 38, room: 1280 - 896 - 48, floor: foot - 10, colour: undefined }, rows = wrap(x.say, b), y = tall ? 706 : Math.max(top + 30, (then.y + then.h / 2) - (rows.length - 1) * b.gap / 2 + 10);
         return { what: `what is said about mark ${i + 1}`, from: i + 1, to: i + 1, b, rows, y };
       })];
     }

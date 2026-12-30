@@ -12,6 +12,7 @@ import { wide } from '../src/boxes.ts';
 import { CHANGES, between } from '../src/change.ts';
 import { decks } from '../src/deck.ts';
 import { counted, layouts } from '../src/layouts.ts';
+import { sheets } from '../src/slides.ts';
 import { WASH } from '../src/photos.ts';
 import type { Style } from '../src/style.ts';
 
@@ -161,4 +162,33 @@ test('a title with the same words moves, and without anything in common it fades
 test('zoom goes into the part that both slides have', () => {
   const films = filmsOf({ one: lone({ id: 'one' }), two: lone({ id: 'two', nodes: [{ id: 'b', kind: 'note', at: [0, 0], label: 'A note' }, { id: 'z', kind: 'person', at: [1, 1], label: 'Z' }], tall: { at: { b: [0, 0], z: [0, 1] } }, steps: [{}] }) }), [a, b] = ['one', 'two'].map(id => films[id]) as [any, any], ta = a.beats.at(-1).rest, tb = b.beats[0].rest, parts = { from: a.bits(ta, false), to: b.bits(tb, false) }, p = parts.from.find((x: any) => x.id === 'part:b').place, [first] = goes(between(a.frame(ta, false), b.frame(tb, false), 'zoom', .5, false, parts));
   assert.ok(Math.abs(first!.to[0]! - p.x - p.w / 2) < .1 && Math.abs(first!.to[1]! - p.y - p.h / 2) < .1);
+});
+test('no sheet for paper has an id of the page or of another sheet', () => {
+  // The slides on the screen are hidden while it prints, and what is painted with something hidden is not painted.
+  const show = make().show(deck([{ layout: 'title', title: 'One', picture: 'it' }, { layout: 'close', title: 'Two', picture: 'it' }], book())), ids = (s: string) => [...s.matchAll(/ id="([^"]+)"/g)].map(m => m[1]!), page = show.slides[0]!.film, all = [page.frame(page.end, false), ...sheets(show)].map(ids);
+  assert.ok(all.every(x => x.length)); assert.equal(new Set(all.flat()).size, all.flat().length); for (const s of sheets(show)) for (const [, id] of s.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids(s).includes(id!));
+});
+test('a scene whose camera moves can fill its slide, and what leaves its frame does not cover the title', () => {
+  const films = filmsOf({ it: lone({ steps: [{ say: ['Anna is here.'], show: ['a', 'b'] }, { say: ['Look at this.'], camera: { on: 'a', zoom: 2 } }] }) }), { checkDeck, show } = make(STYLES[0], films);
+  assert.deepEqual(checkDeck(deck([{ scene: 'it', fill: true }])), []);
+  assert.match(show(deck([{ scene: 'it', fill: true }])).slides[0]!.film.frame(99, false), /<svg [^>]*viewBox="0 0 1280 720"[^>]*><g|<svg x=/);
+  assert.match(checkDeck(deck([{ scene: 'it', fill: true, title: 'With a title' }])).join(), /its camera moves, so all of its frame has to fit/);
+});
+test('whose a picture is and the sign of the deck never lie over each other', () => {
+  const by = 'Photograph by Somebody Quite Long, Museum, CC BY-SA 4.0';
+  for (const style of STYLES) for (const tall of [false, true]) for (const sign of ['Nabu', 'Annual meeting of the society for things that go wrong, Valencia, 12 March 2027']) for (const marks of [undefined, [{ at: [.1, .1, .3, .3], say: 'Look' }]]) {
+    const d = deck([{ layout: 'picture', title: 'It', picture: 'it', ...(marks ? { marks } : {}) }], { sign, ...book({ by, own: undefined }) }), words = wordsAt(make(style).show(d).slides[0]!.film.frame(99, tall)), credit = words.find(w => w.says === by)!, mine = words.find(w => w.says === sign)!;
+    assert.ok(credit && mine); assert.ok(Math.abs(credit.y - mine.y) > 24 || mine.x + wide(sign, mine.px, style!.letters.note) + 20 < credit.x || credit.x + wide(by, credit.px, style!.letters.note) + 20 < mine.x, `${tall} ${sign}`);
+  }
+});
+test('in a carry, what is quiet on one slide only gets quiet little by little, and a background both have stays and reaches the edges', () => {
+  const split = (steps: object[], more: object = {}) => { const films = filmsOf({ it: lone({ steps, ...more }) }), [a, b] = make(STYLES[0], films).show(deck([{ scene: 'it', to: 1, fill: true }, { scene: 'it', from: 2, fill: true }], { change: 'carry' })).slides.map(s => s.film) as [any, any], ta = a.beats[0].rest, tb = b.beats[1].rest; return (k: number) => between(a.frame(ta, false), b.frame(tb, false), 'carry', k, false, { from: a.bits(ta, false), to: b.bits(tb, false) }); };
+  /** How much of Anna's name is there: all the groups around it, one times the other. */
+  const seen = (svg: string) => { const open: number[] = []; for (const m of svg.matchAll(/<g([^>]*)>|<\/g>|>Anna</g)) { if (m[0] === '>Anna<') return open.reduce((x, y) => x * y, 1); if (m[0] === '</g>') open.pop(); else open.push(+(/opacity="([^"]+)"/.exec(m[1]!)?.[1] ?? 1)); } return 0; };
+  const show = { show: ['a', 'b'] }, dim = split([show, { highlight: ['b'] }]), back = split([{ ...show, highlight: ['b'] }, {}]);
+  assert.ok(seen(dim(.001)) > .97 && seen(dim(.5)) < .8 && seen(dim(.5)) > .45 && seen(dim(.999)) < .32); assert.ok(seen(back(.001)) < .32 && seen(back(.5)) > .45 && seen(back(.5)) < .8 && seen(back(.999)) > .97);
+  // From one edge of the slide to the other, and in the middle of the change as at its end. A tall column makes the drawing smaller.
+  const squares = split([{ show: ['a'] }, { show: ['b'] }], { background: 'squares' }), grid = (s: string) => s.match(/<path d="M20 0V720[^>]*>/)?.[0]; assert.ok(grid(squares(0))); assert.ok(squares(.5).includes(grid(squares(1))!)); assert.ok(!/<g opacity="[^"]*"><g transform[^>]*><rect/.test(squares(.5)));
+  const five = ['a', 'b', 'c', 'd', 'e'], column = filmsOf({ it: lone({ background: 'squares', nodes: five.map((id, i) => ({ id, kind: 'note', at: [i, 0], label: id })), tall: { at: Object.fromEntries(five.map((id, i) => [id, [0, i]])) }, steps: [{ say: ['All'] }] }) }), f = make(STYLES[0], column).show(deck([{ scene: 'it', fill: true, title: 'Five' }])).slides[0]!.film.frame(99, true);
+  assert.match(f, /^<svg[^>]*><rect[^>]*\/><rect[^>]*\/><path d="M20 0V960/);
 });

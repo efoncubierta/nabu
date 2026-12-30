@@ -285,7 +285,8 @@ export function engine(style: Style) {
     const L = layout(s, tall), Z = size(tall), view = viewOf(s), flatView = !view.solid, [cw, ch] = L.cell, boxes: Box[] = [];
     const floor = (c: Cell | P): P => [c[0] * cw, c[1] * ch];
     const pr = (p: number[]): P => view.project(cam, p);
-    const fade = (id: string, on: number) => { const o = on * (1 - .72 * st.dim[id]); return (g: string) => o > .995 ? g : `<g opacity="${Math.round(o * 100) / 100}">${g}</g>`; };
+    const left = (id: string, on = 1) => on * (1 - .72 * st.dim[id]);
+    const fade = (id: string, on: number) => { const o = left(id, on); return (g: string) => o > .995 ? g : `<g opacity="${Math.round(o * 100) / 100}">${g}</g>`; };
     const role = (k: string) => style.parts[k][1];
     // For a viewer, each thing is a button with its id on it, and an unseen area that is easier to hit than the drawing.
     const button = (id: string, area: string, body: string) => {
@@ -356,7 +357,7 @@ export function engine(style: Style) {
       if (flatView && named === 'below' && Math.abs(pts[1][0] - pts[0][0]) < 1 && pts[1][1] > pts[0][1]) pts[0][1] += clamp((pts[1][1] - pts[0][1] - 48 / cam.s) / (Z.name * .2 / cam.s)) * Z.name * .2 / cam.s;
       const line: P[] = pts.map(pr), path = rounded(line), whole = even(path, 4) as P[] & { L: number }, shown = whole.slice(0, Math.max(2, Math.round(whole.length * along)));
       const show = fade(id, fades ? on : 1);
-      if (!bare && whole.L * along > 40) { const place = roomOf(whole), k = 10 / Math.max(place.w, place.h, 1); arrows.push({ ...(along < 1 ? {} : { id: `arrow:${id}`, like: `${e.kind} ${line.map(q => q.map((n, i) => Math.round((n - line[0][i]) * k)).join()).join(' ')}`, place }), art: button(id, band(shown), show(style.arrow(e.kind, along < 1 ? shown : path))) }); }
+      if (!bare && whole.L * along > 40) { const place = roomOf(whole), k = 10 / Math.max(place.w, place.h, 1); arrows.push({ ...(along < 1 ? {} : { id: `arrow:${id}`, like: `${e.kind} ${line.map(q => q.map((n, i) => Math.round((n - line[0][i]) * k)).join()).join(' ')}`, place, on: left(id, fades ? on : 1) }), art: button(id, band(shown), show(style.arrow(e.kind, along < 1 ? shown : path))) }); }
       const n = whole.length;
       boxes.push({ what: `the arrow ${id}`, owner: id, kind: 'path', points: whole, short: whole.L <= 40 }, { what: `the head of ${id}`, owner: id, kind: 'head', points: whole.slice(-6) });
       if (st.flow[id] !== undefined) {
@@ -375,7 +376,7 @@ export function engine(style: Style) {
         const gap = style.arrows[e.kind].room, anchor = nx > .2 ? 'start' : nx < -.2 ? 'end' : 'middle', m = e.nudge ?? [0, 0];
         const x = (a[0] + b[0]) / 2 + nx * gap + m[0], y = (a[1] + b[1]) / 2 + ny * gap + (Math.abs(ny) < .1 ? Z.label * .3 : ny > 0 ? Z.label * .7 : 0) + m[1];
         const room = textBox(`the label "${e.label}"`, id, x, y, e.label, Z.label, anchor, LABEL); boxes.push(room);
-        said.push({ id: `label:${id}`, like: e.label, place: roomOf(room.points), art: caption(id, fade(id, clamp(on * 2 - 1))(T(x, y, esc(e.label), { f: LABEL.font, s: Z.label, w: LABEL.weight, a: anchor, halo: 'bg' }))) });
+        said.push({ id: `label:${id}`, like: e.label, place: roomOf(room.points), on: left(id, clamp(on * 2 - 1)), art: caption(id, fade(id, clamp(on * 2 - 1))(T(x, y, esc(e.label), { f: LABEL.font, s: Z.label, w: LABEL.weight, a: anchor, halo: 'bg' }))) });
       }
     }
 
@@ -384,9 +385,9 @@ export function engine(style: Style) {
       const at = st.at[n.id], [kind, rise] = st.kind[n.id], p = floor(at), q = pr(p), show = fade(n.id, Math.min(1, on * 2.5));
       const art = bare ? '' : view.part(cam, q, kind, { here: on, rise: Math.max(.02, rise), face: at[2] ?? 0, motion: st.motion[n.id] });
       const { hull, x, y, a, label, box } = nameOf(n);
-      parts.push([p[0] + p[1], { id: `part:${n.id}`, like: `${s.view ?? ''} ${kind} ${at[2] ?? 0}`, place: roomOf(hull), art: button(n.id, area(hull), show(art)) }]);
+      parts.push([p[0] + p[1], { id: `part:${n.id}`, like: `${s.view ?? ''} ${kind} ${at[2] ?? 0}`, place: roomOf(hull), on: left(n.id, Math.min(1, on * 2.5)), art: button(n.id, area(hull), show(art)) }]);
       boxes.push({ what: n.id, owner: n.id, kind: 'solid', points: hull });
-      said.push({ id: `name:${n.id}`, like: label, place: roomOf(box.points), art: caption(n.id, fade(n.id, clamp(on * 2 - 1) * rise)(T(x, y, esc(label), { f: NAME.font, s: Z.name, w: NAME.weight, c: role(kind) + '-text', a, halo: 'bg' }))) });
+      said.push({ id: `name:${n.id}`, like: label, place: roomOf(box.points), on: left(n.id, clamp(on * 2 - 1) * rise), art: caption(n.id, fade(n.id, clamp(on * 2 - 1) * rise)(T(x, y, esc(label), { f: NAME.font, s: Z.name, w: NAME.weight, c: role(kind) + '-text', a, halo: 'bg' }))) });
       boxes.push(box);
     }
 
@@ -547,7 +548,7 @@ export function engine(style: Style) {
   }
   const sceneFilm = (s: Scene): Film => {
     const p = plan(s);
-    return { bits: (t, tall) => drawn(s, t, { tall }).bits, bare: { bits: (t, tall) => drawn(s, t, { tall, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(s, t, { tall, viewer, caption: false }), words: t => { let b = p.beats[0]; for (const x of p.beats) if (t >= x.from) b = x; return b.say; }, sayings: (from, to) => p.beats.slice(from - 1, to).map(b => b.say), extent: (tall, from, to) => extent(s, tall, from, to) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, stateAt(s, t, false), id) };
+    return { bits: (t, tall) => drawn(s, t, { tall }).bits, bare: { bits: (t, tall, viewer) => drawn(s, t, { tall, viewer, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(s, t, { tall, viewer, caption: false }), words: t => { let b = p.beats[0]; for (const x of p.beats) if (t >= x.from) b = x; return b.say; }, sayings: (from, to) => p.beats.slice(from - 1, to).map(b => b.say), extent: (tall, from, to) => extent(s, tall, from, to) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, stateAt(s, t, false), id) };
   };
   return { sceneFrame, sceneStill, sceneFilm, checkScene, findings, placed };
 }

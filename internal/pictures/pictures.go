@@ -3,8 +3,10 @@ package pictures
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +16,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"golang.org/x/image/draw"
@@ -27,8 +31,67 @@ const (
 )
 
 // Inline reads the files that the pictures of a deck name, from its folder and from nowhere else, and gives the deck with them written out.
-// What is not a deck, or names no file, comes back as it was, to the letter. Without a folder, a deck that names a file is refused.
+// It does the same for a JSON Patch that brings pictures. What is not a deck, or names no file, comes back as it was, to the letter. Without a folder, a deck that names a file is refused.
 func Inline(doc json.RawMessage, folder string) (json.RawMessage, error) {
+	return either(doc, func(deck json.RawMessage) (json.RawMessage, error) { return inline(deck, folder) })
+}
+
+// either makes a change in a deck, or in what a patch would put in one.
+func either(doc json.RawMessage, change func(deck json.RawMessage) (json.RawMessage, error)) (json.RawMessage, error) {
+	var steps []map[string]json.RawMessage
+	if b := bytes.TrimSpace(doc); len(b) == 0 || b[0] != '[' {
+		return change(doc)
+	} else if json.Unmarshal(b, &steps) != nil {
+		return doc, nil
+	}
+	some := false
+	for _, step := range steps {
+		var path string
+		value := step["value"]
+		if value == nil || json.Unmarshal(step["path"], &path) != nil {
+			continue
+		}
+		// The value as the part of a deck that it is: the deck, its pictures or one of them.
+		names := strings.Split(path, "/")[1:]
+		if path == "" {
+			names = nil
+		}
+		if len(names) > 0 && names[0] != "pictures" {
+			continue
+		}
+		if len(names) == 3 && names[2] == "file" {
+			return nil, fmt.Errorf("a patch changes a picture whole: put it in /pictures/%s, with its file, its alt and whose it is", names[1])
+		}
+		if len(names) > 2 {
+			continue
+		}
+		part := value
+		for i := len(names) - 1; i >= 0; i-- {
+			part, _ = json.Marshal(map[string]json.RawMessage{names[i]: part})
+		}
+		out, err := change(part)
+		if err != nil {
+			return nil, err
+		}
+		if bytes.Equal(out, part) {
+			continue
+		}
+		for _, name := range names {
+			var in map[string]json.RawMessage
+			if err := json.Unmarshal(out, &in); err != nil {
+				return nil, err
+			}
+			out = in[name]
+		}
+		step["value"], some = out, true
+	}
+	if !some {
+		return doc, nil
+	}
+	return json.Marshal(steps)
+}
+
+func inline(doc json.RawMessage, folder string) (json.RawMessage, error) {
 	var deck struct {
 		Pictures map[string]map[string]json.RawMessage
 	}
@@ -262,10 +325,11 @@ func each(doc json.RawMessage, change func(id string, p map[string]json.RawMessa
 }
 
 // Short puts a mark in the place of each picture, for a model that reads the deck: they are millions of letters that say nothing to it.
-func Short(doc json.RawMessage) json.RawMessage {
+// The mark says in which saved deck its picture is, and which one it is there, so it is worth the same under another name, in another deck or in a later revision.
+func Short(doc json.RawMessage, project, document string, revision int) json.RawMessage {
 	out, err := each(doc, func(_ string, p map[string]json.RawMessage, data string) error {
 		if strings.HasPrefix(data, "data:") {
-			p["data"] = quoted(fmt.Sprintf("%s%d letters", kept, len(data)))
+			p["data"] = quoted(fmt.Sprintf("%s%s/%s/%d/%s", kept, project, document, revision, sum(data)))
 		}
 		return nil
 	})
@@ -275,27 +339,51 @@ func Short(doc json.RawMessage) json.RawMessage {
 	return out
 }
 
-// Restore puts the pictures that are saved in the place of their marks. saved is asked for only if there is one.
-func Restore(doc json.RawMessage, saved func() (json.RawMessage, error)) (json.RawMessage, error) {
-	var old struct {
-		Pictures map[string]map[string]json.RawMessage
-	}
-	return each(doc, func(id string, p map[string]json.RawMessage, data string) error {
-		if !strings.HasPrefix(data, kept) {
+func sum(data string) string { h := sha256.Sum256([]byte(data)); return hex.EncodeToString(h[:8]) }
+
+var mark = regexp.MustCompile(`^` + kept + `([^/]+)/(.+)/(\d+)/([0-9a-f]{16})$`)
+
+// Restore puts the pictures that are saved in the place of their marks, in a deck or in a patch. saved is asked for only what the marks name, and once for each.
+func Restore(doc json.RawMessage, saved func(project, document string, revision int) (json.RawMessage, error)) (json.RawMessage, error) {
+	type picture struct{ Data, W, H json.RawMessage }
+	there := map[string]map[string]picture{}
+	return either(doc, func(deck json.RawMessage) (json.RawMessage, error) {
+		return each(deck, func(id string, p map[string]json.RawMessage, data string) error {
+			if !strings.HasPrefix(data, kept) {
+				return nil
+			}
+			m := mark.FindStringSubmatch(data)
+			if m == nil {
+				return fmt.Errorf("the picture %s has a mark that is not one of those that reading a deck gives: read the deck again, or name a file", id)
+			}
+			from := strings.Join(m[1:4], "/")
+			if there[from] == nil {
+				revision, err := strconv.Atoi(m[3])
+				if err != nil {
+					return fmt.Errorf("the picture %s: %w", id, err)
+				}
+				b, err := saved(m[1], m[2], revision)
+				if err != nil {
+					return fmt.Errorf("the picture %s is kept in %s, which can't be read: %w", id, from, err)
+				}
+				var old struct{ Pictures map[string]picture }
+				if err := json.Unmarshal(b, &old); err != nil {
+					return fmt.Errorf("the picture %s: %w", id, err)
+				}
+				there[from] = map[string]picture{}
+				for _, q := range old.Pictures {
+					var letters string
+					if json.Unmarshal(q.Data, &letters) == nil {
+						there[from][sum(letters)] = q
+					}
+				}
+			}
+			q, ok := there[from][m[4]]
+			if !ok {
+				return fmt.Errorf("the picture %s is not in %s: read the deck again, or name a file", id, from)
+			}
+			p["data"], p["w"], p["h"] = q.Data, q.W, q.H
 			return nil
-		}
-		if old.Pictures == nil {
-			b, err := saved()
-			if err != nil {
-				return err
-			}
-			if err := json.Unmarshal(b, &old); err != nil {
-				return err
-			}
-		}
-		if there := old.Pictures[id]["data"]; there != nil {
-			p["data"], p["w"], p["h"] = there, old.Pictures[id]["w"], old.Pictures[id]["h"]
-		}
-		return nil // one that is not there is told by the checker
+		})
 	})
 }

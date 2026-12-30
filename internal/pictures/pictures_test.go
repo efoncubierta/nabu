@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -173,17 +174,69 @@ func TestAPhotoIsUprightAndForgetsWhereItWasTaken(t *testing.T) {
 }
 
 func TestAModelReadsMarksAndTheirPicturesStay(t *testing.T) {
-	saved := json.RawMessage(`{"id":"talk","pictures":{"a":{"data":"data:image/png;base64,AAAA","w":3,"h":2,"alt":"A"},"b":{"data":"data:image/png;base64,BBBB","w":1,"h":1,"alt":"B"}}}`)
-	short := Short(saved)
-	if strings.Contains(string(short), "base64") || !strings.Contains(string(short), `"kept:26 letters"`) || !strings.Contains(string(short), `"alt":"A"`) {
+	first := json.RawMessage(`{"id":"talk","pictures":{"a":{"data":"data:image/png;base64,AAAA","w":3,"h":2,"alt":"A"},"b":{"data":"data:image/png;base64,BBBB","w":1,"h":1,"alt":"B"}}}`)
+	second := json.RawMessage(strings.Replace(string(first), "AAAA", "CCCC", 1))
+	asked := 0
+	saved := func(project, document string, revision int) (json.RawMessage, error) {
+		asked++
+		if project != "p" || document != "talks/talk" || revision < 1 || revision > 2 {
+			return nil, errors.New("there is no such document")
+		}
+		return []json.RawMessage{first, second}[revision-1], nil
+	}
+	short := Short(first, "p", "talks/talk", 1)
+	if strings.Contains(string(short), "base64") || !strings.Contains(string(short), `"kept:p/talks/talk/1/`) || !strings.Contains(string(short), `"alt":"A"`) {
 		t.Fatalf("%s", short)
 	}
-	changed := json.RawMessage(strings.Replace(string(short), `"alt":"A"`, `"alt":"Another"`, 1))
-	out, err := Restore(changed, func() (json.RawMessage, error) { return saved, nil })
-	if err != nil || !strings.Contains(string(out), "base64,AAAA") || !strings.Contains(string(out), "base64,BBBB") || !strings.Contains(string(out), "Another") {
+	for name, change := range map[string][2]string{"other words": {`"alt":"A"`, `"alt":"Another"`}, "another name": {`"a":{`, `"z":{`}, "another document": {`"id":"talk"`, `"id":"copy"`}} {
+		asked = 0
+		out, err := Restore(json.RawMessage(strings.Replace(string(short), change[0], change[1], 1)), saved)
+		if err != nil || !strings.Contains(string(out), "base64,AAAA") || !strings.Contains(string(out), "base64,BBBB") || strings.Contains(string(out), "CCCC") || !strings.Contains(string(out), change[1]) || asked != 1 {
+			t.Errorf("%s: %s %v, asked %d times", name, out, err, asked)
+		}
+	}
+	if out, err := Restore(first, func(string, string, int) (json.RawMessage, error) { t.Error("asked for nothing"); return nil, nil }); err != nil || string(out) != string(first) {
 		t.Errorf("%s %v", out, err)
 	}
-	if out, err := Restore(saved, func() (json.RawMessage, error) { t.Error("asked for nothing"); return nil, nil }); err != nil || string(out) != string(saved) {
-		t.Errorf("%s %v", out, err)
+	for _, mark := range []string{"kept:26 letters", "kept:p/talks/talk/2/0000000000000000", "kept:p/talks/talk/9/00", "kept:"} {
+		if out, err := Restore(json.RawMessage(`{"pictures":{"a":{"data":"`+mark+`"}}}`), saved); err == nil || !strings.Contains(err.Error(), "the picture a") {
+			t.Errorf("%s: %s %v", mark, out, err)
+		}
+	}
+}
+
+func TestAPatchCanBringPictures(t *testing.T) {
+	folder := t.TempDir()
+	if err := os.WriteFile(filepath.Join(folder, "a.png"), made(t, "png", 30, 20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	it := `{"file":"a.png","alt":"It","own":true}`
+	for path, value := range map[string]string{"/pictures/n": it, "/pictures": `{"n":` + it + `}`, "": `{"id":"talk","pictures":{"n":` + it + `}}`} {
+		out, err := Inline(json.RawMessage(`[{"op":"test","path":"/id","value":"talk"},{"op":"add","path":"`+path+`","value":`+value+`}]`), folder)
+		if err != nil || !strings.Contains(string(out), "data:image/png;base64,") || strings.Contains(string(out), "a.png") || !strings.Contains(string(out), `"w":30`) || !strings.Contains(string(out), `"path":"`+path+`"`) || !strings.Contains(string(out), `"op":"test"`) {
+			t.Errorf("%s: %.300s %v", path, out, err)
+		}
+		if _, err := Inline(json.RawMessage(`[{"op":"replace","path":"`+path+`","value":`+value+`}]`), ""); err == nil {
+			t.Errorf("%s: a file without a folder", path)
+		}
+	}
+	for _, s := range []string{`[{"op":"replace","path":"/title","value":"a.png"}]`, `[{"op":"remove","path":"/pictures/n"}]`, `[{"op":"add","path":"/slides/0","value":{"file":"a.png"}}]`, `[7]`, `[]`} {
+		if out, err := Inline(json.RawMessage(s), folder); err != nil || string(out) != s {
+			t.Errorf("%s became %s, %v", s, out, err)
+		}
+	}
+	if _, err := Inline(json.RawMessage(`[{"op":"add","path":"/pictures/n/file","value":"a.png"}]`), folder); err == nil || !strings.Contains(err.Error(), "/pictures/n") {
+		t.Errorf("a file inside a picture: %v", err)
+	}
+	short := Short(json.RawMessage(`{"pictures":{"a":{"data":"data:image/png;base64,AAAA","w":3,"h":2}}}`), "p", "d", 1)
+	var d struct{ Pictures map[string]json.RawMessage }
+	if err := json.Unmarshal(short, &d); err != nil {
+		t.Fatal(err)
+	}
+	out, err := Restore(json.RawMessage(`[{"op":"add","path":"/pictures/b","value":`+string(d.Pictures["a"])+`}]`), func(string, string, int) (json.RawMessage, error) {
+		return json.RawMessage(`{"pictures":{"a":{"data":"data:image/png;base64,AAAA","w":3,"h":2}}}`), nil
+	})
+	if err != nil || !strings.Contains(string(out), "base64,AAAA") {
+		t.Errorf("a mark in a patch: %s %v", out, err)
 	}
 }
