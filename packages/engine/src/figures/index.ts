@@ -111,7 +111,7 @@ export function unfold(s: Board, { tall, role, lang, ...stock }: { tall: boolean
     const out = [axes, ...items.filter(i => typeof i.when !== 'number' || i.when > 0 || HANDLE.test(i.id)).map(full)]; made.set(f.id, out); for (const i of out) of.set(i.id, f.id);
 
     const hushed = new Set(all.filter(v => uses(v.is, s.functions).some(u => quiet.has(u))).map(v => v.name));
-    told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { lang: own, value: f.tells === 'value', hushed, written: out.some(i => /\.value$/.test(i.id) && on[i.id] > 0), called: part => has(stock.parts, part)?.[0] ?? part }); } });
+    told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { lang: own, value: f.tells === 'value', hushed, written: out.some(i => /\.value(\.|$)/.test(i.id) && on[i.id] > 0), called: part => has(stock.parts, part)?.[0] ?? part }); } });
   });
 
   // Where something is wrong, the rest of the board can still be checked: an empty place stands for the figure.

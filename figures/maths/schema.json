@@ -234,6 +234,115 @@
    },
    "type": "object"
   },
+  "GroupsItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "groups",
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/GroupsValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
+  "GroupsValues": {
+   "additionalProperties": false,
+   "properties": {
+    "as": {
+     "description": "On plates, in rows one below the other, or loose. Plates are the usual ones.",
+     "enum": [
+      "plates",
+      "rows",
+      "loose"
+     ],
+     "type": "string"
+    },
+    "each": {
+     "$ref": "#/definitions/Num",
+     "description": "How many in each group."
+    },
+    "groups": {
+     "$ref": "#/definitions/Num",
+     "description": "How many groups. A whole number, or a sum that gives one."
+    },
+    "of": {
+     "description": "Something to count from the style or its kits, such as apple. Left out, plain counters.",
+     "type": "string"
+    },
+    "over": {
+     "$ref": "#/definitions/Num",
+     "description": "How many are left over, beside the groups."
+    },
+    "shared": {
+     "$ref": "#/definitions/Num",
+     "description": "With things: how many have been shared out so far, one by one, for steps or a slider. Left out, all of them."
+    },
+    "taken": {
+     "$ref": "#/definitions/Num",
+     "description": "How many have colour, from the first one on, such as 3 of 8. Left out, all of them."
+    },
+    "things": {
+     "$ref": "#/definitions/Num",
+     "description": "How many there are in all, to share them out equally. It takes the place of each and over, which are worked out."
+    },
+    "write": {
+     "description": "Writes it below, such as 3 × 4 + 1 = 13, or 13 = 3 × 4 + 1 with things. It is the piece called value, so a step can show it later.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
   "Item": {
    "anyOf": [
     {
@@ -244,6 +353,9 @@
     },
     {
      "$ref": "#/definitions/NumberLineItem"
+    },
+    {
+     "$ref": "#/definitions/GroupsItem"
     }
    ],
    "description": "How each one is written in a board. npm run schemas makes schema.json from this."

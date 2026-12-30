@@ -16,3 +16,10 @@
   - `"hidden": [7]` puts a question mark in place of a number. Nothing says which it is: not the figure, nor an id or a name. A step can show it: `"write": { "l.hidden1": "7" }`. Then write it in the `alt` or the caption too, for whoever listens.
   - Its pieces are `l.point1.value`, `l.jump1.arc2`, `l.jump1.size2`, `l.number3`, `l.mark3` and `l.hidden1`, each counted from the left. With `"choosable": true`, viewers can choose a mark.
   - `"tells": "look"` says where things are by what is written: *Point A: 2 marks after 5*. `"value"` says the numbers.
+- `groups`: `{ "id": "g", "kind": "figure", "figure": "groups", "with": { "groups": 3, "each": 4 } }`. `"over": 1` puts some beside them. `as` is `plates`, `rows` or `loose`. Up to 12 groups of 20, and 100 things in all. `"write": true` writes `3 × 4 = 12` below.
+  - `"of": "apple"` counts something of the style or its kits, and not plain counters. Take one that is simple, because it gets small.
+  - To share out: `{ "groups": 4, "things": 13, "shared": "s" }`. The number in each and what is left over are worked out. `shared` is how many have been given out, one by one, from 0 to all of them: a step or a slider moves it, and those that can't be shared equally stay together. Leave it out and all are shared.
+  - 3 of 8 with colour: `{ "each": 8, "taken": 3, "as": "rows" }`. The others have only their edge, or are faint.
+  - All of them can be sums. In rows, viewers can take hold of `"grab": "g.groups"` and `"grab": "g.each"`, and of `g.groups` and `g.taken` in any. What is shared out goes with the slider alone.
+  - Its pieces are `g.group2.thing3`, `g.left1` and `g.value`, or `g.thing5` where they are shared out.
+  - `"tells": "look"` says how many groups there are, how many in each and how many are left over, and `"value"` how many in all.
