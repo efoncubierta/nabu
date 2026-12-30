@@ -45,7 +45,7 @@ export type Piece = Loose<Known> & Extra;
 
 /** What a figure can use while it draws. */
 export interface Tools {
-  tall: boolean; role: string; lang: Lang;
+  tall: boolean; role: string; lang: Lang; /** The author lets viewers choose its pieces. What nobody would choose otherwise, such as each of a hundred marks, is mute without it, so that the keyboard doesn't stop at all of them. */ choosable: boolean;
   /** One of its values, as a sum for its items. */ of(name: string): Num;
   /** The most and the least that one of its values can be, in any step and wherever a slider goes. */ most(name: string): number; least(name: string): number;
   /** Makes a function for its sums, and gives its name. */ define(name: string, takes: string[], body: string): string;

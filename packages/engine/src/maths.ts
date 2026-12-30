@@ -99,7 +99,7 @@ export type Maths = string | Maths[]
   | { root: Maths }
   | { matrix: Maths[][] }
   /** A live number. */
-  | { value: Num; digits?: number; unit?: string };
+  | { value: Num; digits?: number; unit?: string; /** What goes between the thousands: ',' writes 1,000, and ' ' or '.' write 10 000 or 10.000, and leave 1000 as it is. Left out, nothing. */ group?: string };
 
 type Mark = { key: string; role?: string; x: number; y: number } & ({ text: string; px: number } | { path: [number, number][] });
 type Laid = { w: number; up: number; down: number; marks: Mark[] };
@@ -109,13 +109,16 @@ export const sums = (m: Maths): Num[] => typeof m === 'string' ? [] : Array.isAr
 export const roles = (m: Maths): string[] => typeof m === 'string' ? [] : Array.isArray(m) ? m.flatMap(roles) : 'is' in m ? [...(m.role ? [m.role] : []), ...roles(m.is)] : 'over' in m ? m.over.flatMap(roles) : 'base' in m ? [m.base, m.sup ?? '', m.sub ?? ''].flatMap(roles) : 'root' in m ? roles(m.root) : 'matrix' in m ? m.matrix.flat().flatMap(roles) : [];
 
 const italic = (s: string) => /^[a-z]$/i.test(s) ? s === 'h' ? 'ℎ' : String.fromCodePoint((s < 'a' ? 0x1D434 - 65 : 0x1D44E - 97) + s.charCodeAt(0)) : s;
-export const written = (n: number, digits: number, unit = '', comma = false): string => ((Math.abs(n) < .5 / 10 ** digits ? 0 : n).toFixed(digits).replace('.', comma ? ',' : '.') + unit).replace('-', '−');
+export const written = (n: number, digits: number, unit = '', comma = false, group = ''): string => {
+  const [whole, rest] = (Math.abs(n) < .5 / 10 ** digits ? 0 : n).toFixed(digits).split('.'), long = whole.replace('-', '').length >= (group === ',' ? 4 : 5);
+  return ((group && long ? whole.replace(/\B(?=(\d{3})+$)/g, group) : whole) + (rest ? (comma ? ',' : '.') + rest : '') + unit).replace('-', '−');
+};
 
 /** Minutes from midnight as a time of day: 445 is 7:25. */
 export const timeOf = (minutes: number): string => { const m = (Math.round(minutes) % 1440 + 1440) % 1440; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
 
 /** The equation in words, for people who listen to it. */
-export const spoken = (m: Maths, v: Scope, comma = false): string => (typeof m === 'string' ? m : Array.isArray(m) ? m.map(x => spoken(x, v, comma)).join('') : 'is' in m ? spoken(m.is, v, comma) : 'over' in m ? `${spoken(m.over[0], v, comma)} / ${spoken(m.over[1], v, comma)}` : 'base' in m ? spoken(m.base, v, comma) + (m.sub ? ` ${spoken(m.sub, v, comma)}` : '') + (m.sup ? ` ^ ${spoken(m.sup, v, comma)}` : '') : 'root' in m ? `√(${spoken(m.root, v, comma)})` : 'matrix' in m ? `[${m.matrix.map(r => r.map(x => spoken(x, v, comma)).join(', ')).join('; ')}]` : written(num(m.value, v), m.digits ?? 0, m.unit, comma));
+export const spoken = (m: Maths, v: Scope, comma = false): string => (typeof m === 'string' ? m : Array.isArray(m) ? m.map(x => spoken(x, v, comma)).join('') : 'is' in m ? spoken(m.is, v, comma) : 'over' in m ? `${spoken(m.over[0], v, comma)} / ${spoken(m.over[1], v, comma)}` : 'base' in m ? spoken(m.base, v, comma) + (m.sub ? ` ${spoken(m.sub, v, comma)}` : '') + (m.sup ? ` ^ ${spoken(m.sup, v, comma)}` : '') : 'root' in m ? `√(${spoken(m.root, v, comma)})` : 'matrix' in m ? `[${m.matrix.map(r => r.map(x => spoken(x, v, comma)).join(', ')).join('; ')}]` : written(num(m.value, v), m.digits ?? 0, m.unit, comma, m.group));
 
 /** Places every symbol, with the start of the baseline at 0, 0. */
 export function lay(m: Maths, px: number, v: Scope, face: MathLetters): Laid {
@@ -129,7 +132,7 @@ export function lay(m: Maths, px: number, v: Scope, face: MathLetters): Laid {
     if (typeof m === 'string') return row((m.match(/\s+|\S+/g) ?? []).map(s => s.trim() ? text(s) : { w: px * .26, up: 0, down: 0, marks: [] }));
     if (Array.isArray(m)) return row(m.map(x => go(x, px, id, role)));
     if ('is' in m) return go(m.is, px, m.id ?? id, m.role ?? role);
-    if ('value' in m) { const s = written(num(m.value, v), m.digits ?? 0, m.unit, face.comma); return { w: width(s, px), up: px * .74, down: px * .22, marks: [{ key: key('value'), role, x: 0, y: 0, text: s, px }] }; }
+    if ('value' in m) { const s = written(num(m.value, v), m.digits ?? 0, m.unit, face.comma, m.group); return { w: width(s, px), up: px * .74, down: px * .22, marks: [{ key: key('value'), role, x: 0, y: 0, text: s, px }] }; }
     if ('over' in m) {
       const a = go(m.over[0], px * .84, id, role), b = go(m.over[1], px * .84, id, role), w = Math.max(a.w, b.w) + px * .24, bar = -px * .27, gap = px * .16, ay = bar - gap - a.down * .5, by = bar + gap + b.up;
       return { w: w + px * .12, up: a.up - ay, down: b.down + by, marks: [{ key: key('bar'), role, x: px * .06, y: bar, path: [[0, 0], [w, 0]] }, ...put(a, px * .06 + (w - a.w) / 2, ay), ...put(b, px * .06 + (w - b.w) / 2, by)] };

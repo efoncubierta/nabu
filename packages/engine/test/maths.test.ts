@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Maths, along, between, compile, lay, num, scope, spoken } from '../src/maths.ts';
+import { type Maths, along, between, compile, lay, num, scope, spoken, written } from '../src/maths.ts';
 
 const face = { font: 'x', weight: 400, width: .5, widths: { i: .3 }, italic: false };
 
@@ -50,4 +50,10 @@ test('points along a curve are remembered, and never for another curve', () => {
   assert.deepEqual(at('f(x) + 1', one), [1, 2, 3]); assert.equal(along('f(x)', 'x', 0, 2, 2, one), along('f(x)', 'x', 0, 2, 2, scope({ 'f(x)': 'k * x' }, { k: 1 })), 'it was worked out twice');
   assert.deepEqual(at('f(x) + 1', scope({ 'f(x)': 'k * x' }, { k: 5 })), [1, 6, 11]); assert.deepEqual(at('f(x) + 1', scope({ 'f(x)': 'k - x' }, { k: 1 })), [2, 1, 0]);
   assert.deepEqual(at('f(x) + 1', one, 2, 4), [3, 4, 5]); assert.deepEqual([...along('t + k', 't', 0, 1, 1, one)], [1, 2]); assert.deepEqual(at(3, one), [3, 3, 3]);
+});
+
+test('a number can have something between its thousands', () => {
+  assert.deepEqual([999, 1000, 1234567, -12345.5].map(n => written(n, n % 1 ? 1 : 0, '', false, ',')), ['999', '1,000', '1,234,567', '−12,345.5']);
+  assert.deepEqual([1000, 10000, -1234567.25].map(n => written(n, n % 1 ? 2 : 0, ' m', true, ' ')), ['1000 m', '10 000 m', '−1 234 567,25 m']); assert.equal(written(12345, 0), '12345');
+  assert.equal(spoken({ value: 'n', group: ',' }, scope({}, { n: 5000 })), '5,000');
 });
