@@ -7,7 +7,8 @@
   document.documentElement.dataset.theme = query.get('theme') === 'dark' ? 'dark' : 'light';
   const text = 'Aa 0%', { fonts } = window;
 
-  window.seek = t => { stage.innerHTML = film.frame(t, innerHeight > innerWidth); };
+  // What goes on by itself does so by the time of the film, so the same second is always the same picture.
+  window.seek = t => { stage.innerHTML = film.frame(t, innerHeight > innerWidth, film.runs && { plain: true, ran: 'film' }); };
   window.ready = (async () => {
     if (id && !film) throw new Error(`No scene called ${id}. There is: ${Object.keys(kit.films).join(', ')}`);
     // A missing font must stop the export, not change the drawing.

@@ -383,6 +383,13 @@
      },
      "type": "array"
     },
+    "runs": {
+     "additionalProperties": {
+      "$ref": "#/definitions/Loop"
+     },
+     "description": "Values that go on by themselves, by name, such as the hour of a day that goes round. A picture shows the value of its step, and a viewer can stop them.",
+     "type": "object"
+    },
     "steps": {
      "items": {
       "$ref": "#/definitions/BoardStep"
@@ -1090,6 +1097,61 @@
     "on",
     "role",
     "to"
+   ],
+   "type": "object"
+  },
+  "Loop": {
+   "additionalProperties": false,
+   "description": "A value of a board that goes on by itself, such as the hour of a day that goes round.",
+   "properties": {
+    "back": {
+     "const": true,
+     "description": "True goes back the way it came, and there and back again. Left out, it starts again from the beginning, so both ends have to look the same, as in a full turn.",
+     "type": "boolean"
+    },
+    "from": {
+     "description": "Where it goes from, and to where. The value that the board has in a step is where it starts, so that has to be between them.",
+     "type": "number"
+    },
+    "jump": {
+     "const": true,
+     "description": "True starts again from the beginning although it looks different there: the picture jumps, once each time round.",
+     "type": "boolean"
+    },
+    "say": {
+     "description": "Takes the place of the step's caption while it goes on, so it has to be true all the way round. Left out, the one of the step stays, and has to be true all the way round too.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "seconds": {
+     "description": "How long it takes from one to the other.",
+     "type": "number"
+    },
+    "step": {
+     "description": "What it stops on when a viewer stops it, such as 1 for things that are given out one by one. Left out, the step of its slider, or wherever it is.",
+     "type": "number"
+    },
+    "steps": {
+     "description": "The steps it goes on in, counting from 1. Left out, every step where something that it moves is on screen.",
+     "items": {
+      "type": "number"
+     },
+     "type": "array"
+    },
+    "to": {
+     "type": "number"
+    },
+    "wait": {
+     "description": "For how many seconds it stays at each end, so that it can be looked at.",
+     "type": "number"
+    }
+   },
+   "required": [
+    "from",
+    "to",
+    "seconds"
    ],
    "type": "object"
   },

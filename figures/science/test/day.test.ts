@@ -85,3 +85,9 @@ test('what a page asks about is told by nothing', () => {
 test('what makes no sense is refused', () => { refused(board({}), /needs latitude/); refused(board({ latitude: 95 }), /from -?−?90 to 90/); refused(board({ latitude: 0, month: 13 }), /to 12/); refused(board({ latitude: 0, month: 2.5 }), /whole number/); refused(board({ latitude: 0, hour: 25 }), /to 24/); });
 
 test('it says itself in six languages', () => sixTongues([board({ latitude: 40, month: 6, hour: 18 }), board({ latitude: -30, month: 11, hour: 3, seen: 'side' })]));
+
+test('it can turn by itself, and nobody sees where a day begins, unless its hour is on the bar', () => {
+  const b = (w: object, more: object = {}): any => ({ id: 'turns', values: { h: 9 }, runs: { h: { from: 0, to: 24, seconds: 16, ...more } }, items: [{ id: 'f', kind: 'figure', figure: 'day', with: { latitude: 40, month: 12, hour: 'h', ...w } }], steps: [{ name: 'One', say: ['Look.'] }] });
+  for (const w of [{}, { seen: 'side' }, { latitude: -70, month: 6 }]) assert.deepEqual(kit.checkScene(b(w)), []);
+  assert.match(kit.checkScene(b({ write: true })).join(), /the picture jumps when h starts again/); assert.deepEqual(kit.checkScene(b({ write: true }, { jump: true })), []);
+});

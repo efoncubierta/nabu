@@ -82,3 +82,12 @@ test('what is written goes under the middle of what is there now, and few groups
   // Five on two rows: the last two are in the middle.
   const five = counters(live(board({ groups: 5, each: 1 }))), low = Math.max(...five.map(c => c.y)), middle = (l: typeof five) => l.reduce((a, c) => a + c.x, 0) / l.length; assert.ok(Math.abs(middle(five.filter(c => c.y === low)) - middle(five.filter(c => c.y !== low))) < 1);
 });
+
+test('they can be given out by themselves, and stop on whole ones', () => {
+  const run = (more: object = {}) => ({ s: { from: 0, to: 13, seconds: 14, wait: 1, jump: true, ...more } }), b = (rest: object) => board({ groups: 4, things: 13, shared: 's' }, {}, { values: { s: 0 }, ...rest });
+  assert.deepEqual(kit.checkScene(b({ runs: run({ step: 1 }) })), []); assert.deepEqual(kit.checkScene(b({ runs: run(), dials: { s: dial({ to: 13 }) } })), []); assert.deepEqual(pencil.checkScene(b({ runs: run({ step: 1 }) })), []);
+  says(b({ runs: run() }), /shared.*with s at .*It takes a whole number/); says(b({ runs: run({ step: 1, to: 14 }) }), /with s at 14/);
+  // The slider can take away what the movement would give out.
+  says(board({ groups: 4, things: 'n', shared: 's' }, {}, { values: { s: 0, n: 13 }, runs: run({ step: 1 }), dials: { n: dial({ from: 10, to: 13 }) } }), /with n at 10 and s at 1[123]/);
+  const { alt: _, ...f } = kit.sceneFilm(b({ runs: run({ step: 1 }) })); assert.deepEqual(f.runs(2, { ran: 5 }).map((r: any) => r.stop), [5]);
+});

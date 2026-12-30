@@ -7,6 +7,7 @@
   - `"tells": "look"` says how many parts there are and how many have colour, and `"value"` says the fraction too.
 - `clock`: `{ "id": "c", "kind": "figure", "figure": "clock", "with": { "time": "7:25" } }`. `time` is `"7:25"`, or a sum that counts minutes from midnight, up to 1440: 445 is 7:25. Without it there are no hands. `"hours": 24` adds 13 to 24 inside, `"minutes": true` writes 5 to 60 round it, and `"write": true` writes the time below. `"compare": ["7:25", "t"]`, in place of time, is for two to six clocks.
   - The short hand always goes with the long one. To let viewers turn them, by either hand and past 12 too: `"values": { "t": 180 }, "dials": { "t": { "name": "The time", "with": "c", "grab": "c", "from": 0, "to": 1440, "step": 5, "drag": "round", "as": "time", "say": ["Turn the hands."] } }`. `step` is how many minutes they jump. If somebody has to set or read the time, leave out `"as": "time"` and write `"quiet": true`, so that the slider doesn't give it away. Then the clock doesn't say where its hands point either, so give whoever can't see it another way.
+  - To let it go by itself: `"runs": { "t": { "from": 0, "to": 720, "seconds": 48 } }`, twelve hours, or 1440 with `"hours": 24`.
   - Its pieces are `c.long`, `c.short` and `c.value`, or `c.clock2.long`. With `"grab": "c.long"`, only that hand can be held. `"colours": { "long": "…", "short": "…" }` gives each a role of the style. Left out, the long one has the second colour.
   - `"tells": "look"` says where each hand points, and never the time. `"value"` says the time too, as people say it.
 - `number-line`: `{ "id": "l", "kind": "figure", "figure": "number-line", "with": { "from": 0, "to": 10, "marks": 1 } }`. `marks` is from one mark to the next, such as `0.1` or `"1/4"`, up to 101 marks. The ends and the marks stay where they are.
@@ -19,6 +20,7 @@
 - `groups`: `{ "id": "g", "kind": "figure", "figure": "groups", "with": { "groups": 3, "each": 4 } }`. `"over": 1` puts some beside them. `as` is `plates`, `rows` or `loose`. Up to 12 groups of 20, and 100 things in all. `"write": true` writes `3 × 4 = 12` below.
   - `"of": "apple"` counts something of the style or its kits, and not plain counters. Take one that is simple, because it gets small.
   - To share out: `{ "groups": 4, "things": 13, "shared": "s" }`. The number in each and what is left over are worked out. `shared` is how many have been given out, one by one, from 0 to all of them: a step or a slider moves it, and those that can't be shared equally stay together. Leave it out and all are shared.
+  - To let them be given out by themselves: `"runs": { "s": { "from": 0, "to": 13, "seconds": 14, "wait": 2, "jump": true, "step": 1 } }`, a second or so for each.
   - 3 of 8 with colour: `{ "each": 8, "taken": 3, "as": "rows" }`. The others have only their edge, or are faint.
   - All of them can be sums. In rows, viewers can take hold of `"grab": "g.groups"` and `"grab": "g.each"`, and of `g.groups` and `g.taken` in any. What is shared out goes with the slider alone.
   - Its pieces are `g.group2.thing3`, `g.left1` and `g.value`, or `g.thing5` where they are shared out.

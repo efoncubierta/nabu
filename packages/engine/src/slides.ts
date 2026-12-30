@@ -1,9 +1,10 @@
 import { type Bit, type Change, between } from './change.ts';
 import type { Show } from './deck.ts';
 import { drags, keyed, sliders } from './dials.ts';
-import { type DialState, type Thing, redraw } from './player.ts';
+import { mover, repaint } from './loops.ts';
+import { type DialState, type Thing, type Viewer, redraw } from './player.ts';
 
-export const SLIDE_WORDS = { back: 'Back', forward: 'Next', slide: 'Slide', full: 'Full screen', notes: 'Notes', none: 'No notes here.', coming: 'Next', last: 'That was the last one.', clock: 'Time', reset: 'Restart the clock', speaker: 'Speaker view', theme: 'Light or dark' };
+export const SLIDE_WORDS = { back: 'Back', forward: 'Next', slide: 'Slide', full: 'Full screen', notes: 'Notes', none: 'No notes here.', coming: 'Next', last: 'That was the last one.', clock: 'Time', reset: 'Restart the clock', speaker: 'Speaker view', theme: 'Light or dark', halt: 'Stop the movement', move: 'Start the movement' };
 export type SlideWords = typeof SLIDE_WORDS;
 
 /** Where a talk is. Both count from 0. values are the ones somebody has moved there, if any. */
@@ -18,6 +19,8 @@ export interface Run {
   next(): void; back(): void;
   /** Moves a value that this stop offers. Without a number, the scene's own values come back. */
   turn(value: string, to?: number): void;
+  /** Lets the values that go on by themselves do so, also for whoever asked for less motion, and stops them. */
+  run(): void; halt(): void; running(): boolean;
   /** Handles a key press, and says whether it knew the key. */
   key(e: KeyboardEvent): boolean;
 }
@@ -49,9 +52,9 @@ export const sheets = (show: Show): string[] => show.slides.flatMap((s, slide) =
  */
 export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WORDS, actions: Action[] = []): Run {
   el.classList.add('deck');
-  el.innerHTML = '<div class="screen"></div><div class="over"><p class="about" hidden></p></div><div class="dials" hidden></div><p class="off" aria-live="polite"></p><div class="bar"><button type="button"></button><button type="button"></button><select></select><span class="rest"></span></div>';
+  el.innerHTML = '<div class="screen"></div><div class="over"><p class="about" hidden></p></div><div class="dials" hidden></div><p class="off" aria-live="polite"></p><div class="bar"><button type="button"></button><button type="button"></button><select></select><button type="button" class="move" aria-keyshortcuts="m" hidden></button><span class="rest"></span></div>';
   const get = <E extends HTMLElement>(q: string) => el.querySelector(q) as E, calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const screen = get('.screen'), about = get('.about'), row = get('.dials'), live = get('.off'), list = get<HTMLSelectElement>('select'), rest = get('.rest'), [before, after] = el.querySelectorAll<HTMLButtonElement>('.bar button');
+  const screen = get('.screen'), about = get('.about'), row = get('.dials'), live = get('.off'), list = get<HTMLSelectElement>('select'), rest = get('.rest'), [before, after] = el.querySelectorAll<HTMLButtonElement>('.bar button'), moves = get<HTMLButtonElement>('.move');
   before.textContent = words.back; after.textContent = words.forward; list.setAttribute('aria-label', words.slide);
   show.slides.forEach((s, i) => list.add(new Option(`${i + 1} / ${show.slides.length}  ${s.name}`, String(i))));
   const full = () => { const page = document; if (page.fullscreenElement) page.exitFullscreen(); else el.requestFullscreen?.().catch(() => {}); };
@@ -67,21 +70,23 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
   const markOf = (n: Element | null | undefined) => { const g = n && screen.contains(n) ? n.closest<SVGElement>('[data-id],[data-dial]') : null; return g && (g.dataset.id !== undefined ? `id:${g.dataset.id}` : `dial:${g.dataset.dial}:${g.dataset.grip ?? 0}`); };
   const tell = (name: string, detail: object) => el.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
 
+  const look = (): Viewer => ({ values, ...goes?.look() }), plain = (): Viewer | undefined => values || goes?.look().ran !== undefined ? { ...look(), plain: true } : undefined;
   const draw = () => {
     if (swap) { redraw(screen, between(swap.from, swap.to, swap.how, swap.at / swap.time, swap.back, swap.parts)); return; }
     const { film } = now(), held = on ? undefined : markOf(page().activeElement);
-    redraw(screen, film.frame(t, tall, on || !(film.thing || values) ? undefined : { chosen: chosen?.id, values }));
-    if (film.dials) turned?.(film.dials(t, { values }, tall));
+    redraw(screen, film.frame(t, tall, on || !(film.thing || film.runs || values) ? undefined : { chosen: chosen?.id, ...look() }));
+    if (film.dials) turned?.(film.dials(t, look(), tall));
     if (held) [...screen.querySelectorAll<SVGElement>('[tabindex]')].find(n => markOf(n) === held)?.focus({ preventScroll: true });
+    goes?.after();
   };
   const choose = (id: string | undefined) => {
     const was = chosen?.id; chosen = id === undefined ? undefined : now().film.thing?.(id, t);
     about.hidden = !chosen; about.textContent = chosen ? `: ${chosen.about}` : '';
-    if (chosen) { const b = document.createElement('b'); b.textContent = chosen.name; about.prepend(b); live.textContent = about.textContent; }
+    if (chosen) { const b = document.createElement('b'); b.textContent = chosen.name; about.prepend(b); live.textContent = about.textContent; goes?.hold(); }
     if (chosen?.id !== was) tell('choose', { id: null, ...chosen, ...at });
   };
   const arrive = (p: Place, move: boolean, back = false) => {
-    const { film: was } = now(), { change } = show.slides[back ? at.slide : p.slide], turns = p.slide !== at.slide && change && !calm.matches && (back ? change.how === 'push' : move), from = turns ? was.frame(t, tall, values && { values, plain: true }) : '', left = turns && !values ? was.bits?.(t, tall) : undefined;
+    const { film: was } = now(), { change } = show.slides[back ? at.slide : p.slide], turns = p.slide !== at.slide && change && !calm.matches && (back ? change.how === 'push' : move), from = turns ? was.frame(t, tall, plain()) : '', left = turns && !values ? was.bits?.(t, tall, plain()) : undefined; goes?.anew();
     at = { slide: p.slide, stop: p.stop }; values = undefined; choose(undefined);
     if (rowOf !== at.slide) { rowOf = at.slide; const all = offer(show, at.slide); turned = sliders(row, all, run.turn); if (!all.length) turned = undefined; }
     const { beat } = now(), mine = ++turn;
@@ -99,17 +104,19 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
   const settle = () => { if (!on && !swap) return; on = false; swap = undefined; t = now().beat.rest; draw(); };
   release(row);
   const run: Run = {
+    run: () => goes.start(), halt: () => goes.halt(), running: () => goes.on(),
     place: () => ({ ...at, ...(values ? { values } : {}) }), go: p => { const q = nearest(show, p); if (q.slide !== at.slide || q.stop !== at.stop) arrive(q, false); }, next: () => move(1), back: () => move(-1),
     turn(value, to) {
       settle(); const { film } = now(); if (to !== undefined && !(Number.isFinite(to) && film.dials?.(t).some(d => d.on && d.value === value))) return;
       if (to === undefined && !values) return;
+      if (to === undefined || film.runs?.(t, look()).some(r => r.value === value)) goes?.hold(to === undefined);
       values = to === undefined ? undefined : { ...values, [value]: to }; choose(undefined); draw(); tell('turn', { value, to: to ?? null, ...at });
     },
     key(e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return false;
       const from = e.target as Element, id = idOf(from), press = e.key === ' ' || e.key === 'Enter', handle = from.closest?.<SVGElement>('[data-dial]');
       if (handle) {
-        const { film } = now(), d = film.dials?.(t, { values }, tall).find(x => x.value === handle.dataset.dial && x.on), to = d && keyed(d, e.key);
+        const { film } = now(), d = film.dials?.(t, look(), tall).find(x => x.value === handle.dataset.dial && x.on), to = d && keyed(d, e.key);
         if (d && to !== undefined) { run.turn(d.value, to); e.preventDefault(); return true; }
         if (d && e.key === 'Escape' && values) { run.turn(d.value); e.preventDefault(); return true; }
       }
@@ -121,6 +128,7 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
       else if (e.key === 'Home') run.go({ slide: 0, stop: 0 });
       else if (e.key === 'End') run.go({ slide: Infinity, stop: 0 });
       else if (e.key === 'Escape' && chosen) { choose(undefined); draw(); }
+      else if (e.key.toLowerCase() === 'm' && !moves.hidden && !moves.disabled) moves.click();
       else { const a = all.find(x => x.key === e.key.toLowerCase()); if (!a) return false; a.run(); }
       e.preventDefault(); return true;
     },
@@ -138,11 +146,12 @@ export function slides(el: HTMLElement, show: Show, words: SlideWords = SLIDE_WO
     if (id !== undefined) { choose(id === chosen?.id ? undefined : id); draw(); } else if (chosen) { choose(undefined); draw(); } else move(1);
   };
   // A finger turns slides, so only a mouse turns what is on them.
-  drags(screen, () => { const { film } = now(); return film.dials?.(t, { values }, tall) ?? []; }, run.turn, type => type === 'mouse');
+  drags(screen, () => { const { film } = now(); return film.dials?.(t, look(), tall) ?? []; }, run.turn, type => type === 'mouse');
   // In full screen, the bar and the pointer leave when nobody moves.
   const wake = () => { el.classList.remove('idle'); clearTimeout(quiet); quiet = setTimeout(() => el.classList.add('idle'), 2500); };
   el.addEventListener('pointermove', wake); wake();
   new ResizeObserver(([e]) => { const n = e.contentRect.width < e.contentRect.height; if (n !== tall) { tall = n; swap = undefined; draw(); } }).observe(screen);
+  const goes = mover(screen, moves, words, { film: () => now().film, time: () => t, ready: () => !on && !swap, values: () => values, free: names => { values = values && Object.fromEntries(Object.entries(values).filter(([k]) => !names.includes(k))); if (values && !Object.keys(values).length) values = undefined; choose(undefined); }, show: () => draw(), next: () => { const { film } = now(); repaint(screen, film.bits!(t, tall, { chosen: chosen?.id, ...look() }).map(b => b.art)); if (film.dials) turned?.(film.dials(t, look(), tall), true); } });
   arrive(at, false);
   return run;
 }

@@ -48,7 +48,7 @@ export function filled(film: Film, o: Around): Film {
   };
   let label: string | undefined;
   return {
-    ...film, bare: undefined, bits: (t, tall) => bits(t, tall),
+    ...film, bare: undefined, bits: (t, tall, viewer) => bits(t, tall, viewer),
     frame(t, tall, viewer) {
       const { W, H } = size(tall), picture = svg(W, H, label ??= apart(bare.frame(t, tall)).label, bits(t, tall, viewer).map(b => b.art).join(''));
       return viewer && !viewer.plain ? picture.replace('role="img"', 'role="group"') : picture;

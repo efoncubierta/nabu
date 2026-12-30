@@ -66,6 +66,10 @@ export class NabuScene extends Shown<Control> {
   go(step: number) { this.control?.go(step); }
   play() { this.control?.play(); }
   pause() { this.control?.pause(); }
+  /** Lets the values that go on by themselves do so, and stops them. */
+  run() { this.control?.run(); }
+  halt() { this.control?.halt(); }
+  get running(): boolean { return this.control?.running() ?? false; }
   choose(id?: string) { this.control?.choose(id); }
   turn(value: string, to?: number) { this.control?.turn(value, to); }
   /** Every value that a viewer can move, as it is now. */
@@ -81,6 +85,10 @@ export class NabuSlides extends Shown<Run> {
   go(slide: number, stop = 0) { this.control?.go({ slide, stop }); }
   next() { this.control?.next(); }
   back() { this.control?.back(); }
+  /** Lets the values that go on by themselves do so, and stops them. */
+  run() { this.control?.run(); }
+  halt() { this.control?.halt(); }
+  get running(): boolean { return this.control?.running() ?? false; }
 }
 
 for (const [name, element] of Object.entries({ 'nabu-scene': NabuScene, 'nabu-slides': NabuSlides })) if (globalThis.customElements && !customElements.get(name)) customElements.define(name, element);

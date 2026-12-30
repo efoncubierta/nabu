@@ -23,6 +23,7 @@ export const CODES = {
   small: 'The parts are drawn too small to read.',
   letter: 'The style has no measured width for a letter.',
   slider: 'A slider cannot reach the value of the scene, or the board writes a value that its slider keeps quiet.',
+  movement: 'A value that goes on by itself would flash, would jump where it starts again, or never does it.',
   language: 'Something has no translation.',
   colour: 'Two colours with different meanings look the same.',
   slide: 'A slide says too much, or something in it does not fit together.',
@@ -53,7 +54,7 @@ export function gather(doc: Doc, all: Finding[]): Problem[] {
     // The same thing at several places of a slider is one problem, and the first place is enough to find it.
     const key = [f.code, f.layout, f.text].join('|'), old = out.get(key);
     if (old) { if (f.step && old.where && !old.where.steps.includes(f.step)) old.where.steps.push(f.step); continue; }
-    out.set(key, { code: f.code, path: f.code === 'caption' && f.step && !f.owner ? `/steps/${f.step - 1}/say` : pathOf(doc, f.owner), message: f.text + hint(doc, f), ...(f.layout ? { where: { layout: f.layout, steps: f.step ? [f.step] : [], ...(f.with ? { with: f.with } : {}) } } : {}) });
+    out.set(key, { code: f.code, path: f.code === 'movement' ? `/runs/${escape(f.owner ?? '')}` : f.code === 'caption' && f.step && !f.owner ? `/steps/${f.step - 1}/say` : pathOf(doc, f.owner), message: f.text + hint(doc, f), ...(f.layout ? { where: { layout: f.layout, steps: f.step ? [f.step] : [], ...(f.with ? { with: f.with } : {}) } } : {}) });
   }
   return [...out.values()];
 }

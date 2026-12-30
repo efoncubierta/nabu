@@ -4,10 +4,11 @@ import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg } from '
 import { type Functions, type Maths, type Num, type Scope, type Values, between, along, compile, lay, num, reserved, roles, scope, signature, spoken, sums, timeOf, written } from './maths.ts';
 import { type P3, behind, corners, heightAt, look, patches, slant, survey } from './space.ts';
 import { stepsOf } from './dials.ts';
+import { type Loop, loopAt, parted, roundOf, stopAt, tremble } from './loops.ts';
 import { type FigureItem, type Made, uses } from './figures/figure.ts';
 import { type Held, type Plain, type Unfolded, unfold } from './figures/index.ts';
 import { art as artOf, goesRound, tip } from './kits.ts';
-import type { DialState, Film, Thing, Viewer } from './player.ts';
+import type { DialState, Film, RunState, Thing, Viewer } from './player.ts';
 import type { FrameOptions } from './scene.ts';
 import { type Code, type Finding, said } from './problems.ts';
 import type { Motion, Place, Style } from './style.ts';
@@ -121,6 +122,8 @@ export interface Board {
   functions?: Functions;
   /** Values a viewer can move, by name. */
   dials?: Record<string, Dial>;
+  /** Values that go on by themselves, by name, such as the hour of a day that goes round. A picture shows the value of its step, and a viewer can stop them. */
+  runs?: Record<string, Loop>;
   /** Drawn in this order. */
   items: Item[];
   steps: BoardStep[];
@@ -128,7 +131,7 @@ export interface Board {
   tall?: Record<string, { at?: At; size?: At | number; /** Moves its label there, instead of the nudge of the wide version. */ nudge?: At }>;
 }
 
-type Plan = { end: number; beats: { from: number; rest: number; name?: string; say: string[] }[]; on: Record<string, Track>; dim: Record<string, Track>; values: Record<string, Track>; writes: { id: string; t: number; to: Maths }[]; motions: { id: string; t: number; motion?: Motion }[] };
+type Plan = { /** When each step has settled. */ still: number[]; end: number; beats: { from: number; rest: number; name?: string; say: string[] }[]; on: Record<string, Track>; dim: Record<string, Track>; values: Record<string, Track>; writes: { id: string; t: number; to: Maths }[]; motions: { id: string; t: number; motion?: Motion }[] };
 /** From side to side in the room of a part. */
 const ROOM = 148;
 /** How much is left of something behind a hill. */
@@ -224,6 +227,17 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       if (d.grab !== undefined) { const g = ids.get(d.grab); if (!g) out.push(`${who} takes hold of ${d.grab}, which is not an item`); else if (g.kind === 'part') { const p = dataOf(g.part); if (!p || !tip(p)) out.push(`${who} can't take hold of ${d.grab}, because no value turns anything in ${g.part}`); } else if (!['dot', 'line', 'vector'].includes(g.kind) || ids.get((g as Dot).on)?.kind !== 'axes') out.push(`${who} can only take hold of a dot, a line or a vector on axes, or of a part that turns`); else if ('by' in g && g.by) out.push(`${who} can't take hold of ${d.grab}, which a grid carries along`); }
       if (!d.say?.length || d.say.length > 2) out.push(`${who} needs a caption of one or two lines`);
     }
+    for (const [v, r] of Object.entries(s.runs ?? {})) {
+      const who = `the movement of ${v}`, d = s.dials?.[v];
+      if (!values.has(v)) { out.push(`${who} moves nothing: ${v} has no value`); continue; }
+      if (!(r.from < r.to && r.seconds > 0)) out.push(`${who} has nowhere to go: it needs "from" less than "to", and "seconds" more than 0`);
+      if (r.wait !== undefined && !(r.wait >= 0)) out.push(`${who} can't wait for less than 0 seconds`);
+      if (r.step !== undefined && !(r.step > 0 && r.step <= r.to - r.from)) out.push(`${who} has a step that doesn't fit between ${r.from} and ${r.to}`);
+      if (r.back && r.jump) out.push(`${who} goes there and back, so it never jumps. Leave out one of them`);
+      if (d?.kind === 'switch') out.push(`${who} can't turn a switch over`); else if (d && (r.from < d.from! || r.to > d.to!)) out.push(`${who} goes from ${r.from} to ${r.to}, and its slider only from ${d.from} to ${d.to}`);
+      for (const n of r.steps ?? []) if (!s.steps[n - 1]) out.push(`${who} goes on in step ${n}, which does not exist`);
+      if (r.say && (!r.say.length || r.say.length > 2)) out.push(`${who} needs a caption of one or two lines, or none`);
+    }
     s.steps.forEach((q, n) => {
       const who = `step ${n + 1}`;
       if (q.name && s.steps.findIndex(x => x.name === q.name) < n) out.push(`two steps are called ${q.name}`);
@@ -240,7 +254,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
   function plan(s: Plain): Plan {
     const old = plans.get(s); if (old) return old;
     const wrong = validate(s); if (wrong.length) throw new Error(`Scene ${s.id}: ${wrong.join('; ')}`);
-    const p: Plan = { end: 0, beats: [], on: {}, dim: {}, values: {}, writes: [], motions: [] }, first = new Map<string, 'show' | 'hide'>();
+    const p: Plan = { still: [], end: 0, beats: [], on: {}, dim: {}, values: {}, writes: [], motions: [] }, first = new Map<string, 'show' | 'hide'>();
     for (const q of s.steps) { for (const id of q.show ?? []) if (!first.has(id)) first.set(id, 'show'); for (const id of q.hide ?? []) if (!first.has(id)) first.set(id, 'hide'); }
     const vis: Record<string, boolean> = {}, never = new Set(s.steps[0]?.hide); // What the first step hides was never there: nobody is to see it go.
     for (const { id } of s.items) { vis[id] = first.get(id) !== 'show' && !never.has(id); p.on[id] = { start: vis[id] ? 1 : 0, keys: [] }; p.dim[id] = { start: 0, keys: [] }; }
@@ -262,20 +276,65 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       const focus = new Set(q.highlight ?? []), back = new Set(focus.size ? s.items.map(x => x.id).filter(id => !focus.has(id)) : []);
       for (const { id } of s.items) if (back.has(id) !== dimmed.has(id)) p.dim[id].keys.push({ t: from + .2, dur: M.grow, to: back.has(id) ? 1 : 0 });
       dimmed = back;
-      t = from + Math.max(q.hold ?? M.beat, at - from + 1.5);
+      p.still.push(at); t = from + Math.max(q.hold ?? M.beat, at - from + 1.5);
       p.beats.push({ from, rest: t - .05, name: q.name, say: q.say ?? [] });
     });
     p.end = t; plans.set(s, p); return p;
   }
 
   type State = { raw: Values; on: Record<string, number>; dim: Record<string, number>; v: Scope; eq: Record<string, { a: Maths; b: Maths; k: number }>; motion: Record<string, Motion | undefined> };
-  function stateAt(s: Plain, t: number, moved: Record<string, number> = {}): State {
-    const p = plan(s), all = (r: Record<string, Track>) => Object.fromEntries(Object.entries(r).map(([k, x]) => [k, track(x, t)])), raw = { ...all(p.values), ...within(s, moved) }, st: State = { raw, on: all(p.on), dim: all(p.dim), v: scope(s.functions, raw), eq: {}, motion: {} };
+  function stateAt(s: Plain, t: number, moved: Record<string, number> = {}, gone: Record<string, number> = {}): State {
+    const p = plan(s), all = (r: Record<string, Track>) => Object.fromEntries(Object.entries(r).map(([k, x]) => [k, track(x, t)])), raw = { ...all(p.values), ...gone, ...within(s, moved) }, st: State = { raw, on: all(p.on), dim: all(p.dim), v: scope(s.functions, raw), eq: {}, motion: {} };
     for (const m of p.motions) if (t > m.t) st.motion[m.id] = m.motion;
     for (const i of s.items) if (i.kind === 'equation') st.eq[i.id] = { a: i.is, b: i.is, k: 1 };
     for (const w of p.writes) if (t > w.t) st.eq[w.id] = { a: st.eq[w.id].b, b: w.to, k: ease((t - w.t) / M.change) };
     return st;
   }
+
+  /** The values that each thing uses, in every equation it is ever written as. */
+  const used = new WeakMap<Plain, Map<string, Set<string>>>();
+  const usedBy = (s: Plain) => {
+    const old = used.get(s); if (old) return old;
+    const plain = new Set(['id', 'kind', 'name', 'about', 'labels', 'names', 'source', 'credit', 'part', 'figure', 'role', 'on', 'by', 'unit']), walk = (x: unknown): string[] => typeof x === 'string' ? uses(x, s.functions) : Array.isArray(x) ? x.flatMap(walk) : x && typeof x === 'object' ? Object.values(x).flatMap(walk) : [];
+    const maths = (m: Maths | undefined) => m === undefined ? [] : sums(m).flatMap(n => uses(n, s.functions));
+    const all = new Map(s.items.map(i => [i.id, new Set([...Object.entries(i).flatMap(([k, x]) => plain.has(k) ? [] : k === 'label' || k === 'is' ? maths(x as Maths) : walk(x)), ...s.steps.flatMap(q => maths(q.write?.[i.id]))])]));
+    used.set(s, all); return all;
+  };
+  /** Whether a value goes on by itself in a step, counting from 0: where the author says, and only if something shows it. */
+  const goesOn = (s: Plain, v: string, n: number): boolean => {
+    const all = going.get(s) ?? {}, key = `${n} ${v}`; going.set(s, all);
+    return all[key] ??= (() => { const r = s.runs?.[v], { on } = stateAt(s, plan(s).beats[n].rest); return !!r && (!r.steps || r.steps.includes(n + 1)) && s.items.some(i => on[i.id] > 0 && usedBy(s).get(i.id)!.has(v)); })();
+  };
+  const going = new WeakMap<Plain, Record<string, boolean>>();
+  const beatOf = (s: Plain, t: number) => { const { beats } = plan(s); let n = 0; beats.forEach((b, k) => { if (t >= b.from) n = k; }); return n; };
+  /** The stretches of a film in which a value goes on by itself: from when a step has settled, for as long as no step sets it or stops it. */
+  const stretches = (s: Plain, v: string): { from: number; to: number; began: number }[] => {
+    const p = plan(s), out: { from: number; to: number; began: number }[] = []; let open = false;
+    p.beats.forEach((b, n) => {
+      if (open && p.values[v].keys.some(k => k.t >= b.from && k.t <= b.rest)) { out.at(-1)!.to = b.from; open = false; }
+      const goes = goesOn(s, v, n); if (goes && !open) out.push({ from: p.still[n], to: Infinity, began: track(p.values[v], b.rest) }); if (!goes && open) out.at(-1)!.to = b.from; open = goes;
+    });
+    return out;
+  };
+  /** The values that go on by themselves, where they are after that. None in a picture. */
+  function gone(s: Plain, t: number, viewer?: Viewer): Record<string, number> {
+    const { ran } = viewer ?? {}; if (!s.runs || ran === undefined) return {};
+    return Object.fromEntries(Object.entries(s.runs).flatMap(([v, r]): [string, number][] => {
+      const own = track(plan(s).values[v], t);
+      if (ran !== 'film') return goesOn(s, v, beatOf(s, t)) ? [[v, loopAt(r, viewer!.began?.[v] ?? own, ran)]] : [];
+      const last = stretches(s, v).findLast(x => x.from <= t); if (!last) return [];
+      // After that it goes from wherever it was to what the next step says.
+      return t < last.to ? [[v, loopAt(r, last.began, t - last.from)]] : t < last.to + M.change ? [[v, mixed(loopAt(r, last.began, last.to - last.from), own, ease((t - last.to) / M.change))]] : [];
+    }));
+  }
+  /** What a viewer sees, moved and gone. */
+  const seenAt = (s: Plain, t: number, viewer?: Viewer) => stateAt(s, t, viewer?.values, gone(s, t, viewer));
+  const runsAt = (s: Plain, t: number, viewer?: Viewer): RunState[] => {
+    const { raw } = seenAt(s, t, viewer), n = beatOf(s, t);
+    return Object.entries(s.runs ?? {}).map(([value, r]) => ({ value, on: viewer?.ran === 'film' ? stretches(s, value).some(x => x.from <= t && t < x.to) : goesOn(s, value, n), at: raw[value], stop: stopAt(r, r.step ?? s.dials?.[value]?.step, raw[value], r.step ? r.from : s.dials?.[value]?.from) }));
+  };
+  /** The caption at a moment: of the last slider that was moved, of what goes on by itself, or of the step. */
+  const sayAt = (s: Plain, t: number, viewer?: Viewer): string[] => { const moved = Object.keys(within(s, viewer?.values)), { ran } = viewer ?? {}; return moved.length ? s.dials![moved.at(-1)!].say : (ran === undefined ? undefined : runsAt(s, t, viewer).flatMap(r => { const say = r.on && s.runs![r.value].say; return say ? [say] : []; })[0]) ?? plan(s).beats[beatOf(s, t)].say; };
 
   /** What a viewer moved, if it can be moved, and no further than it goes. */
   /** How far a dial goes: a switch is 0 or 1. */
@@ -306,8 +365,8 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
   };
   /** All that the slider takes hold of. */
   const holds = (d: Held) => d.grab === undefined ? [] : [d.grab, ...d.also ?? []];
-  const dials = (s: Plain, t: number, moved?: Record<string, number>, tall = false): DialState[] => {
-    const st = stateAt(s, t, moved);
+  const dials = (s: Plain, t: number, viewer?: Viewer, tall = false): DialState[] => {
+    const st = seenAt(s, t, viewer);
     return Object.entries(s.dials ?? {}).map(([value, d]) => {
       const at = num(value, st.v), [handle, ...more] = holds(d).flatMap(id => { const spot = handleAt(s, st.v, tall, id); return spot ? [{ at: spot, where: (to: number) => handleAt(s, scope(s.functions, { ...st.raw, [value]: to }), tall, id)! }] : []; });
       return { value, name: d.name, role: d.role, ...range(d), drag: d.drag, at, text: d.kind === 'switch' || d.quiet ? '' : read(d, at), ...(d.quiet ? { quiet: quietly(d, at).text } : {}), on: st.on[d.with] > 0, ...(d.kind ? { kind: d.kind } : {}), ...(handle ? { handle } : {}), ...(more.length ? { more } : {}) };
@@ -336,6 +395,8 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     return out;
   };
 
+  /** What each thing looked like in the last picture while values go on, and with which values. Most of a picture stays as it is from one moment to the next. */
+  const grounded = new WeakMap<Made, { mark: string; top: P[]; bottom: P[]; art: string }>(), last = new WeakMap<Made, { key: string; eq: unknown; boxes: Box[]; bit: [number, Bit] }>();
   /** Everything on screen at one moment: the markup, and the boxes the checker looks at. */
   /** What a check draws with: it only asks where things are. */
   const nothing = Object.fromEntries(Object.entries(B).map(([k, x]) => [k, typeof x === 'function' ? () => '' : x])) as unknown as typeof B;
@@ -394,6 +455,10 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
 
     for (const i of s.items) {
       const here = st.on[i.id], motion = whole(i), on = motion ? 1 : here, before = boxes.length; if (here <= 0 || i.when !== undefined && !(num(i.when, v) > 0)) continue;
+      // Only what depends on nothing but its own values: in a space things hide each other.
+      const same = typeof viewer?.ran === 'number' && !motion && (st.eq[i.id]?.k ?? 1) >= 1 && !('by' in i && i.by) && !('on' in i && i.on !== undefined && !frames.has(i.on)) && i.kind !== 'space';
+      const key = same ? JSON.stringify([tall, here, st.dim[i.id], viewer!.chosen === i.id, ...[...usedBy(s).get(i.id)!].map(n => v[n])]) : '', old = same ? last.get(i) : undefined;
+      if (old && old.key === key && old.eq === st.eq[i.id]?.b) { boxes.push(...old.boxes); drawn.push(old.bit); continue; }
       const late = clamp(on * 2 - 1), soft = faded(on, 0), px = Z.label * 1.35;
       let art = '', area = '', order = ORDER[i.kind];
       const line = (what: string, ls: P[][]) => { for (const l of ls) boxes.push({ what, owner: i.id, kind: 'path', points: even(l, 6) }); area += band(ls); };
@@ -512,7 +577,9 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
           const [x0, x1] = f.i.x, a = Math.max(x0, i.from === undefined ? x0 : num(i.from, v)), b = Math.min(x1, i.to === undefined ? x1 : num(i.to, v)), hold = ([x, y]: P): P => [x, Math.max(f.y0, Math.min(f.y1, y))];
           const edge = (y: Num, share: number) => { const z = a + (b - a) * share; return along(y, 'x', a, z, 120, v).map((n, k): P => hold(up([mixed(a, z, k / 120), n]))); };
           if (b > a) {
-            const top = edge(i.y, 1), bottom = edge(i.base ?? 0, 1), paint = i.paint === undefined ? 1 : num(i.paint, v); if (paint > 0) art += faded(paint, 0)(B.area(edge(i.y, on), edge(i.base ?? 0, on), i.strong ? `${i.role}-text` : i.role, i.dark));
+            // Where only its colour changes from one moment to the next, the shape is still there.
+            const mark = same ? JSON.stringify([tall, on, ...[i.y, i.base, i.from, i.to].flatMap(n => n === undefined ? [] : uses(n, s.functions)).map(n => v[n])]) : '', was = same ? grounded.get(i) : undefined, shape = was?.mark === mark ? was : { mark, top: edge(i.y, 1), bottom: edge(i.base ?? 0, 1), art: B.area(edge(i.y, on), edge(i.base ?? 0, on), i.strong ? `${i.role}-text` : i.role, i.dark) }; if (same) grounded.set(i, shape);
+            const { top } = shape, bottom = [...shape.bottom], paint = i.paint === undefined ? 1 : num(i.paint, v); if (paint > 0) art += faded(paint, 0)(shape.art);
             line(`the edge of ${i.id}`, [top, bottom]); area += block([...top, ...bottom.reverse()]); bottom.reverse();
             if (i.label && late > 0) {
               // The middle of the ground, by weight.
@@ -544,6 +611,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       }
       const xs = boxes.slice(before).flatMap(b => b.points), x = Math.min(...xs.map(p => p[0])), y = Math.min(...xs.map(p => p[1])), like = i.kind === 'part' ? `${i.part} ${i.role ?? ''} ${JSON.stringify(partOf(s, i, v, tall).values ?? {})}` : i.kind === 'equation' && !motion && st.eq[i.id].k >= 1 ? spoken(st.eq[i.id].b, v, MATHS.comma) : undefined;
       drawn.push([order, { ...(like !== undefined && xs.length ? { id: `${i.kind}:${i.id}`, like, place: { x, y, w: Math.max(...xs.map(p => p[0])) - x, h: Math.max(...xs.map(p => p[1])) - y }, on: 1 - .72 * st.dim[i.id] } : {}), art: button(i, art, area) }]);
+      if (same) last.set(i, { key, eq: st.eq[i.id]?.b, boxes: boxes.slice(before), bit: drawn.at(-1)! });
     }
     // A handle is above everything else, so that it is the first thing that a pointer finds.
     if (viewer) for (const [value, d] of Object.entries(s.dials ?? {})) holds(d).forEach((id, n, all) => {
@@ -584,18 +652,17 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
 
   /** The board at a moment, as SVG. Same board, same time, same picture. */
   function sceneFrame(s: Board, seconds: number, o: FrameOptions = {}): string {
-    const { W, H, bits, live, alt } = picture(s, seconds, o), all = svg(W, H, esc(alt), bits.map(b => b.art).join(''));
+    const { W, H, bits, live, alt } = picture(s, seconds, o), all = svg(W, H, esc(alt()), bits.map(b => b.art).join(''));
     return live ? all.replace('role="img"', 'role="group"') : all;
   }
   /** What a picture is made of, from back to front, and what it says. */
-  function picture(board: Board, seconds: number, o: FrameOptions = {}): { W: number; H: number; bits: Bit[]; live: boolean; alt: string } {
-    const tall = !!o.tall, s = made(board, tall), p = plan(s), t = clamp(seconds / p.end) * p.end, Z = size(tall), moved = Object.keys(within(s, o.viewer?.values)), st = stateAt(s, t, o.viewer?.values), chosen = o.viewer?.chosen, [top, H] = o.trim ? trimmed(s, tall) : [0, Z.H];
+  function picture(board: Board, seconds: number, o: FrameOptions = {}): { W: number; H: number; bits: Bit[]; live: boolean; alt: () => string } {
+    const tall = !!o.tall, s = made(board, tall), p = plan(s), t = clamp(seconds / p.end) * p.end, Z = size(tall), st = seenAt(s, t, o.viewer), chosen = o.viewer?.chosen, [top, H] = o.trim ? trimmed(s, tall) : [0, Z.H];
     if (chosen && st.on[chosen] > 0) st.dim = spotlight(s, chosen);
-    let beat = p.beats[0]; for (const b of p.beats) if (t >= b.from) beat = b;
-    const say = o.caption === false ? '' : lines(moved.length ? s.dials![moved.at(-1)!].say : beat.say, Z.say, SAY, Z.W - Z.sayX - (tall ? 20 : 36), 2).map((l, i) => T(Z.sayX, Z.sayY + i * Z.sayGap, esc(l), { f: SAY.font, s: Z.say, w: SAY.weight, halo: 'bg' })).join('');
+    const say = o.caption === false ? '' : lines(sayAt(s, t, o.viewer), Z.say, SAY, Z.W - Z.sayX - (tall ? 20 : 36), 2).map((l, i) => T(Z.sayX, Z.sayY + i * Z.sayGap, esc(l), { f: SAY.font, s: Z.say, w: SAY.weight, halo: 'bg' })).join('');
     const live = !!o.viewer && !o.viewer.plain, { bits } = place(s, st, tall, live ? o.viewer : undefined), back = s.background && s.background !== 'plain' ? viewOf(s).ground(s.background, { x: 0, y: 0, s: 1 }, Z.W, H) : '';
     const ground = rect(0, 0, Z.W, H, 'bg') + back;
-    return { W: Z.W, H, live, alt: heardOf(board, st, tall), bits: [{ id: 'ground', like: ground, art: ground }, ...(top ? [{ art: `<g transform="translate(0 ${f1(-top)})">${bits.map(b => b.art).join('')}</g>` }] : bits), { art: say }] };
+    return { W: Z.W, H, live, alt: () => heardOf(board, st, tall), bits: [{ id: 'ground', like: ground, art: ground }, ...(top ? [{ art: `<g transform="translate(0 ${f1(-top)})">${bits.map(b => b.art).join('')}</g>` }] : bits), { art: say }] };
   }
   const sceneStill = (s: Board, step?: number, o: FrameOptions = {}) => { const b = plan(made(s)).beats; return sceneFrame(s, b[(step ?? b.length) - 1].rest, { caption: false, trim: true, ...o }); };
 
@@ -608,6 +675,25 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     const makes = (i: Made, n: Num) => i.figure !== undefined && uses(n, s.functions).includes(value), tells = ({ value: n, digits = 0 }: Live, more: Values = {}) => typeof n === 'string' && places.every(({ at, st }) => written(num(n, { ...st.v, ...more }), digits) === written(at, digits));
     return s.items.filter(i => places[0].st.on[i.id] > 0 && (i.kind === 'bars' ? i.digits !== undefined && i.names.some((_, k) => tells({ value: i.write ?? i.y, digits: i.digits }, { i: k + 1 })) : live(i.kind === 'equation' ? places[0].st.eq[i.id].b : 'label' in i && i.label || '').some(l => makes(i, l.value) || tells(l)))).map(i => i.id);
   }
+  /** What there is to see of a thing at a moment, as a few numbers: whether it is there, its colour, and where it is. 1 is all of its colour, or 200 pixels. */
+  function signs(s: Plain, i: Made, v: Scope): [string, number][] {
+    const n = (x: Num | undefined, more?: Values) => x === undefined ? 0 : num(x, more ? { ...v, ...more } : v), there = i.when === undefined || n(i.when) > 0 ? 1 : 0, out: [string, number][] = [[`${i.id} there`, there]]; if (!there) return out;
+    if ('paint' in i && i.paint !== undefined) out.push([`${i.id} paint`, clamp(n(i.paint))]);
+    const on = 'on' in i ? s.items.find((x): x is Axes | Space => x.id === i.on && (x.kind === 'axes' || x.kind === 'space')) : undefined, unit = (k: number) => on ? (k === 2 ? 0 : on.size[k]) / Math.abs([on.x, on.y][k][1] - [on.x, on.y][k][0]) / 200 : 1 / 200, put = (what: string, all: Num[] | undefined, more?: Values) => all?.forEach((x, k) => out.push([`${i.id} ${what}${k}`, n(x, more) * (k === 2 ? unit(1) : unit(k))]));
+    if (i.kind === 'dot' || i.kind === 'equation' || i.kind === 'part') put('at', i.at as Num[]);
+    if (i.kind === 'line' || i.kind === 'vector') { put('from', i.from); put('to', i.to); }
+    if (i.kind === 'face') i.corners.forEach((c, k) => put(`corner${k}`, c));
+    if (i.kind === 'part') { const takes = dataOf(i.part)?.takes ?? {}; for (const [k, x] of Object.entries(i.with ?? {})) if (takes[k]) out.push([`${i.id} ${k}`, n(x) / (takes[k].to - takes[k].from)]); }
+    if (i.kind === 'arc') for (const x of ['from', 'to'] as const) out.push([`${i.id} ${x}`, n(i[x]) * i.radius * unit(0)]);
+    if (i.kind === 'bars') i.names.forEach((_, k) => out.push([`${i.id} bar${k}`, n(i.y, { i: k + 1 }) * unit(1)]));
+    if ((i.kind === 'curve' || i.kind === 'area') && on) { const [a, b] = on.x; for (const k of [0, .3, .5, .7, 1]) { out.push([`${i.id} up${k}`, n(i.y, { x: mixed(a, b, k) }) * unit(1)]); if (i.kind === 'area') out.push([`${i.id} base${k}`, n(i.base, { x: mixed(a, b, k) }) * unit(1)]); } for (const x of ['from', 'to'] as const) if (i[x] !== undefined) out.push([`${i.id} ${x}`, n(i[x]) * unit(0)]); }
+    if (i.kind === 'path') { const [a, b] = [n(i.from), n(i.to)]; for (const k of [0, .3, .5, .7, 1]) put(`way${k}`, i.at, { t: mixed(a, b, k) }); }
+    if (i.kind === 'grid') i.matrix?.flat().forEach((x, k) => out.push([`${i.id} arrow${k}`, n(x) * unit(k > 1 ? 1 : 0)]));
+    if (i.kind === 'space') for (const x of ['turn', 'tilt'] as const) out.push([`${i.id} ${x}`, n(i[x]) / 90]);
+    return out;
+  }
+  /** Whether a value turns a space. */
+  const turns = (s: Plain, v: string) => s.items.some(i => i.kind === 'space' && [i.turn, i.tilt, i.lens].some(x => typeof x === 'string' && compile(x).uses.includes(v)));
   /** What a reader would trip over, in every step, wide and tall, and wherever a viewer can leave a slider. */
   function findings(board: Board): Finding[] {
     const wrong = mistakes(board); if (wrong.length) return wrong.map(text => ({ code: 'meaning', text }));
@@ -616,13 +702,34 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     for (const [v, d] of Object.entries(s.dials ?? {})) if (!plan(s).beats.some(b => stateAt(s, b.rest).on[d.with] > 0)) found.push({ code: 'slider', text: `the slider for ${v} never works, because ${d.with} is never on screen` });
     for (const [v, d] of Object.entries(s.dials ?? {})) if (d.grab && !plan(s).beats.some(b => { const st = stateAt(s, b.rest); return st.on[d.with] > 0 && st.on[d.grab!] > 0; })) found.push({ code: 'slider', text: `the slider for ${v} has no handle to take hold of, because ${d.grab} is never on screen with ${d.with}` });
     for (const [v, d] of Object.entries(s.dials ?? {})) if (d.quiet) plan(s).beats.forEach((b, n) => { for (const i of told(s, b.rest, v, d)) found.push({ code: 'slider', text: `${i} writes ${v}, which its slider keeps quiet`, owner: i, step: n + 1 }); });
+    for (const [v, r] of Object.entries(s.runs ?? {})) {
+      const own = (text: string, step?: number) => found.push({ code: 'movement', text, owner: v, step }), all = plan(s).beats.map((_, n) => n).filter(n => goesOn(s, v, n));
+      for (const n of r.steps ?? []) if (!all.includes(n - 1)) own(`${v} never goes on in step ${n}, because nothing that it moves is on screen there`, n);
+      if (!all.length && !r.steps) own(`${v} never goes on, because nothing that it moves is ever on screen`);
+      for (const n of all) {
+        const { rest } = plan(s).beats[n], at = track(plan(s).values[v], rest), here = (x: number) => stateAt(s, rest, {}, { [v]: x });
+        if (at < r.from || at > r.to) { own(`${v} is ${at}, and its movement goes from ${r.from} to ${r.to}, so it can't start there`, n + 1); continue; }
+        if (!r.back && !r.jump) {
+          // Just at the join something can be on an edge, and there or not by a hair, such as a place that goes behind the Earth. So a hair further on may be the same too.
+          const jumps = (hair: number) => { const [a, b] = [r.to + hair, r.from + hair].map(x => place(s, here(x), false).art); return parted(a, b); };
+          if (jumps(0) && jumps((r.to - r.from) / 2000)) own(`the picture jumps when ${v} starts again, because at ${r.to} it looks different from ${r.from}. "back": true goes back the way it came, and "jump": true lets it jump`, n + 1); }
+        // Only what the value moves, and only where it is.
+        const { on, raw } = here(r.from), few = s.items.filter(i => on[i.id] > 0 && usedBy(s).get(i.id)!.has(v)), thing = tremble(roundOf(r), sec => { const w = scope(s.functions, { ...raw, [v]: loopAt(r, r.from, sec) }); return new Map(few.flatMap(i => signs(s, i, w))); });
+        if (thing) own(`${s.items.find(i => i.id === thing)?.figure ?? thing} would flash or shake more than three times a second while ${v} goes on. Give it more seconds`, n + 1);
+      }
+    }
     for (const [tall, s] of [[false, made(board)], [true, made(board, true)]] as const) plan(s).beats.flatMap((beat, n) => [{ say: beat.say, st: stateAt(s, beat.rest), step: n + 1, with: undefined as string | undefined, round: false }, ...dials(s, beat.rest).filter(d => d.on).flatMap(d => {
       if (d.at < d.from || d.at > d.to || (d.kind === 'switch' && d.at !== 0 && d.at !== 1)) found.push({ code: 'slider', text: `${d.value} is ${d.at}, which its slider can't reach`, step: n + 1 });
-      return (d.kind === 'switch' ? [0, 1] : Array.from({ length: 9 }, (_, k) => Math.round((d.from + (d.to - d.from) * k / 8) * 1000) / 1000)).map(to => { return { say: s.dials![d.value].say, st: stateAt(s, beat.rest, { [d.value]: to }), step: n + 1, with: `${d.value} at ${to}`, round: s.items.some(i => i.kind === 'space' && [i.turn, i.tilt, i.lens].some(x => typeof x === 'string' && compile(x).uses.includes(d.value))) }; });
+      return (d.kind === 'switch' ? [0, 1] : Array.from({ length: 9 }, (_, k) => Math.round((d.from + (d.to - d.from) * k / 8) * 1000) / 1000)).map(to => { return { say: s.dials![d.value].say, st: stateAt(s, beat.rest, { [d.value]: to }), step: n + 1, with: `${d.value} at ${to}`, round: turns(s, d.value) }; });
+    }), ...Object.entries(s.runs ?? {}).filter(([v]) => goesOn(s, v, n)).flatMap(([v, r]) => {
+      // All the way round, and at some places of every slider that can be somewhere else meanwhile.
+      const say = r.say ?? beat.say, others = dials(s, beat.rest).filter(d => d.on && d.value !== v), at = (k: number, all: number) => Math.round(mixed(r.from, r.to, k / all) * 1000) / 1000, one = (x: number, d?: DialState, to?: number) => ({ say: d ? s.dials![d.value].say : say, st: stateAt(s, beat.rest, d ? { [d.value]: to! } : {}, { [v]: x }), step: n + 1, with: `${v} at ${x}${d ? ` and ${d.value} at ${to}` : ''}`, round: turns(s, v) || !!d && turns(s, d.value) });
+      return [...Array.from({ length: 17 }, (_, k) => one(at(k, 16))), ...others.flatMap(d => [d.from, d.to].flatMap(to => Array.from({ length: 5 }, (_, k) => one(at(k, 4), d, to))))];
     })]).forEach(beat => {
       const { st } = beat, Z = size(tall), say = (code: Code, text: string, owner?: string) => { found.push({ code, text, owner, layout: tall ? 'tall' : 'wide', step: beat.step, with: beat.with }); }, { boxes } = place(s, st, tall, undefined, true), floor = beat.say.length ? Z.sayY + (lines(beat.say, Z.say, SAY, Z.W - Z.sayX - (tall ? 20 : 36), 2).length - 1) * Z.sayGap + 14 : 0;
       const room = Z.W - Z.sayX - (tall ? 20 : 36), told = lines(beat.say, Z.say, SAY, room, 2), whole = beat.say.join(' ');
-      if (told.some(l => wide(l, Z.say, SAY) > room)) say('caption', `the caption "${whole}" is too long: it has ${whole.length} letters, and 2 lines of about ${letters(whole, Z.say, SAY, room)} fit`);
+      // What goes on keeps the caption of its step, which was looked at already.
+      if ((!beat.with || beat.say !== plan(s).beats[beat.step - 1].say) && told.some(l => wide(l, Z.say, SAY) > room)) say('caption', `the caption "${whole}" is too long: it has ${whole.length} letters, and 2 lines of about ${letters(whole, Z.say, SAY, room)} fit`);
       // A letter nobody measured would be placed by guesswork.
       const all = s.items.flatMap(i => i.kind === 'equation' ? [st.eq[i.id].b] : 'label' in i && i.label ? [i.label] : []);
       for (const m of all) for (const k of lay(m, 10, st.v, MATHS).marks) if ('text' in k) for (const c of k.text) if (MATHS.widths[c] === undefined) found.push({ code: 'letter', text: `the style has not measured the letter ${c}, so it may be out of place in labels and equations; use another one there` });
@@ -656,10 +763,10 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
   const checkScene = (s: Board): string[] => [...new Set(findings(s).map(said))];
   /** The room that the board takes in some steps, without its caption, and wherever a viewer can move it. */
   function extent(s: Plain, tall: boolean, from: number, to: number): Place {
-    const moved = Object.entries(s.dials ?? {}).flatMap(([v, d]) => Array.from({ length: 5 }, (_, k) => { const r = range(d); return { [v]: r.from + Math.round((r.to - r.from) * k / 4 / r.step) * r.step }; }));
-    const pts = plan(s).beats.slice(from - 1, to).flatMap(b => [undefined, ...moved].flatMap(v => place(s, stateAt(s, b.rest, v), tall, undefined, true).boxes.flatMap(x => x.points))), { W, H } = size(tall); if (!pts.length) return { x: 0, y: 0, w: W, h: H };
+    const moved = Object.entries(s.dials ?? {}).flatMap(([v, d]) => Array.from({ length: 5 }, (_, k) => { const r = range(d); return { [v]: r.from + Math.round((r.to - r.from) * k / 4 / r.step) * r.step }; })), gone = Object.entries(s.runs ?? {}).flatMap(([v, r]) => Array.from({ length: 13 }, (_, k) => ({ [v]: mixed(r.from, r.to, k / 12) })));
+    const pts = plan(s).beats.slice(from - 1, to).flatMap((b, n) => [[], ...moved.map(v => [v]), ...gone.filter(g => goesOn(s, Object.keys(g)[0], from - 1 + n)).map(g => [undefined, g])].flatMap(([v, g]) => place(s, stateAt(s, b.rest, v, g), tall, undefined, true).boxes.flatMap(x => x.points))), { W, H } = size(tall); if (!pts.length) return { x: 0, y: 0, w: W, h: H };
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x = Math.min(...xs) - 8, y = Math.min(...ys) - 8; return { x, y, w: Math.max(...xs) + 8 - x, h: Math.max(...ys) + 8 - y };
   }
-  const sceneFilm = (b: Board): Film => { const s = made(b), p = plan(s); return { bits: (t, tall) => picture(b, t, { tall }).bits, bare: { bits: (t, tall, viewer) => picture(b, t, { tall, viewer, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(b, t, { tall, viewer, caption: false }), words: (t, viewer) => { const now = Object.keys(within(s, viewer?.values)); let beat = p.beats[0]; for (const x of p.beats) if (t >= x.from) beat = x; return now.length ? s.dials![now.at(-1)!].say : beat.say; }, sayings: (from, to) => [...p.beats.slice(from - 1, to).map(b => b.say), ...Object.values(s.dials ?? {}).map(d => d.say)], extent: (tall, from, to) => extent(made(b, tall), tall, from, to) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(b, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, t, id), ...(s.dials ? { dials: (t: number, viewer?: Viewer, tall?: boolean) => dials(made(b, tall), t, viewer?.values, tall) } : {}), ...(open(b).told.length ? { heard: (t: number) => { const st = stateAt(s, t); return { alt: heardOf(b, st), figures: Object.fromEntries(open(b).told.filter(f => st.on[f.with] > 0).map(f => [f.id, f.says(st.raw, st.on)])) }; } } : {}) }; };
+  const sceneFilm = (b: Board): Film => { const s = made(b), p = plan(s); return { bits: (t, tall, viewer) => picture(b, t, { tall, viewer }).bits, bare: { bits: (t, tall, viewer) => picture(b, t, { tall, viewer, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(b, t, { tall, viewer, caption: false }), words: (t, viewer) => sayAt(s, t, viewer), sayings: (from, to) => [...p.beats.slice(from - 1, to).map(b => b.say), ...Object.values(s.dials ?? {}).map(d => d.say), ...Object.values(s.runs ?? {}).flatMap(r => r.say ? [r.say] : [])], extent: (tall, from, to) => extent(made(b, tall), tall, from, to) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(b, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, t, id), ...(s.dials ? { dials: (t: number, viewer?: Viewer, tall?: boolean) => dials(made(b, tall), t, viewer, tall) } : {}), ...(Object.keys(s.runs ?? {}).length ? { runs: (t: number, viewer?: Viewer) => runsAt(s, t, viewer) } : {}), ...(open(b).told.length ? { heard: (t: number) => { const st = stateAt(s, t); return { alt: heardOf(b, st), figures: Object.fromEntries(open(b).told.filter(f => st.on[f.with] > 0).map(f => [f.id, f.says(st.raw, st.on)])) }; } } : {}) }; };
   return { sceneFrame, sceneStill, sceneFilm, checkScene, findings };
 }

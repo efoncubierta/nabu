@@ -52,16 +52,18 @@ const LETTERS = [26, 56];
 /** More places than this for sliders that move together, and only some of each are looked at. */
 const PLACES = 4000;
 
-/** All the values a board can have when nothing is moving: after each step, and wherever the sliders that matter can be then. */
+/** All the values a board can have when nothing is moving: after each step, wherever the sliders that matter can be then, and wherever a value that goes on by itself can stop. */
 function* places(s: Board, matter: Set<string>): Generator<{ values: Values; where: string }> {
   const now = { ...s.values }, dials = Object.entries(s.dials ?? {}).filter(([v]) => matter.has(v) && Object.hasOwn(now, v)).map(([v, d]) => {
-    const [from, to, step] = d.kind === 'switch' ? [0, 1, 1] : [d.from!, d.to!, d.step!], { all } = stepsOf({ from, to, step }, from); return { v, at: (n: number) => n >= all ? to : from + n * step, all };
+    const [from, to, step] = d.kind === 'switch' ? [0, 1, 1] : [d.from!, d.to!, d.step!], { all } = stepsOf({ from, to, step }, from); return { v, at: (n: number) => n >= all ? to : from + n * step, all, steps: undefined as number[] | undefined };
   });
+  // With a slider, that says where it stops. Without one and without a step, it stops anywhere, and what takes whole numbers finds out here.
+  for (const [v, { from, to, step = (to - from) / 24, steps }] of Object.entries(s.runs ?? {})) if (matter.has(v) && Object.hasOwn(now, v) && !dials.some(d => d.v === v) && from < to && step > 0) { const { all } = stepsOf({ from, to, step }, from); dials.push({ v, at: n => n >= all ? to : from + n * step, all, steps }); }
   const few = dials.reduce((n, d) => n * (d.all + 1), 1) > PLACES ? Math.max(2, Math.floor(PLACES ** (1 / dials.length)) - 1) : Infinity, ways = dials.map(d => { const n = Math.min(d.all, few); return Array.from({ length: n + 1 }, (_, k) => Math.round(d.at(Math.round(d.all * k / n)) * 1e9) / 1e9); });
   for (const [i, q] of s.steps.entries()) {
     const old = scope(s.functions, { ...now }); for (const [k, n] of Object.entries(q.set ?? {})) now[k] = num(n, old);
     yield { values: { ...now }, where: `step ${i + 1}` };
-    const spin = function* (k: number, moved: Values): Generator<Values> { if (k === dials.length) { if (k) yield moved; return; } for (const n of ways[k]) yield* spin(k + 1, { ...moved, [dials[k].v]: n }); };
+    const spin = function* (k: number, moved: Values): Generator<Values> { if (k === dials.length) { if (Object.keys(moved).length) yield moved; return; } const { steps } = dials[k]; if (steps && !steps.includes(i + 1)) { yield* spin(k + 1, moved); return; } for (const n of ways[k]) yield* spin(k + 1, { ...moved, [dials[k].v]: n }); };
     for (const moved of spin(0, {})) yield { values: { ...now, ...moved }, where: `step ${i + 1} with ${Object.entries(moved).map(([v, n]) => `${v} at ${n}`).join(' and ')}` };
   }
 }
