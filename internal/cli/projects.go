@@ -482,7 +482,7 @@ func making(f *flag.FlagSet, q *api.ExportRequest) {
 	f.Func("of", "document, or several with commas; a material without it has everything", func(all string) error { q.Documents = strings.Split(all, ","); return nil })
 	f.BoolVar(&q.Notes, "notes", false, "keep the speaker's notes, which anybody with the files can read")
 	f.BoolVar(&q.Anyway, "anyway", false, "also if something has problems")
-	f.StringVar(&q.Theme, "theme", "light", "of a video: light or dark")
+	f.StringVar(&q.Theme, "theme", "light", "of a video or a card: light or dark")
 	f.BoolVar(&q.Tall, "tall", false, "a video for phones")
 	f.Float64Var(&q.From, "from", 0, "first second of a video")
 	f.Float64Var(&q.To, "to", 0, "last second of a video; 0 is the end")
@@ -518,8 +518,9 @@ func making(f *flag.FlagSet, q *api.ExportRequest) {
 
 func (c *command) export(args []string) (int, error) {
 	q, to := api.ExportRequest{}, ""
-	rest, err := c.flags("export", args, 2, "<project> material|slides|video|<one of an extension>", func(f *flag.FlagSet) {
+	rest, err := c.flags("export", args, 2, "<project> material|slides|video|card|article|all|<one of an extension>", func(f *flag.FlagSet) {
 		making(f, &q)
+		f.Func("article", "for article and all: the text, in Markdown", func(path string) error { b, err := os.ReadFile(path); q.Article = string(b); return err })
 		f.StringVar(&to, "o", "", "folder to write to (default the name of the project, in this folder)")
 	})
 	if err != nil {
@@ -540,7 +541,7 @@ func (c *command) export(args []string) (int, error) {
 // make is export for files that are not saved in a project.
 func (c *command) make(args []string) (int, error) {
 	q, to := api.FilesRequest{}, ""
-	rest, err := c.flags("make", args, -2, "material|slides|video|<one of an extension> <file>...", func(f *flag.FlagSet) {
+	rest, err := c.flags("make", args, -2, "article|all <article.md>, or material|slides|video|card|<one of an extension> <file>...", func(f *flag.FlagSet) {
 		making(f, &q.ExportRequest)
 		f.StringVar(&q.Style, "style", "", "style to draw them in")
 		f.StringVar(&q.Lang, "lang", "", "language of the names of parts, such as es")
@@ -552,17 +553,32 @@ func (c *command) make(args []string) (int, error) {
 		return 0, err
 	}
 	q.Kind = rest[0]
+	files := []string{}
 	for _, path := range rest[1:] {
+		if !strings.EqualFold(filepath.Ext(path), ".md") {
+			files = append(files, path)
+			continue
+		}
+		if q.Article != "" {
+			return 0, usage{errors.New("one article at a time")}
+		}
+		shown, err := c.article(path, &q)
+		if err != nil {
+			return 0, err
+		}
+		files = append(files, shown...)
+	}
+	for _, path := range files {
 		b, style, err := c.scene(path, q.Style)
 		if err != nil {
 			return 0, err
 		}
 		q.Contents, q.Style = append(q.Contents, b), style
 	}
-	if q.Documents == nil && (len(q.Contents) == 1 || q.Kind == "video" || q.Kind == "slides") {
+	if q.Documents == nil && q.Article == "" && (len(q.Contents) == 1 || q.Kind == "video" || q.Kind == "slides" || q.Kind == "card") {
 		q.Documents = []string{idOf(q.Contents[0])} // the others are what it uses
 	}
-	for i, path := range rest[1:] {
+	for i, path := range files {
 		more, err := c.scenesBeside(path, q.Contents[i], q.Contents...)
 		if err != nil {
 			return 0, err

@@ -84,7 +84,8 @@ type exportInput struct {
 	Style     string           `json:"style,omitempty" jsonschema:"for contents, instead of a project"`
 	Contents  []map[string]any `json:"contents,omitempty" jsonschema:"whole documents that are not saved, with those they use, instead of a project"`
 	Kits      []map[string]any `json:"kits,omitempty" jsonschema:"whole kits that the style names and that are not saved"`
-	Kind      string           `json:"kind,omitempty" jsonschema:"material (files that any web page can show), slides (a deck in one file) or video (MP4, of a scene, a board or a whole deck), or one that an extension brings"`
+	Kind      string           `json:"kind,omitempty" jsonschema:"material (files that any web page can show), slides (a deck in one file) or video (MP4, of a scene, a board or a whole deck), card (the first slide of a deck, as a picture to share), article (a page to read, with its drawings), all (an article with the slides, the videos and the card of its talk), or one that an extension brings"`
+	Article   string           `json:"article,omitempty" jsonschema:"for article and all: a text in Markdown. It begins with # and its title. A line with only ![What it shows](the-id-of-a-scene) is a drawing there, and [^a] is a note that is written at the end as [^a]: its source. For all, the text begins with ---, title: its title, talk: the id of a deck, and ---"`
 	Documents []string         `json:"documents,omitempty" jsonschema:"a material without them has everything; the others need one"`
 	Notes     bool             `json:"notes,omitempty" jsonschema:"keep the speaker's notes"`
 	Tall      bool             `json:"tall,omitempty" jsonschema:"video for phones"`
@@ -297,7 +298,7 @@ func New(connect Connect, version, folder string) *mcp.Server {
 				if in.Export != "" {
 					return c.Export(ctx, in.Export)
 				}
-				q := api.ExportRequest{Kind: in.Kind, Documents: in.Documents, Notes: in.Notes, Tall: in.Tall, Theme: "light", FPS: 30, Size: 1080, Steps: in.Steps, Subtitles: in.Subtitles}
+				q := api.ExportRequest{Kind: in.Kind, Article: in.Article, Documents: in.Documents, Notes: in.Notes, Tall: in.Tall, Theme: "light", FPS: 30, Size: 1080, Steps: in.Steps, Subtitles: in.Subtitles}
 				var err error
 				if q.Sounds, err = hear(folder, in.Sounds); err != nil {
 					return nil, err

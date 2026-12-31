@@ -56,6 +56,8 @@ type Work struct {
 	Look    engine.Look
 	// Workspace is who can see it.
 	Workspace string
+	// Suffix goes after the name of a video, when there is more than one.
+	Suffix string
 	// Documents are the ones asked for, and the scenes their decks show.
 	Documents []api.Document
 	// Make is for files that an extension makes. Material is what Nabu made for it, if it wants that.
@@ -69,6 +71,8 @@ type job struct {
 	Workspace string    `json:"workspace"`
 	Seen      time.Time `json:"seen"` // when the server that makes it was last there
 	folder    string
+	of        *job // the one that this is a part of
+	before    int  // how much of that one was done when this began
 	stop      context.CancelFunc
 	gone      bool // somebody took it away while it was being made
 }
@@ -135,7 +139,7 @@ func (x *Exports) Start(w Work) (api.Export, error) {
 			return
 		}
 		x.change(j, func(e *api.Export) { e.Status = "working" })
-		do := map[string]func(context.Context, *job, Work) error{"material": x.material, "slides": x.slides, "video": x.video}[w.Kind]
+		do := map[string]func(context.Context, *job, Work) error{"material": x.material, "slides": x.slides, "video": x.video, "card": x.card, "article": x.article, "all": x.set}[w.Kind]
 		if w.Make != nil {
 			do = x.extended
 		}
@@ -148,6 +152,12 @@ func (x *Exports) change(j *job, do func(*api.Export)) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	do(&j.Export)
+	if j.of != nil {
+		j.of.Done, j.of.All = j.before+j.Done, max(j.of.All, j.before+j.All)
+		if len(j.Silent) > 0 {
+			j.of.Silent = j.Silent
+		}
+	}
 }
 
 // soon is for what has to be done even if the server is stopping.
@@ -415,6 +425,10 @@ func (x *Exports) clean(keep time.Duration) {
 			os.RemoveAll(filepath.Join(x.Work, d.Name()))
 		}
 	}
+}
+
+func (j *job) read(path string) ([]byte, error) {
+	return os.ReadFile(filepath.Join(j.folder, "files", filepath.FromSlash(path)))
 }
 
 func (j *job) write(path string, b []byte) error {

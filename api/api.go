@@ -193,11 +193,12 @@ type Broken struct {
 
 // ExportRequest asks for files.
 type ExportRequest struct {
-	Kind      string   `json:"kind"`                // material, slides or video, or one that an extension brings
-	Documents []string `json:"documents,omitempty"` // a material can leave them out, for all; the others need one
+	Kind      string   `json:"kind"`                // material, slides, video, card, article or all, or one that an extension brings
+	Article   string   `json:"article,omitempty"`   // for article and all: a text in Markdown that names the drawings it shows, and a talk
+	Documents []string `json:"documents,omitempty"` // a material can leave them out, for all; an article says which; the others need one
 	Notes     bool     `json:"notes,omitempty"`     // keep the speaker's notes
 	Anyway    bool     `json:"anyway,omitempty"`    // also with problems
-	Theme     string   `json:"theme,omitempty"`     // the rest is for video
+	Theme     string   `json:"theme,omitempty"`     // of a card and a video; the rest is for video
 	Tall      bool     `json:"tall,omitempty"`
 	From      float64  `json:"from,omitempty"` // seconds
 	To        float64  `json:"to,omitempty"`   // 0 is the end

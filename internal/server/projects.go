@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/efoncubierta/nabu/api"
+	"github.com/efoncubierta/nabu/internal/article"
 	"github.com/efoncubierta/nabu/internal/engine"
 	"github.com/efoncubierta/nabu/internal/exports"
 	"github.com/efoncubierta/nabu/internal/extend"
@@ -382,6 +383,11 @@ func (s *Server) begin(ctx context.Context, q api.ExportRequest, p api.Project, 
 	if err != nil {
 		return nil, err
 	}
+	if q.Article != "" || q.Kind == "article" || q.Kind == "all" {
+		if err := reading(&q, &p, all); err != nil {
+			return nil, err
+		}
+	}
 	fits := func(kind string) bool { return len(x.Of) == 0 || slices.Contains(x.Of, kind) }
 	switch {
 	case !x.Many && len(q.Documents) != 1:
@@ -396,12 +402,14 @@ func (s *Server) begin(ctx context.Context, q api.ExportRequest, p api.Project, 
 		return nil, bad("bad-option", "steps has the first and the last to show, counting from 1, such as [2, 5]")
 	case (len(q.Steps) > 0 || len(q.Sounds) > 0) && (q.From > 0 || q.To > 0):
 		return nil, bad("bad-option", "from and to are seconds, and here it goes by steps: use steps to choose them")
-	case (len(q.Steps) > 0 || len(q.Sounds) > 0) && (q.Kind != "video" || x.By != nil):
+	case (len(q.Steps) > 0 || len(q.Sounds) > 0) && (q.Kind != "video" && q.Kind != "all" || x.By != nil):
 		return nil, bad("bad-option", "only the video that Nabu makes takes steps and sounds")
 	case !slices.Contains([]string{"", "file", "picture"}, q.Subtitles):
 		return nil, bad("bad-option", "subtitles are a file, or picture, which writes them below the slides as well")
-	case q.Subtitles != "" && (q.Kind != "video" || x.By != nil):
+	case q.Subtitles != "" && (q.Kind != "video" && q.Kind != "all" || x.By != nil):
 		return nil, bad("bad-option", "only the video that Nabu makes takes subtitles")
+	case q.Kind == "all" && (len(q.Steps) > 0 || q.From > 0 || q.To > 0 || q.Tall):
+		return nil, bad("bad-option", "all makes the whole video, wide and tall: for a part of it, or for one of them, ask for a video")
 	}
 	if err := exports.CheckSounds(q.Sounds); err != nil {
 		return nil, err
@@ -458,6 +466,51 @@ func (s *Server) begin(ctx context.Context, q api.ExportRequest, p api.Project, 
 		}
 	}
 	return s.exports.Start(w)
+}
+
+// reading finds what an article shows among the documents there are, and asks for that.
+func reading(q *api.ExportRequest, p *api.Project, all []api.Document) error {
+	if q.Kind != "article" && q.Kind != "all" {
+		return bad("bad-option", "an article is for the exports article and all, not for %s", q.Kind)
+	}
+	if strings.TrimSpace(q.Article) == "" {
+		return bad("bad-option", "%s is made from an article: a text in Markdown", q.Kind)
+	}
+	if len(q.Documents) > 0 {
+		return bad("bad-option", "an article says itself which documents it shows: leave out documents")
+	}
+	a, err := article.Read(q.Article)
+	if err != nil {
+		return bad("bad-article", "%s", err)
+	}
+	find := func(file string) error {
+		for _, d := range all {
+			if article.Named(file, d.ID) {
+				if !slices.Contains(q.Documents, d.ID) {
+					q.Documents = append(q.Documents, d.ID)
+				}
+				return nil
+			}
+		}
+		return bad("bad-article", "the article shows %s, and there is no document called so", file)
+	}
+	files := a.Drawings()
+	if q.Kind == "all" && a.Talk == "" {
+		return bad("bad-article", "the slides, the videos and the card are of a deck: say which one at the top of the article, talk: decks/talk.json. Without one, ask for article")
+	}
+	if a.Talk != "" { // its first slide is the head of the page
+		files = append(files, a.Talk)
+	}
+	for _, f := range files {
+		if err := find(f); err != nil {
+			return err
+		}
+	}
+	p.Title, p.Lang = article.Plain(a.Title), cmp.Or(a.Lang, p.Lang)
+	if q.Kind == "article" && len(q.Documents) == 0 {
+		return bad("bad-article", "the article shows no drawing")
+	}
+	return nil
 }
 
 func (s *Server) exported(r *http.Request) (any, error) {

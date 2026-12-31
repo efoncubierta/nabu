@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/efoncubierta/nabu/api"
+	"github.com/efoncubierta/nabu/internal/article"
 	"github.com/efoncubierta/nabu/internal/engine"
 )
 
@@ -155,6 +156,9 @@ func (s *Server) make(r *http.Request) (any, error) {
 	}
 	if len(q.Words) > 0 && json.Unmarshal(q.Words, &map[string]string{}) != nil {
 		return nil, bad("bad-option", "words is an object of texts")
+	}
+	if a, err := article.Read(q.Article); err == nil && q.Lang == "" { // what is wrong with it is told below
+		q.Lang = a.Lang
 	}
 	look, err := s.lookFor(ctx, q.Style, cmp.Or(q.Lang, "en"), q.Kits)
 	if err != nil {

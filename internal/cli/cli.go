@@ -33,7 +33,8 @@ const help = `nabu: explain things with pictures, step by step, from a scene in 
   nabu check <file>                 what is wrong with a scene; -fix writes back small changes that clear it
   nabu render <file>                a picture; -all for every step, -tall for upright screens, -format outline for words
 
-  nabu make <kind> <file>...        a material, slides or a video from files, without saving anything; -of says which file to make it of
+  nabu make all <article.md>        a page to read with its drawings, and the slides, the videos and the picture to share of its talk
+  nabu make <kind> <file>...        an article, a material, slides, a video or a card from files, without saving anything; -of says which file to make it of
 
   nabu kits                         the kits there are: parts and colours that go on a style, as data
   nabu install <kit>                add one, from a file, an https address or the ones that come with Nabu; -update replaces it
@@ -406,27 +407,30 @@ func (c *command) which(name, style, project string) (api.Which, error) {
 
 func (c *command) scene(path, style string) (json.RawMessage, string, error) {
 	b, err := c.file(path)
-	if err != nil {
-		return nil, "", err
+	if err == nil && style == "" {
+		style, err = styleOf(path)
 	}
-	if style != "" {
-		return b, style, nil
-	}
+	return b, style, err
+}
+
+// styleOf is what the project around a file is drawn in, or nothing.
+func styleOf(path string) (string, error) {
 	folder := "."
 	if path != "-" {
 		folder = filepath.Dir(path)
 	}
-	if folder, err = filepath.Abs(folder); err != nil {
-		return nil, "", err
+	folder, err := filepath.Abs(folder)
+	if err != nil {
+		return "", err
 	}
 	for {
 		var about struct{ Pack string }
 		if p, err := os.ReadFile(filepath.Join(folder, "project.json")); err == nil && json.Unmarshal(p, &about) == nil && about.Pack != "" {
-			return b, filepath.Base(about.Pack), nil
+			return filepath.Base(about.Pack), nil
 		}
 		up := filepath.Dir(folder)
 		if up == folder {
-			return b, "", nil // the server answers with the ones there are
+			return "", nil // the server answers with the ones there are
 		}
 		folder = up
 	}

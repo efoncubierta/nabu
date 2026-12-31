@@ -5,6 +5,7 @@ How to do things that come back. Each one says when to use it, the steps, and ho
 - [Work on Nabu](work-on-nabu.md)
 - [Run a server](run-a-server.md)
 - [Put scenes in a web page](show-a-material.md)
+- [Write an article, and get everything else with it](write-an-article.md)
 - [Change the format of a scene](change-the-format.md)
 - [Make or change a kit](make-a-kit.md)
 - [Add a figure, or a set of figures](make-a-figure.md)

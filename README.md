@@ -6,6 +6,22 @@ Nabu was the Mesopotamian god of scribes.
 
 > **Not released yet.** The name may still change. The licence is [Apache 2.0](LICENSE), and the typefaces have their own: see [NOTICE](NOTICE).
 
+## One idea, in every form
+
+[How far is the Moon?](examples/how-far-is-the-moon) is an article, four drawings and a talk. One command makes everything from them:
+
+```bash
+cd examples/how-far-is-the-moon
+nabu make all article.md -theme dark -subtitles picture -o ~/moon
+```
+
+- **A page to read**, with the drawings in their place. In one of them the reader puts the Moon where they think it is.
+- **Slides**, in one file that opens anywhere.
+- **The video**, wide and tall. The notes of the talk say how long each moment lasts, and are its subtitles.
+- **A picture to share**, with the title.
+
+Change a number in a scene, run it again, and it is right in all of them. [Write your own](docs/runbooks/write-an-article.md).
+
 ## For agents, and for people in a terminal
 
 ```bash

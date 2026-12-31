@@ -12,6 +12,7 @@ import (
 	"strconv"
 
 	"github.com/efoncubierta/nabu/api"
+	"github.com/efoncubierta/nabu/internal/article"
 )
 
 // scenesBeside reads the scenes that a deck shows and that nobody gave, from the files around it: beside it or in a folder
@@ -47,6 +48,40 @@ func (c *command) scenesBeside(path string, deck json.RawMessage, given ...json.
 		}
 	}
 	return out, nil
+}
+
+// article reads a text, and says which files it shows. They are beside it, as it names them.
+func (c *command) article(path string, q *api.FilesRequest) (files []string, err error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, usage{err}
+	}
+	a, err := article.Read(string(b))
+	if err != nil {
+		return nil, usage{fmt.Errorf("%s: %w", path, err)}
+	}
+	q.Article = string(b)
+	if q.Style == "" {
+		if q.Style, err = styleOf(path); err != nil {
+			return nil, err
+		}
+	}
+	for _, name := range append(a.Drawings(), a.Talk) {
+		if name == "" {
+			continue
+		}
+		file := filepath.Join(filepath.Dir(path), filepath.FromSlash(name))
+		if _, err := os.Stat(file); err != nil && filepath.Ext(file) != ".json" {
+			file += ".json"
+		}
+		if _, err := os.Stat(file); err != nil {
+			return nil, usage{fmt.Errorf("%s shows %s, and there is no such file beside it", path, name)}
+		}
+		if !slices.Contains(files, file) {
+			files = append(files, file)
+		}
+	}
+	return files, nil
 }
 
 func idOf(b json.RawMessage) string {

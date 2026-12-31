@@ -31,6 +31,9 @@ var materialPage string
 //go:embed slides.html
 var slidesPage string
 
+//go:embed article.html
+var articlePage string
+
 type Picture struct {
 	Light string `json:"light"`
 	Dark  string `json:"dark"`
@@ -354,7 +357,7 @@ func (x *Exports) video(ctx context.Context, j *job, w Work) error {
 		if len(length.Subtitles) == 0 {
 			return &api.Error{Code: "bad-option", Message: "the deck has no notes, and its subtitles are made of them"}
 		}
-		if err := j.write(filepath.Base(d.ID)+".vtt", subtitles(length.Subtitles, from, to)); err != nil {
+		if err := j.write(filepath.Base(d.ID)+w.Suffix+".vtt", subtitles(length.Subtitles, from, to)); err != nil {
 			return err
 		}
 	}
@@ -370,7 +373,7 @@ func (x *Exports) video(ctx context.Context, j *job, w Work) error {
 		}
 	}
 	x.change(j, func(e *api.Export) { e.All, e.Silent = len(times), voice.silent(length) })
-	_, err = video.Write(ctx, times, painters, video.Options{Out: filepath.Join(j.folder, "files", filepath.Base(d.ID)+".mp4"), Width: int(float64(size.Width)*scale + .5), Height: int(float64(size.Height)*scale + .5), FPS: w.FPS, CRF: 18, Sound: track, Still: length.Still,
+	_, err = video.Write(ctx, times, painters, video.Options{Out: filepath.Join(j.folder, "files", filepath.Base(d.ID)+w.Suffix+".mp4"), Width: int(float64(size.Width)*scale + .5), Height: int(float64(size.Height)*scale + .5), FPS: w.FPS, CRF: 18, Sound: track, Still: length.Still,
 		Done: func(n, _ int) { x.change(j, func(e *api.Export) { e.Done = n }) }})
 	if errors.Is(err, video.ErrNoEncoder) {
 		return &api.Error{Code: "no-ffmpeg", Message: "ffmpeg is not installed on the server, and video needs it"}

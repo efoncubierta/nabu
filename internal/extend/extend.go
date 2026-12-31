@@ -89,6 +89,7 @@ func New() *Set {
 		Kinds: []Kind{{ID: "scene", Title: "Scene", Drawn: true}, {ID: "board", Title: "Board", Drawn: true}, {ID: "deck", Title: "Deck", Uses: []string{"/slides/*/scene"}}},
 		Exports: []Export{
 			{ID: "material", Title: "Material", Of: []string{"scene", "board", "deck"}, Many: true}, {ID: "slides", Title: "Slides", Of: []string{"deck"}}, {ID: "video", Title: "Video", Of: []string{"scene", "board", "deck"}},
+			{ID: "card", Title: "Card", Of: []string{"deck"}}, {ID: "article", Title: "Article", Of: []string{"scene", "board", "deck"}, Many: true}, {ID: "all", Title: "Article, slides, videos and card", Of: []string{"scene", "board", "deck"}, Many: true},
 		},
 	}
 }

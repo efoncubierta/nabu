@@ -213,9 +213,21 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
     page.put(slow, told ? whole : framed(whole, style.letters.say, from, last)); return { from: whole.beats[from - 1].from, to: whole.beats[last]?.from ?? whole.end, steps: whole.beats.map(b => b.from), still: told?.still, subtitles: told?.subtitles };
   }
 
+  /** The first slide of a deck as a picture to share, in the proportions that are usual for one: 1200 by 630. */
+  async function card(d: Doc, theme: string, scenes?: Scenes) {
+    const stage = document.getElementById('stage')!; stage.className = ''; await prepare(theme);
+    const show = talk(scenes).show(strip(d) as any as Deck, true, tall => tall ? 960 : 672), { film, stops } = show.slides[0]; stage.innerHTML = film.frame(film.beats[stops.at(-1)!].rest, false); await document.fonts.ready;
+    return { width: 1280, height: 672, alt: show.title };
+  }
+  /** The drawing of the first slide without its words, for the head of a page that writes them itself. Nothing if that slide isn't filled by a drawing. */
+  function cover(d: Doc): { wide: string; tall: string } | null {
+    const deck = strip(d) as any as Deck, first = deck.slides[0] as any; if (!first?.fill || !first.part) return null;
+    const { film } = decks(style, {}).show({ ...deck, slides: [{ ...first, title: ' ', text: undefined }] }, true, tall => tall ? 720 : 600).slides[0]; const cut = (svg: string, how: string) => svg.replace('<svg ', `<svg preserveAspectRatio="${how} slice" `); return { wide: cut(film.frame(film.end, false), 'xMaxYMid'), tall: cut(film.frame(film.end, true), 'xMidYMax') };
+  }
+
   /** What to keep when a scene is saved. One that breaks the format stays as it is, and its check says why. */
   const finish = (d: Doc) => { try { return misshapen(d).length ? { doc: d, placed: [] } : { doc: settle(d), placed: homeless(d) }; } catch { return { doc: d, placed: [] }; } };
 
   /** `follows` is for a kind of document that somebody else brings, with its own format. */
-  return { check, follows: shape, finish, blocked, film, kind: kindOf, css: () => `${own.css()}\n${css}`, outline, show, describe, schema: (k: Kind) => formats[k], svg: () => page.svgFile() };
+  return { check, follows: shape, finish, blocked, film, card, cover, kind: kindOf, css: () => `${own.css()}\n${css}`, outline, show, describe, schema: (k: Kind) => formats[k], svg: () => page.svgFile() };
 }

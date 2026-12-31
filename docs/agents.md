@@ -89,7 +89,7 @@ Few tools, because an agent pays for every description in every conversation:
 | `render` | The picture itself, or the outline | Built |
 | `read` | The projects, what is in one, or a document. Also the kits and the extensions | Built |
 | `write` | A whole document or kit, or a patch. Answers with the problems left | Built |
-| `export` | A material, slides, a video or what an extension makes, and how it is going | Built |
+| `export` | A material, slides, a video, a card, an article with its drawings, all of these from one article, or what an extension makes, and how it is going | Built |
 
 The MCP version of July 2026 dropped sessions, which suits this: every request names its project, and the server remembers nothing between calls. Schemas and style guides are also MCP resources.
 
