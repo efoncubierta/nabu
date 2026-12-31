@@ -104,7 +104,7 @@ export function player(el: HTMLElement, film: Film, words: Words = WORDS): Contr
   const choose = (want: string | undefined) => {
     const was = chosen, it = want === undefined ? undefined : film.thing?.(want, t), b = beatAt(t);
     chosen = it?.id;
-    if (about) { about.textContent = it ? `: ${it.about}` : words.hint; if (it) { const name = document.createElement('b'); name.textContent = it.name; about.prepend(name); } }
+    if (about) { about.classList.toggle('hint', !it); about.textContent = it ? `: ${it.about}` : words.hint; if (it) { const name = document.createElement('b'); name.textContent = it.name; about.prepend(name); } }
     if (chosen !== undefined) goes?.hold();
     if (chosen !== was) tell('choose', { id: null, ...it, step: b + 1, stepName: BEATS[b].name });
   };

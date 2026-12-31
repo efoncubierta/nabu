@@ -21,6 +21,7 @@ Every material has the player it was made with. One on a page is enough for seve
 | `src` | The folder of the material |
 | `scene` or `deck` | Which one |
 | `step` | Of a scene: where it starts, from 1 |
+| `controls` | Of a scene: `few` is for a drawing in the middle of a text. It has its steps by name, its sliders and what somebody chose, and no button to play and no time |
 | `theme` | `light` or `dark`. Without it, the one of the viewer's computer |
 
 ## With your application

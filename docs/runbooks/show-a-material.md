@@ -6,4 +6,6 @@
 
 Speaker's notes stay out unless you add `-notes`. Anybody with the files can read what is in them.
 
+In the middle of a text, give the scene `controls="few"`: it then has its steps, its sliders and nothing to play. To write the text with Nabu too, see [write an article](write-an-article.md).
+
 **It worked if** the scene plays, and its picture is there with JavaScript turned off.

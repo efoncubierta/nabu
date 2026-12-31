@@ -11,6 +11,11 @@ import { type Material, material } from './material.ts';
 
 export { type About, FORMAT, type Material, type Picture } from './material.ts';
 
+/** For a drawing in a text: its steps by name, its sliders and what somebody chose, and no more than that. One of a single step is only a picture that answers. */
+const FEW = `:host([controls=few]) :is(.reel, .dials, .about) { border-top: 1px solid var(--line); } :host([controls=few]) .about.hint { display: none; } :host([controls=few]) .about { min-height: 0; }
+:host([controls=few]) .reel :is(.play, input, .clock) { display: none; } :host([controls=few]) :is([data-steps="1"], [data-named]) .reel .next { display: none; } :host([controls=few]) :is([data-steps="1"], [data-named]) .reel:not(:has(.move:not([hidden]))) { display: none; }
+:host([controls=few]) .steps { padding-top: 14px; border-top: 1px solid var(--line); } :host([controls=few]) :is(.reel, .steps) button { border: 1px solid var(--muted); border-radius: 8px; } :host([controls=few]) .dials input { accent-color: var(--ink); }`;
+
 const loaded = new Map<string, Promise<Material>>();
 /** Reads a material once, however often it is asked for. src is its folder. */
 export function load(src: string): Promise<Material> {
@@ -43,10 +48,10 @@ abstract class Shown<A> extends Base {
       const m = await load(src), root = this.shadowRoot; if (mine !== this.#turn) return;
       const sheet = document.createElement('style'), box = document.createElement('section'); box.className = `nabu ${this.what}`; box.lang = m.about.lang;
       // The colours of a style are for a whole page. Here they stay inside, so the page can still style the element with its own.
-      sheet.textContent = `:host { display: block; } :host([hidden]) { display: none; } .nabu { background: var(--bg); color: var(--ink); font: 17px/1.5 var(--font-body); } :host(nabu-slides) { position: relative; aspect-ratio: 3 / 2; } .nabu.deck { position: absolute; inset: 0; height: auto; } @media (max-width: 600px) { :host(nabu-slides) { aspect-ratio: 3 / 5; } } .nabu[hidden] { display: none; }\n${m.css.replaceAll(':root', '.nabu')}`;
+      sheet.textContent = `:host { display: block; } :host([hidden]) { display: none; } .nabu { background: var(--bg); color: var(--ink); font: 17px/1.5 var(--font-body); } :host(nabu-slides) { position: relative; aspect-ratio: 3 / 2; } .nabu.deck { position: absolute; inset: 0; height: auto; } @media (max-width: 600px) { :host(nabu-slides) { aspect-ratio: 3 / 5; } } .nabu[hidden] { display: none; }\n${m.css.replaceAll(':root', '.nabu')}\n${FEW}`;
       // It is drawn out of sight first, so a failure leaves the page as it was.
       box.hidden = true; const [slot] = root.querySelectorAll('slot'), old = this.#box; this.#box = box; this.#theme(); root.append(sheet, box);
-      try { const control = await this.make(m, box, id); if (mine !== this.#turn) { sheet.remove(); box.remove(); return; } this.control = control; } catch (e) { sheet.remove(); box.remove(); this.#box = old; throw e; }
+      try { const control = await this.make(m, box, id), all = (control as { steps?(): number }).steps?.(); if (all) box.dataset.steps = String(all); if (box.querySelector('.steps')) box.dataset.named = ''; if (mine !== this.#turn) { sheet.remove(); box.remove(); return; } this.control = control; } catch (e) { sheet.remove(); box.remove(); this.#box = old; throw e; }
       root.replaceChildren(sheet, box); box.hidden = false; slot?.remove(); this.begin(this.control);
       this.dispatchEvent(new CustomEvent('ready'));
     } catch (e) {
@@ -56,7 +61,7 @@ abstract class Shown<A> extends Base {
   }
 }
 
-/** <nabu-scene src="/materials/water" scene="water/the-water-cycle">. It starts at `step`, if there is one. */
+/** <nabu-scene src="/materials/water" scene="water/the-water-cycle">. It starts at `step`, if there is one. With controls="few" it has no more under it than a drawing in a text needs. */
 export class NabuScene extends Shown<Control> {
   protected what = 'scene' as const;
   protected make(m: Material, el: HTMLElement, id: string) { return m.scene(el, id); }
