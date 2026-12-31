@@ -1,0 +1,15 @@
+{
+  "nabu": 1,
+  "id": "globe",
+  "values": { "turn": 0 },
+  "dials": {
+    "turn": { "name": "Turn", "with": "g", "from": -180, "to": 180, "step": 10, "drag": "round", "say": ["Turn the globe."] }
+  },
+  "items": [
+    { "id": "g", "kind": "figure", "figure": "globe", "with": { "turn": "turn", "tilt": 45, "places": [{ "at": [-60, 55], "name": "P" }, { "at": [60, 55], "name": "Q" }], "ways": [{ "from": [-60, 55], "to": [60, 55], "level": true }, { "from": [-60, 55], "to": [60, 55] }], "write": true } }
+  ],
+  "steps": [
+    { "name": "Along the map", "say": ["This way stays as far north all along."], "show": ["g"], "hide": ["g.way2", "g.length2"] },
+    { "name": "The shortest way", "say": ["This one goes nearer to the pole,", "and it is shorter."], "show": ["g.way2", "g.length2"] }
+  ]
+}

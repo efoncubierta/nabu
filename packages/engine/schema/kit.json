@@ -168,6 +168,14 @@
      "description": "What is hot enough to be red, such as the liquid of a thermometer, which children know so. Left out, warm.",
      "type": "string"
     },
+    "land": {
+     "description": "The land of a globe. Left out, second or first: the one that isn't its sea.",
+     "type": "string"
+    },
+    "sea": {
+     "description": "The sea of a globe. Left out, cool.",
+     "type": "string"
+    },
     "second": {
      "description": "What goes with it. Left out, warm or cool: the one that first is not.",
      "type": "string"

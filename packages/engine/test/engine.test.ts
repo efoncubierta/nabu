@@ -9,7 +9,9 @@ import { kit as clean } from '../../../packs/clean/src/kit.js';
 import { connect } from '../src/index.ts';
 import { drags, keyed, nearest as nearestValue } from '../src/dials.ts';
 import { beside, nearest, offer, still } from '../src/slides.ts';
-import { behind, heightAt, look, patches, survey } from '../src/space.ts';
+import { dotsOf } from '../src/over.ts';
+import { night, round } from '../src/globe.ts';
+import { type P3, behind, heightAt, look, patches, survey } from '../src/space.ts';
 
 const board = { ...sketchbook.style.board, dot: ([x, y]: number[], role: string) => `<circle cx="${x}" cy="${y}" r="10" fill="var(--${role})"/>`, bar: (x: number, y: number, w: number, h: number, role: string) => `<rect x="${x}" y="${y}" width="${w}" height="${Math.round(h * 10) / 10}" fill="var(--${role})"/>`, area: (top: number[][], bottom: number[][], role: string) => `<path d="M${[...top, ...[...bottom].reverse()].map(p => p.join(' ')).join('L')}Z" fill="var(--${role})" opacity="0.4"/>` };
 const raw: any = { ...sketchbook, style: { ...sketchbook.style, board }, films: {} }, kit: any = connect({ ...raw, films: {} }, (await loadProject(`${root}/projects/little-science`)).scenes);
@@ -425,6 +427,16 @@ test('a photo lies below everything, says whose it is, and never asks another pl
   for (const source of ['https://example.com/a.jpg', 'data:image/svg+xml;base64,AAAA', 'data:image/png;base64,AA"onload="x', 'data:text/html;base64,AAAA']) says(make({ source }), /needs its picture written out/);
   says(make({ source: `data:image/png;base64,${'A'.repeat(600000)}` }), /too heavy/); says(make({ credit: ' ' }), /whose picture/); says(make({}, { moon: { at: [60, 260], size: [600, 300] }, g: {} }), /proportions/); says(make({}, { g: {} }), /no place in the tall/);
 });
+test('what stands on a photo is seen on any picture, and a photo in a place of another shape is found', () => {
+  const png = (w: number, h: number) => `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]), Buffer.from(new Uint32Array([w, h]).buffer).swap32()]).toString('base64')}`;
+  const jpeg = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0, 100, 0, 200, 3, 0, 0, 0]).toString('base64')}`; assert.deepEqual(dotsOf(jpeg), [200, 100]);
+  const make = (source: string) => ({ id: 'test', alt: 'A test', values: { n: .5 }, steps: [{ name: 'One' }], items: [{ id: 'rock', kind: 'photo', name: 'A rock', about: 'It', at: [300, 200], size: [600, 300], source, credit: 'Photo: us' }, { id: 'word', kind: 'equation', on: 'rock', size: 34, name: 'Word', about: 'It', at: [.2, .4], is: ['Quartz'] }, { id: 'way', kind: 'vector', on: 'rock', role: 'heat', name: 'Way', about: 'It', from: [.32, .36], to: ['n', .1] }], tall: { rock: { at: [60, 260], size: [600, 300] }, word: { on: 'rock', at: [.3, .4] } } }) as any;
+  assert.deepEqual(kit.checkScene(make(png(800, 400))), []); assert.match(kit.checkScene(make(png(800, 600))).join(), /800 by 600 dots in a place of 600 by 300/);
+  const f = kit.sceneFilm(make(png(800, 400))), art = f.frame(f.end, false); assert.ok(art.indexOf('<image') < art.indexOf('<rect x="3'), 'a plate under the words, over the photo'); assert.match(art, /stroke="var\(--bg\)" stroke-width="14"/);
+  // Across and up have the same units: from the left bottom corner, .2 is 120 pixels to the right and .4 is 240 up.
+  assert.match(art, /<rect x="355.4" y="239" /); assert.notEqual(f.frame(f.end, true), art);
+  const own = make(png(800, 400)); own.steps = [{ name: 'One', hide: ['word'] }, { name: 'Two', show: ['word'] }]; assert.deepEqual(kit.checkScene(own), [], 'steps show it as anything else');
+});
 test('a face covers what is behind it, and its label with it', () => {
   const face = (id: string, y: number, more: object = {}) => ({ id, kind: 'face', on: 'room', role: 'water', name: id, about: 'It', label: [id], corners: [[-1, y, 1], [1, y, 1], [1, y, 3], [-1, y, 3]], ...more }), make = (items: object[], turn = 0) => ({ id: 'test', alt: 'A test', values: { n: 1 }, steps: [{ name: 'One' }], items: [{ id: 'room', kind: 'space', name: 'Room', about: 'It', at: [80, 180], size: [600, 480], x: [-2, 2], y: [-2, 2], z: [0, 4], turn, tilt: 0 }, ...items], tall: { room: {} } });
   const labels = (scene: object) => { const f = kit.sceneFilm(scene), art = f.frame(f.end, false); return ['near', 'far'].filter(n => art.includes(`>${n}<`)); }, says = (scene: object, pattern: RegExp) => assert.match(kit.checkScene(scene).join('\n'), pattern);
@@ -433,6 +445,18 @@ test('a face covers what is behind it, and its label with it', () => {
   assert.deepEqual(labels(make([face('near', -1, { clear: true, label: undefined }), face('far', 1)])), ['far'], 'glass covers nothing'); assert.deepEqual(labels(make([face('near', 0)], 90)), [], 'nobody can read a side from its edge');
   says(make([face('near', 0, { corners: [[0, 0, 0], [1, 0, 0]] })]), /three corners or more/); says(make([face('near', 0, { corners: [[0, 0], [1, 0], [1, 1]] })]), /three numbers/); says(make([face('near', 'n * 3' as any)]), /near leaves its space/);
 });
+test('a ball shows only what is in front, and its night is where the light is not', () => {
+  const make = (marks: object[], ball: object = {}, more: object = {}) => ({ id: 'test', alt: 'A test', steps: [{ name: 'One' }], items: [{ id: 'room', kind: 'space', name: 'Room', about: 'It', at: [80, 180], size: [600, 480], x: [-1, 1], y: [-1, 1], z: [-1, 1], turn: 0, tilt: 0, lens: 0, open: true }, { id: 'ball', kind: 'ball', on: 'room', role: 'water', name: 'Ball', about: 'It', at: [0, 0, 0], size: .8, ...ball }, ...marks.map((m, k) => ({ id: `m${k}`, kind: 'mark', on: 'ball', role: 'heat', name: `m${k}`, about: 'It', ...m }))], tall: { room: { at: [60, 260], size: [600, 600] } }, ...more }) as any;
+  const art = (scene: object, pack: any = kit) => { const f = pack.sceneFilm(scene); return f.frame(f.end, false) as string; }, says = (scene: object, pattern: RegExp) => assert.match(kit.checkScene(scene).join('\n'), pattern);
+  // Longitude 0 is at the right along x, and -90 faces the viewer.
+  const both = make([{ at: [-90, 10], label: ['near'] }, { at: [90, 10], label: ['far'] }]); assert.deepEqual(kit.checkScene(both), []); assert.match(art(both), />near</); assert.doesNotMatch(art(both), />far</);
+  assert.match(art(make([{ at: [90, 10], label: ['far'] }], { spin: 180 })), />far</, 'half a turn brings it round');
+  const seen = (s: P3) => { const flat = look([[-1, 1], [-1, 1], [-1, 1]], [0, 0], [310, 310], { turn: 0, tilt: 0, lens: 0 }), b = round({ at: [0, 0, 0], size: 1, lean: 0, spin: 0 }, flat); return night(s, b); }, area = (l: number[][]) => Math.abs(l.reduce((n, [x, y], k) => { const [a, c] = l[(k + 1) % l.length]; return n + x * c - a * y; }, 0) / 2) / (Math.PI * 100 * 100);
+  near2(area(seen([1, 0, 0])), .5); near2(area(seen([0, -1, 0])), 0); near2(area(seen([0, 1, 0])), 1); near2(area(seen([1, -1, 0])), (1 - Math.SQRT1_2) / 2); near2(area(seen([1, 1, 0])), (1 + Math.SQRT1_2) / 2);
+  says(make([{ at: [0, 0], round: [0, 0, 5] }]), /one of round, shape, way or at/); says(make([{ round: [0, 0, 5], on: 'room' }]), /not a ball/); says(make([{ shape: [[0, 0], [1, 1]] }]), /three corners/);
+  const pencilled: any = connect({ ...sketchbook as any, films: {} }, {}); assert.deepEqual(pencilled.checkScene(make([{ way: [[-120, 0], [-60, 30]] }, { round: [-90, 40, 10] }], { sun: [5, 0, 0] })), []);
+});
+const near2 = (a: number, b: number) => assert.ok(Math.abs(a - b) < .01, `${a} is not ${b}`);
 test('the directions of a space keep their names in sight', () => {
   const make = (space: object) => ({ id: 'test', alt: 'A test', values: { turn: 0 }, steps: [{ name: 'One' }], items: [{ id: 'room', kind: 'space', name: 'Room', about: 'It', at: [80, 180], size: [600, 480], x: [0, 4], y: [0, 4], z: [0, 4], tilt: 25, turn: 'turn', labels: ['wide', 'deep', 'tall'], ...space }], tall: { room: {} } });
   const names = (space: object) => { const f = kit.sceneFilm(make(space)); return ['wide', 'deep', 'tall'].filter(n => f.frame(f.end, false).includes(`>${n}<`)); };

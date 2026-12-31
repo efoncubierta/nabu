@@ -40,7 +40,13 @@ const board = {
   plane: c => `<path d="${dPath(c, null, true)}" fill="${v('raised')}" stroke="${v('muted')}" stroke-width="${v('line-edge')}" stroke-linejoin="round"/>`,
   // The lighter, the nearer to the page.
   surface: (cells, role) => cells.map(({ at, light, high }) => { const c = `color-mix(in srgb,color-mix(in srgb,${v(role)} ${Math.round(30 + 70 * clamp(high))}%,${v('raised')}),${v('outline')} ${Math.round(38 * (1 - clamp(light)))}%)`; return `<path d="${dPath(at, null, true)}" fill="${c}" stroke="${c}" stroke-width="1"/>`; }).join(''),
-  face: (c, light, role, clear) => `<path d="${dPath(c, null, true)}" fill="color-mix(in srgb,${v(role)} ${Math.round(100 - 45 * (1 - clamp(light)))}%,#20242e)"${clear ? ' fill-opacity="0.22"' : ''} stroke="${v('outline')}" stroke-width="${v('line-edge')}" stroke-linejoin="round"/>`,
+  face: (c, light, role, clear, smooth) => `<path d="${dPath(c, null, true)}" fill="color-mix(in srgb,${v(role)} ${Math.round(100 - 45 * (1 - clamp(light)))}%,#20242e)"${clear ? ' fill-opacity="0.22"' : ''} stroke="${smooth ? clear ? 'none' : `color-mix(in srgb,${v(role)} ${Math.round(100 - 45 * (1 - clamp(light)))}%,#20242e)` : v('outline')}" stroke-width="${smooth ? 1 : v('line-edge')}" stroke-linejoin="round"/>`,
+  globe(what, points, role, [x, y], r, lit) {
+    // Without a light of its own, it is darker at the far side from the lamp, as solids are.
+    const ring = (cx, cy, q) => `M${f1(cx - q)} ${f1(cy)}a${f1(q)} ${f1(q)} 0 1 0 ${f1(2 * q)} 0a${f1(q)} ${f1(q)} 0 1 0 ${f1(-2 * q)} 0z`;
+    if (what !== 'ball') return `<path d="${dPath(points, null, true)}" fill="${what === 'night' ? '#141824' : v(role)}"${what === 'night' ? ' opacity="0.62"' : ''}/>`;
+    return `<path d="${ring(x, y, r)}" fill="${v(role)}"/>${lit ? [.95, .85, .72].map(k => `<path d="${ring(x, y, r)}${ring(x - (1 - k) * r * .65, y - (1 - k) * r * .65, r * k)}" fill="#20242e" fill-rule="evenodd" opacity="0.13"/>`).join('') : ''}<path d="${ring(x, y, r)}" fill="none" stroke="${v('outline')}" stroke-width="${v('line-edge')}"/>`;
+  },
   ball: ([x, y], r, role) => disc([x, y], r, role, 'line-edge') + `<circle cx="${f1(x - r * .3)}" cy="${f1(y - r * .3)}" r="${f1(r * .22)}" fill="${v('bg')}"/>`,
   bar: (x, y, w, h, role) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${v(role)}" stroke="${v('outline')}" stroke-width="${v('line-edge')}" stroke-linejoin="round"/>`,
   area: (top, bottom, role, dark) => `<path d="${dPath([...top, ...[...bottom].reverse()], null, true)}" fill="${dark ? `color-mix(in srgb,${v(role)} 25%,#20242e)` : v(role)}" opacity="${dark ? .85 : .6}"/>`,
@@ -80,7 +86,7 @@ const slides = {
 
 /** @type {import('nabu/engine/style.ts').Style} */
 const style = {
-  parts: PARTS, own, arrow, motion: MOTION, views: { flat }, board, slides, roles: ['hot', 'glow'], nature: { warm: 'choice', cool: 'main', hot: 'hot', glow: 'glow' },
+  parts: PARTS, own, arrow, motion: MOTION, views: { flat }, board, slides, roles: ['hot', 'glow'], nature: { warm: 'choice', cool: 'main', hot: 'hot', glow: 'glow', land: 'done' },
   arrows: { flows: { name: 'goes to', room: 16 }, answers: { name: 'answers', room: 16 }, needs: { name: 'needs', room: 16 }, becomes: { name: 'becomes', room: 20 } },
   boundary: (c, depth = 0) => { const xs = c.map(p => p[0]), ys = c.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys); return panel(x, y, Math.max(...xs) - x, Math.max(...ys) - y, depth % 2 ? 'bg' : 'raised', 'muted'); },
   // The same as the parts do. What is wide opens a little less, so that it doesn't rush.

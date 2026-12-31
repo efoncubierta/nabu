@@ -286,6 +286,64 @@
    ],
    "type": "object"
   },
+  "Ball": {
+   "additionalProperties": false,
+   "description": "A round ball in a space, such as the Earth. What is drawn on it are items of kind mark.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "at": {
+     "$ref": "#/definitions/Spot"
+    },
+    "choosable": {
+     "description": "For a page that asks which of these: true marks what a viewer may choose, with a click, a tap, Enter or Space, and it reports with the same choose event as a part of a scene. Once any item says it, only those items can be chosen. If none does, all of them can.",
+     "type": "boolean"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "ball",
+     "type": "string"
+    },
+    "lean": {
+     "$ref": "#/definitions/Num",
+     "description": "Degrees that its axis leans to the right, along x. Left out, it is upright."
+    },
+    "name": {
+     "type": "string"
+    },
+    "on": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "size": {
+     "$ref": "#/definitions/Num"
+    },
+    "spin": {
+     "$ref": "#/definitions/Num",
+     "description": "Degrees that it has turned round its axis, towards the east."
+    },
+    "sun": {
+     "$ref": "#/definitions/Spot",
+     "description": "The place that light comes from. The other half of the ball is then dark, with what is on it."
+    }
+   },
+   "required": [
+    "about",
+    "at",
+    "id",
+    "kind",
+    "name",
+    "on",
+    "role",
+    "size"
+   ],
+   "type": "object"
+  },
   "Bars": {
    "additionalProperties": false,
    "description": "One bar for each name, at 1, 2, 3 along the x axis.",
@@ -715,7 +773,7 @@
      "type": "string"
     },
     "on": {
-     "description": "The axes it stands on, so that it can follow a value. Left out, it is on the page.",
+     "description": "The axes it stands on, so that it can follow a value, or a photo. Left out, it is on the page.",
      "type": "string"
     },
     "size": {
@@ -787,6 +845,9 @@
     },
     "role": {
      "type": "string"
+    },
+    "smooth": {
+     "type": "boolean"
     }
    },
    "required": [
@@ -953,6 +1014,12 @@
      "$ref": "#/definitions/Face"
     },
     {
+     "$ref": "#/definitions/Ball"
+    },
+    {
+     "$ref": "#/definitions/Mark"
+    },
+    {
      "$ref": "#/definitions/Curve"
     },
     {
@@ -1101,6 +1168,146 @@
     "from",
     "to",
     "seconds"
+   ],
+   "type": "object"
+  },
+  "Mark": {
+   "additionalProperties": false,
+   "description": "Something drawn on a ball, by longitude and latitude in degrees: east and north are more than 0. Write one of round, shape, way or at. What is behind isn't drawn.",
+   "properties": {
+    "about": {
+     "type": "string"
+    },
+    "at": {
+     "description": "A point.",
+     "items": [
+      {
+       "$ref": "#/definitions/Num",
+       "title": "lon"
+      },
+      {
+       "$ref": "#/definitions/Num",
+       "title": "lat"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "For a page that asks which of these: true marks what a viewer may choose, with a click, a tap, Enter or Space, and it reports with the same choose event as a part of a scene. Once any item says it, only those items can be chosen. If none does, all of them can.",
+     "type": "boolean"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "mark",
+     "type": "string"
+    },
+    "label": {
+     "$ref": "#/definitions/Maths",
+     "description": "Beside a point, or at the end of a way."
+    },
+    "level": {
+     "description": "With way: along the map and not the shortest, so that a circle of latitude is level.",
+     "type": "boolean"
+    },
+    "name": {
+     "type": "string"
+    },
+    "nudge": {
+     "description": "Across and down, in pixels.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "on": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "round": {
+     "description": "A round patch: its middle, and how many degrees it reaches from there. All that reach as far have the same area.",
+     "items": [
+      {
+       "$ref": "#/definitions/Num",
+       "title": "lon"
+      },
+      {
+       "$ref": "#/definitions/Num",
+       "title": "lat"
+      },
+      {
+       "$ref": "#/definitions/Num",
+       "title": "wide"
+      }
+     ],
+     "maxItems": 3,
+     "minItems": 3,
+     "type": "array"
+    },
+    "shape": {
+     "description": "A shape with colour, such as an island: its corners in order. It reaches less than 90 degrees from its middle: make a larger one of several.",
+     "items": {
+      "items": [
+       {
+        "title": "lon",
+        "type": "number"
+       },
+       {
+        "title": "lat",
+        "type": "number"
+       }
+      ],
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+     },
+     "type": "array"
+    },
+    "thin": {
+     "description": "One dark, narrow line, without its colour. With way.",
+     "type": "boolean"
+    },
+    "way": {
+     "description": "A line from each place to the next, by the shortest way over the ball.",
+     "items": {
+      "items": [
+       {
+        "$ref": "#/definitions/Num",
+        "title": "lon"
+       },
+       {
+        "$ref": "#/definitions/Num",
+        "title": "lat"
+       }
+      ],
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "about",
+    "id",
+    "kind",
+    "name",
+    "on",
+    "role"
    ],
    "type": "object"
   },
@@ -1383,7 +1590,7 @@
   },
   "Photo": {
    "additionalProperties": false,
-   "description": "A photograph, or any picture made of dots, below everything else on the board. Axes in the same place let lines, circles and dots point at what it shows.",
+   "description": "A photograph, or any picture made of dots, below everything else on the board. Words, arrows, lines, circles and dots can stand on it, with its id as their `on`: from 0 to 1 across, and up in the same units, so up to 0.75 for a photo of 4 by 3. They get an edge in the colour of the page, so that they are seen on any picture.",
    "properties": {
     "about": {
      "type": "string"

@@ -1,0 +1,16 @@
+{
+  "nabu": 1,
+  "id": "seasons",
+  "values": { "month": 6 },
+  "dials": {
+    "month": { "name": "Month", "with": "near", "from": 1, "to": 12, "step": 1, "say": ["Another month, another light."] }
+  },
+  "items": [
+    { "id": "way", "kind": "figure", "figure": "seasons", "with": { "month": "month" } },
+    { "id": "near", "kind": "figure", "figure": "seasons", "with": { "month": "month", "seen": "near", "write": true } }
+  ],
+  "steps": [
+    { "name": "June", "say": ["The northern half leans towards the Sun.", "Its days are long."], "show": ["way", "near"] },
+    { "name": "December", "say": ["The axis still leans the same way.", "Now the south has long days."], "set": { "month": 12 } }
+  ]
+}

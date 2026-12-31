@@ -37,3 +37,10 @@
   - `"hide": ["g.plate"]` leaves the things where they are without their plates, for a step that puts them in.
   - Its pieces are `g.group2.thing3`, `g.left1` and `g.value`, or `g.thing5` where they are shared out.
   - `"tells": "look"` says how many groups there are, how many in each and how many are left over, and `"value"` how many in all.
+- `solid-shape`: `{ "id": "s", "kind": "figure", "figure": "solid-shape", "with": { "shape": "cuboid", "long": 4, "wide": 3, "high": 2, "turn": "t" } }`. `shape` is `cube`, `cuboid`, `prism`, `pyramid`, `cylinder`, `cone` or `sphere`. A prism and a pyramid have `sides`, from 3 to 8. A cube and a sphere have only `long`, and round ones and those with `sides` have `wide` and `high`.
+  - To let viewers turn it: `"values": { "t": 30 }, "dials": { "t": { "name": "Turn", "with": "s", "from": 0, "to": 360, "step": 15, "drag": "round", "say": ["Turn it."] } }`. `tilt` is from how high it is seen: 0 from the side, 90 from above.
+  - `"glass": 1` shows the sides behind. `"mark": "edges"`, `"vertices"` or `"both"` gives them colour, and `"numbers": true` numbers the faces, to count them. For one that a step makes glass, `glass` is a value from 0 to 1.
+  - `"cubes": "n"` puts that many cubes of 1 in a cuboid of up to 125: the row in front, the rows behind it, and then the next layer. `true` fills it. `"layers": true` gives every other layer another colour.
+  - `"write": true` writes length, width and height beside it, wherever it turns, and `"unit": "cm"` goes after them.
+  - Its pieces are `s.face1`, `s.edge1`, `s.vertex1`, `s.cube1`, `s.box` and `s.size`.
+  - `"tells": "look"` says which solid it is and its sizes, and `"value"` how many faces, edges and vertices it has. It never says how many cubes fill it: with `cubes` it says how many there are, so for an exercise write `"cubes": true`, or `"hush": ["cubes"]`.

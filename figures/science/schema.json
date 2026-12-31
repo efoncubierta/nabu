@@ -269,6 +269,222 @@
    ],
    "type": "object"
   },
+  "GlobeItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "globe",
+     "type": "string"
+    },
+    "hush": {
+     "description": "Names of its values that it doesn't tell, such as \"each\", where a page asks for one of them. Nothing in the picture changes.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/GlobeValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
+  "GlobeValues": {
+   "additionalProperties": false,
+   "properties": {
+    "land": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "items": {
+        "$ref": "#/definitions/Part"
+       },
+       "type": "array"
+      }
+     ],
+     "description": "The land, in a few straight pieces: to tell one continent from another, and not to measure a coast. true is all of it, and a list only some, such as [\"africa\", \"greenland\"]. Left out, all of it. false is a globe without land."
+    },
+    "lines": {
+     "description": "Lines of latitude and longitude, 30 degrees apart. Left out, only the equator.",
+     "type": "boolean"
+    },
+    "patches": {
+     "description": "Round patches, to compare sizes: those that are as wide have the same area wherever they are. wide is how many degrees each reaches from its middle, and 10 of those are 1,100 km.",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "at": {
+        "items": [
+         {
+          "title": "lon",
+          "type": "number"
+         },
+         {
+          "title": "lat",
+          "type": "number"
+         }
+        ],
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+       },
+       "wide": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "at",
+       "wide"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "places": {
+     "description": "Points with a short name, such as a city.",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "at": {
+        "items": [
+         {
+          "title": "lon",
+          "type": "number"
+         },
+         {
+          "title": "lat",
+          "type": "number"
+         }
+        ],
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "at",
+       "name"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "tilt": {
+     "$ref": "#/definitions/Num",
+     "description": "From how far north it is seen, in degrees: 0 is from over the equator, and 90 from over the North Pole. Left out, 20."
+    },
+    "turn": {
+     "$ref": "#/definitions/Num",
+     "description": "How many degrees it has turned, towards the east. At 0 the meridian of Greenwich faces the viewer, and at 90 America does. Give it a slider with \"drag\": \"round\", so that a viewer turns it."
+    },
+    "ways": {
+     "description": "Ways from one place to another: the shortest one over the globe, or with \"level\": true one that keeps the same latitude all the way, for two places at the same latitude. They are the pieces way1, way2.",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "from": {
+        "items": [
+         {
+          "title": "lon",
+          "type": "number"
+         },
+         {
+          "title": "lat",
+          "type": "number"
+         }
+        ],
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+       },
+       "level": {
+        "type": "boolean"
+       },
+       "to": {
+        "items": [
+         {
+          "title": "lon",
+          "type": "number"
+         },
+         {
+          "title": "lat",
+          "type": "number"
+         }
+        ],
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+       }
+      },
+      "required": [
+       "from",
+       "to"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "write": {
+     "description": "Writes how long each way is, below the globe. The pieces are length1, length2.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
   "HeatItem": {
    "additionalProperties": false,
    "properties": {
@@ -400,6 +616,12 @@
     },
     {
      "$ref": "#/definitions/HeatItem"
+    },
+    {
+     "$ref": "#/definitions/GlobeItem"
+    },
+    {
+     "$ref": "#/definitions/SeasonsItem"
     }
    ],
    "description": "How each one is written in a board. npm run schemas makes schema.json from this."
@@ -522,6 +744,119 @@
     "number",
     "string"
    ]
+  },
+  "Part": {
+   "enum": [
+    "africa",
+    "antarctica",
+    "asia",
+    "australia",
+    "europe",
+    "greenland",
+    "northamerica",
+    "southamerica",
+    "islands"
+   ],
+   "type": "string"
+  },
+  "SeasonsItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "seasons",
+     "type": "string"
+    },
+    "hush": {
+     "description": "Names of its values that it doesn't tell, such as \"each\", where a page asks for one of them. Nothing in the picture changes.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/SeasonsValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
+  "SeasonsValues": {
+   "additionalProperties": false,
+   "properties": {
+    "ask": {
+     "$ref": "#/definitions/Num",
+     "description": "1 keeps the hours of light to itself, with a question mark in their place. A step sets it to 0 to show them."
+    },
+    "latitude": {
+     "$ref": "#/definitions/Num",
+     "description": "Two circles of latitude, as far north as south of the equator, in degrees. Left out, 40."
+    },
+    "month": {
+     "$ref": "#/definitions/Num",
+     "description": "Which month, from 1 to 12, always about its day 21: 3 and 9 are the equinoxes, and 6 and 12 the solstices. A sum or a slider moves the Earth along. Left out, 6."
+    },
+    "seen": {
+     "description": "The whole way round the Sun, or near the Earth, which is large and lit from where the Sun is in that month. They look from the same side, so two figures with the same month go together. Left out, orbit.",
+     "enum": [
+      "orbit",
+      "near"
+     ],
+     "type": "string"
+    },
+    "write": {
+     "description": "Writes the date, and near the Earth how many hours of light a day has at both latitudes.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
   },
   "Shadow": {
    "additionalProperties": false,

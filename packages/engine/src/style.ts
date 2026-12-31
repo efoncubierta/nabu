@@ -34,8 +34,10 @@ export interface Board {
   plane(corners: P[]): string;
   /** A curved surface in a space, as cells in the order they have to be drawn. */
   surface(cells: Patch[], role: string): string;
-  /** One flat side of a solid in a space, and how much light falls on it, from 0 to 1. clear is for glass. Without this, a style can't draw solids. */
-  face?(corners: P[], light: number, role: string, clear: boolean): string;
+  /** One flat side of a solid in a space, and how much light falls on it, from 0 to 1. clear is for glass, and smooth for a piece of a curved side, which has no line round it. Without this, a style can't draw solids. */
+  face?(corners: P[], light: number, role: string, clear: boolean, smooth?: boolean): string;
+  /** A round ball in a space, such as the Earth: 'ball' is the ball itself, lit if nothing else says where the light comes from, 'shape' a flat colour on it, such as land, and 'night' the shadow over its dark half. at and r are of the whole ball. Without this, a style can't draw balls. */
+  globe?(what: 'ball' | 'shape' | 'night', points: P[], role: string, at: P, r: number, lit?: boolean): string;
   /** A point in a space. The nearer it is, the larger r. */
   ball(at: P, r: number, role: string): string;
   /** Fraction bars, brackets and roots, at a size of text. */
@@ -104,6 +106,8 @@ export interface Nature {
   /** Water and a clear sky. */ cool?: string;
   /** What is hot enough to be red, such as the liquid of a thermometer, which children know so. Left out, warm. */ hot?: string;
   /** What gives light itself, such as the Sun or a lamp: a yellow that nobody takes for anything else. Left out, warm. */ glow?: string;
+  /** The land of a globe. Left out, second or first: the one that isn't its sea. */ land?: string;
+  /** The sea of a globe. Left out, cool. */ sea?: string;
 }
 export interface Style {
   /** Every part: its name, its colour role and when to use it. A role needs the tokens role, on-role and role-text. */

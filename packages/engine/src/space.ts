@@ -9,6 +9,8 @@ export interface Sight {
 export interface Lens {
   /** Where a point lands on the page, how much bigger it looks there, and how far away it is: negative is near. */
   see(p: P3): { at: P; k: number; far: number };
+  /** How many pixels a unit is in the middle of the space. */ unit: number;
+  /** A direction as the viewer has it: to the right, up, and away from them. */ facing(d: P3): P3;
   /** How far away a place on the floor is, whatever stands on it. */
   deep(x: number, y: number): number;
   /** The way from a point to the eye, one unit long. */
@@ -29,6 +31,8 @@ export function look(range: [P, P, P], [x, y]: P, [w, h]: P, { turn, tilt, lens 
       const up = Z * Math.cos(e) + deep * Math.sin(e), far = deep * Math.cos(e) - Z * Math.sin(e), k = 1 / (1 + far * lens);
       return { at: [x + w / 2 + side * R * k, y + h / 2 - up * R * k], k, far };
     },
+    unit: R / half,
+    facing([x, y, z]) { const d = Math.hypot(x, y, z) || 1, deep = x * Math.sin(a) + y * Math.cos(a); return [(x * Math.cos(a) - y * Math.sin(a)) / d, (z * Math.cos(e) + deep * Math.sin(e)) / d, (deep * Math.cos(e) - z * Math.sin(e)) / d]; },
     deep: (x, y) => ((x - mid[0]) * Math.sin(a) + (y - mid[1]) * Math.cos(a)) / half,
     toward(p) {
       // The eye is 1 / lens away. Without a lens it is infinitely far, and the way is the same from everywhere.

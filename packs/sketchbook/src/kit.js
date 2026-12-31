@@ -47,7 +47,11 @@ const board = {
   plane: c => `<path d="${dPath(c, null, true)}" fill="${v('raised')}"/>` + crayon([...c, c[0]], 'plane', 'ink', v('line-edge'), .8),
   // Coloured in, with pencil where the light doesn't reach.
   surface: (cells, role) => cells.map(({ at, light, high }) => { const c = `color-mix(in srgb,${v(role)} ${Math.round(18 + 60 * clamp(high))}%,${v('raised')})`, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return `<path d="${dPath(at, null, true)}" fill="${c}" stroke="${c}" stroke-width="1.2"/>` + (light < .62 ? `<path d="${dPath([mid(at[0], at[1]), mid(at[2], at[3])])}${light < .45 ? dPath([at[0], at[3]]) : ''}" fill="none" stroke="${v('outline')}" stroke-width="1.1" opacity="0.45"/>` : ''); }).join(''),
-  face: (c, light, role, clear) => `<path d="${dPath(c, null, true)}" fill="color-mix(in srgb,${v(role)} ${Math.round(100 - 45 * (1 - clamp(light)))}%,#20242e)"${clear ? ' fill-opacity="0.22"' : ''}/>` + crayon([...c, c[0]], 'face', 'outline', v('line-edge'), .8),
+  face: (c, light, role, clear, smooth) => `<path d="${dPath(c, null, true)}" fill="color-mix(in srgb,${v(role)} ${Math.round(100 - 45 * (1 - clamp(light)))}%,#20242e)"${clear ? ' fill-opacity="0.22"' : ''}/>` + (smooth ? '' : crayon([...c, c[0]], 'face', 'outline', v('line-edge'), .8)),
+  globe(what, points, role, [x, y], r, lit) {
+    const round = (k, from, to) => Array.from({ length: 41 }, (_, i) => { const a = from + (to - from) * i / 40; return [x + r * k * Math.cos(a), y + r * k * Math.sin(a)]; });
+    return what === 'ball' ? `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="${v(role)}"/>` + (lit ? crayon(round(.86, -.3, 1.8), 'shade', 'outline', f1(r * .08), .35) : '') + crayon(round(1, 0, 2 * Math.PI), 'globe', 'outline', v('line-main'), 1) : `<path d="${dPath(points, null, true)}" fill="${what === 'night' ? '#141824' : v(role)}"${what === 'night' ? ' opacity="0.6"' : ''}/>`;
+  },
   ball([x, y], r, role) {
     const round = (k, from, to) => Array.from({ length: 25 }, (_, i) => { const a = from + (to - from) * i / 24; return [x + k * r * Math.cos(a), y + k * r * Math.sin(a)]; });
     return `<circle cx="${f1(x + 1.5)}" cy="${f1(y + 1)}" r="${f1(r)}" fill="${v(role)}"/>` + crayon(round(1, 0, 2 * Math.PI), 'ball', 'outline', v('line-main'), 1) + crayon(round(.55, 3.3, 4.6), 'shine', 'raised', f1(r * .2), .4);
@@ -107,7 +111,7 @@ const slides = {
 
 /** @type {import('nabu/engine/style.ts').Style} */
 const style = {
-  parts: PARTS, own, arrow, motion: MOTION, views: { paper }, board, slides, roles: ['hot'], nature: { warm: 'heat', cool: 'water', hot: 'hot' },
+  parts: PARTS, own, arrow, motion: MOTION, views: { paper }, board, slides, roles: ['hot'], nature: { warm: 'heat', cool: 'water', hot: 'hot', land: 'life' },
   levels: { sun: 0, cloud: 0, rain: 0, mountain: 1, tree: 1, child: 1, river: 1, sea: 1, soil: 2 },
   arrows: { warms: { name: 'warms', room: 22 }, rises: { name: 'floats up', room: 20, goes: 'up' }, falls: { name: 'falls', room: 18, goes: 'down' }, flows: { name: 'flows', room: 20 } },
   boundary: (c, depth = 0) => `<path d="${dPath(hand([...c, c[0]], 'boundary', 2), null, true)}" fill="${v(depth % 2 ? 'bg' : 'raised')}" stroke="${v('ink')}" stroke-width="${v('line-edge')}" stroke-dasharray="14 9" stroke-linecap="round"/>`,
