@@ -205,7 +205,12 @@ func (c *Chrome) call(ctx context.Context, session, method string, params any, o
 	}
 	if err == nil {
 		c.waiting[id] = waiter{ch, session}
-		_, err = c.to.Write(append(body, 0))
+		if _, gone := c.to.Write(append(body, 0)); gone != nil { // it closed before it was asked
+			delete(c.waiting, id)
+			c.mu.Unlock()
+			time.Sleep(50 * time.Millisecond) // for its last words
+			return c.said.why()
+		}
 	}
 	c.mu.Unlock()
 	if err != nil {
@@ -215,6 +220,9 @@ func (c *Chrome) call(ctx context.Context, session, method string, params any, o
 	case <-ctx.Done():
 		return context.Cause(ctx)
 	case r := <-ch:
+		if errors.Is(r.Err, ErrClosed) { // whatever was asked, that is not why
+			return r.Err
+		}
 		if r.Err != nil {
 			return fmt.Errorf("%s: %w", method, r.Err)
 		}

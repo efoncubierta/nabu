@@ -8,6 +8,8 @@ import { root } from './lib.ts';
 import { findings } from './goes-out.ts';
 
 export const TARGETS = ['darwin/arm64', 'darwin/amd64', 'linux/arm64', 'linux/amd64'];
+/** Nobody's name, and nothing that only a Mac understands, in the file: it goes out too. */
+export const PLAIN = process.platform === 'darwin' ? ['--no-xattrs', '--no-mac-metadata', '--uid', '0', '--gid', '0', '--uname', '', '--gname', ''] : ['--no-xattrs', '--owner=0', '--group=0', '--numeric-owner'];
 const run = (program: string, args: string[], more: object = {}) => execFileSync(program, args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, ...more });
 
 /** What each module that goes into the programs is, with its licence as it is written there. */
@@ -53,7 +55,7 @@ if (import.meta.main) {
     run('go', ['build', '-trimpath', `-ldflags=-s -w -X main.version=${version}`, '-o', `${at}/`, './cmd/nabu', './cmd/nabu-server'], { env: { ...process.env, GOOS, GOARCH, CGO_ENABLED: '0' }, stdio: 'inherit' });
     for (const f of ['LICENSE', 'NOTICE', 'README.md', 'CHANGELOG.md']) cpSync(join(root, f), join(at, f)); writeFileSync(join(at, 'LICENCES.txt'), licences(all));
     for (const p of ['clean', 'sketchbook']) cpSync(join(root, 'packs', p, 'fonts/OFL.txt'), join(at, `OFL-${p}.txt`));
-    run('tar', ['-czf', join(out, file), '-C', join(out, 'work'), 'nabu'], { env: { ...process.env, COPYFILE_DISABLE: '1' } }); say(`  ${file}  ${(readFileSync(join(out, file)).length / 1e6).toFixed(1)} MB`);
+    run('tar', [...PLAIN, '-czf', join(out, file), '-C', join(out, 'work'), 'nabu'], { env: { ...process.env, COPYFILE_DISABLE: '1' } }); say(`  ${file}  ${(readFileSync(join(out, file)).length / 1e6).toFixed(1)} MB`);
   }
   rmSync(join(out, 'work'), { recursive: true });
   writeFileSync(join(out, 'install.sh'), readFileSync(join(root, 'tools/install.sh'), 'utf8').replaceAll('@VERSION@', version).replaceAll('@FROM@', from)); chmodSync(join(out, 'install.sh'), 0o755);
