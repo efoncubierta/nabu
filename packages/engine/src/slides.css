@@ -8,7 +8,7 @@
 .deck .over { position: relative; }
 .deck .about { position: absolute; inset: auto 0 0; padding: 12px 24px; min-height: 0; background: var(--raised); border-top: 2px solid var(--ink); }
 .deck .about[hidden] { display: none; }
-.deck .bar, .speaker .bar { display: flex; align-items: center; gap: 8px; min-height: 68px; padding: 10px 24px; border-top: 2px solid var(--ink); background: var(--bg); }
+.deck .bar, .speaker .bar { box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: 68px; padding: 10px 24px; border-top: 2px solid var(--ink); background: var(--bg); }
 .bar button, .bar select { font: 600 16px var(--font-body); min-height: 44px; padding: 0 16px; background: var(--raised); color: var(--ink); border: 2px solid var(--ink); border-radius: 0; cursor: pointer; white-space: nowrap; }
 .bar select { min-width: 0; flex: 0 1 26em; text-overflow: ellipsis; }
 .bar button:hover:enabled { background: var(--ink); color: var(--bg); }

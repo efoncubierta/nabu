@@ -47,3 +47,4 @@ A decision is never rewritten when it changes. The new one says which it replace
 | [0039](0039-slides-that-fill.md) | A few words and one drawing can fill a slide | Accepted |
 | [0040](0040-one-idea-in-every-form.md) | An article in Markdown, and one command for every form of an idea | Accepted |
 | [0041](0041-the-first-release.md) | Two programs, one line to install them, and a talk to begin with | Accepted |
+| [0042](0042-a-frame-that-hugs-its-drawing.md) | A kit can have frames that hug what is drawn | Accepted |

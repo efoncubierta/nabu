@@ -286,7 +286,7 @@ export function decks(style: Style, films: Record<string, Film>) {
     const wrong = findings(d).filter(f => !anyway || !f.fits).map(f => f.message); if (wrong.length) throw new Error(`Deck ${d.id}: ${wrong.join('; ')}`);
     const seen: Record<string, number> = {};
     return { id: d.id, title: d.title, slides: d.slides.map((s, n): Slide => {
-      const own = 'scene' in s ? films[s.scene] : wordFilm(s, seen[s.layout] = (seen[s.layout] ?? 0) + 1, d.pictures ?? {}, d.sign, d.background, high && grows(s) ? high : undefined), film = 'scene' in s && s.fill ? filled(own, { ...outside(s, s.from ?? 1, s.to ?? own.beats.length, played), high }) : high && ('scene' in s || !grows(s)) ? laid(own, high) : own;
+      const own = 'scene' in s ? films[s.scene].slide ?? films[s.scene] : wordFilm(s, seen[s.layout] = (seen[s.layout] ?? 0) + 1, d.pictures ?? {}, d.sign, d.background, high && grows(s) ? high : undefined), film = 'scene' in s && s.fill ? filled(own, { ...outside(s, s.from ?? 1, s.to ?? own.beats.length, played), high }) : high && ('scene' in s || !grows(s)) ? laid(own, high) : own;
       const from = 'scene' in s ? s.from ?? 1 : 1, to = 'scene' in s ? s.to ?? film.beats.length : film.beats.length, stops = Array.from({ length: to - from + 1 }, (_, i) => from - 1 + i);
       const how = s.change ?? d.change ?? 'cut';
       return { film, stops, ...(n && how !== 'cut' ? { change: { how, time: style.motion.change } } : {}), name: 'scene' in s ? s.fill && s.title || (film.beats[from - 1].say ?? []).join(' ') || film.beats[from - 1].name || s.scene : called(s, d.pictures ?? {}), notes: stops.map((_, i) => (Array.isArray(s.notes) ? s.notes[i] : s.notes) ?? '') };

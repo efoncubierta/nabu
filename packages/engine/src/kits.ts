@@ -102,6 +102,8 @@ export interface OwnKit {
   colours?: Record<string, OwnColour>;
   /** Which colours are for what in figures and other drawings that choose none. first is the one they are drawn with, and second goes with it, such as the long hand of a clock. warm, cool, hot and glow are light, water, what is red with heat and what gives light itself. What is left out stays as the style has it. */
   nature?: Nature;
+  /** fit makes the frame of every drawing hug what is drawn: it grows as far as its words allow, and paper that is left over goes. The frame is the same in all the steps. Left out, a frame always has the same height, and the drawing the size it was written in. */
+  frame?: 'fit';
   /** Parts by id. One with the id of a part of the style takes its place. */
   parts?: Record<string, OwnPart>;
   /** Backgrounds by id, for any view. One with the id of a background of the style takes its place. */
@@ -213,7 +215,7 @@ function papered(view: View, own: Record<string, OwnBackground>): View {
  */
 export function join(kits: OwnKit[]): OwnKit | undefined {
   if (kits.length < 2) return kits[0];
-  const out = { id: kits.map(k => k.id).join('-'), title: kits.map(k => k.title).join(', '), about: kits.map(k => k.about).join(' '), base: kits[0].base, lang: kits[0].lang, sections: {} as Record<string, Section>, colours: {} as Record<string, OwnColour>, parts: {} as Record<string, OwnPart>, backgrounds: {} as Record<string, OwnBackground>, words: {} as Record<string, Translation>, nature: undefined as Nature | undefined } satisfies OwnKit;
+  const out = { id: kits.map(k => k.id).join('-'), title: kits.map(k => k.title).join(', '), about: kits.map(k => k.about).join(' '), base: kits[0].base, lang: kits[0].lang, sections: {} as Record<string, Section>, colours: {} as Record<string, OwnColour>, parts: {} as Record<string, OwnPart>, backgrounds: {} as Record<string, OwnBackground>, words: {} as Record<string, Translation>, nature: undefined as Nature | undefined, frame: undefined as OwnKit['frame'] } satisfies OwnKit;
   const langs = [...new Set(kits.flatMap(k => Object.keys(k.words ?? {})))];
   for (const k of kits) {
     const names = (all: object, taken: object) => { const to = new Map<string, string>(); for (const id of Object.keys(all)) { let name = id; while (Object.hasOwn(taken, name) || [...to.values()].includes(name)) name = `${k.id}-${name}`; to.set(id, name); } return (id: string) => to.get(id) ?? id; };
@@ -221,6 +223,7 @@ export function join(kits: OwnKit[]): OwnKit | undefined {
     const part = names(k.parts ?? {}, out.parts), role = names(k.colours ?? {}, out.colours), section = names(mine, out.sections), back = names(k.backgrounds ?? {}, out.backgrounds), to = <A, B>(all: Record<string, A> | undefined, name: (id: string) => string, f: (x: A) => B) => Object.fromEntries(Object.entries(all ?? {}).map(([id, x]) => [name(id), f(x)]));
     const filled = (s: Shape): Shape => 'fill' in s && s.fill ? { ...s, fill: role(s.fill) } : s;
     Object.assign(out.sections, to(mine, section, s => s));
+    if (k.frame) out.frame = k.frame;
     if (k.nature) out.nature = { ...Object.fromEntries(Object.entries(k.nature).map(([what, r]) => [what, role(r)])), ...out.nature };
     Object.assign(out.colours, to(k.colours, role, c => ({ ...c, section: section(c.section ?? k.id) })));
     Object.assign(out.parts, to(k.parts, part, p => ({ ...p, role: role(p.role), section: section(p.section ?? k.id), shapes: p.shapes.map(filled), ...p.blocks && { blocks: p.blocks.map(b => ({ ...b, role: role(b.role) })) } })));
@@ -253,13 +256,14 @@ export function dress(style: Style, { kit, words, lang = kit?.lang ?? 'en', figu
     style.figures = all; style.elsewhere = elsewhere; undo.push(() => { Object.assign(style, was); });
   }
   if (kit) {
-    const parts = kit.parts ?? {}, was = { data: style.data, parts: style.parts, levels: style.levels, roles: style.roles, views: style.views, nature: style.nature }, each = <A>(of: (p: OwnPart) => A) => Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, of(p)]));
+    const parts = kit.parts ?? {}, was = { data: style.data, parts: style.parts, levels: style.levels, roles: style.roles, views: style.views, nature: style.nature, frame: style.frame }, each = <A>(of: (p: OwnPart) => A) => Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, of(p)]));
     if (!style.own) throw new Error('this style can only draw its own parts');
     const forget = style.own(each(p => art(p)));
     style.data = { ...style.data, ...parts };
     style.parts = { ...style.parts, ...each(p => [p.name, p.role, p.use] as [string, string, string]) };
     if (style.levels) style.levels = { ...style.levels, ...each(p => LEVELS[p.level ?? 'ground']) };
     style.roles = [...style.roles ?? [], ...Object.keys(kit.colours ?? {})];
+    if (kit.frame) style.frame = kit.frame;
     if (kit.nature) style.nature = { ...style.nature, ...kit.nature };
     if (kit.backgrounds) style.views = Object.fromEntries(Object.entries(style.views).map(([id, view]) => [id, papered(view, kit.backgrounds!)]));
     undo.push(() => { forget(); Object.assign(style, was); }, speak(style, lang, kit.words));

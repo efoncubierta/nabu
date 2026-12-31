@@ -3,6 +3,7 @@ import { type Box, type Key, caption as lines, inside, letters, size, spread, tr
 import type { Bit } from './change.ts';
 import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg, v } from './draw.ts';
 import { paced } from './filming.ts';
+import { type Hug, add, hug, nothing, asSlide, put } from './hug.ts';
 import type { Film, Thing, Viewer } from './player.ts';
 import { type Code, type Finding, said } from './problems.ts';
 import type { Camera, Letters, Motion, Place, Style } from './style.ts';
@@ -103,7 +104,7 @@ export interface Scene<Part = string, Arrow = string, View = string, Background 
   /** Changes for the portrait version. Same parts and words, other places. */
   tall: { at: Record<string, Cell>; cell?: [number, number]; change?: Record<string, TallChange> };
 }
-export interface FrameOptions { tall?: boolean; caption?: boolean; /** Trim the height to the drawing, for stills. */ trim?: boolean; /** What the viewer is doing, for a player. Leave it out for a plain picture. */ viewer?: Viewer }
+export interface FrameOptions { tall?: boolean; caption?: boolean; /** Trim the height to the drawing, for stills. */ trim?: boolean; /** The whole frame, also if the kit has frames that hug the drawing. For whoever keeps places of a picture in numbers. */ whole?: boolean; /** A frame that hugs, as high as any other: for a slide. */ slide?: boolean; /** What the viewer is doing, for a player. Leave it out for a plain picture. */ viewer?: Viewer }
 
 type State = { on: Record<string, number>; at: Record<string, Cell>; kind: Record<string, [string, number]>; motion: Record<string, Motion | undefined>; dim: Record<string, number>; flow: Record<string, number>; camera: { on: string; zoom: number; k: number }[] };
 
@@ -456,6 +457,21 @@ export function engine(style: Style) {
   };
   /** covers is for a trimmed drawing whose background still has to be as high as the frame. */
   function drawn(s: Scene, seconds: number, o: FrameOptions = {}, covers = false): { W: number; H: number; bits: Bit[] } {
+    const h = hugged(s, o); if (!h) return plainly(s, seconds, o, covers);
+    // The list of arrows belongs just below the drawing, and the words above it stay where they are.
+    const { W, bits } = plainly(s, seconds, { ...o, trim: true }, true); return { W, H: h.H, bits: bits.map((b, n) => n && n < bits.length - 1 ? put(b, h) : b) };
+  }
+  const hugs = new WeakMap<Scene, Record<string, Hug>>();
+  /** The frame that hugs a drawing, if the kit wants that. A camera chose its frame, and keeps it. */
+  function hugged(s: Scene, { tall = false, caption, trim, whole, slide }: FrameOptions): Hug | undefined {
+    if (style.frame !== 'fit' || whole || caption === false && !trim || plan(s).cams.length) return;
+    const says = caption === false ? 0 : Math.max(0, ...plan(s).beats.map(b => sayLines(b.say, tall).length)), key = `${tall} ${caption === false} ${says}`, all = hugs.get(s) ?? {}; hugs.set(s, all);
+    const h = all[key] ??= (() => {
+      const { cam, H } = fit(s, { tall, caption, trim: true }), Z = size(tall), d = nothing(); for (const b of plan(s).beats) add(d, place(s, stateAt(s, b.rest, tall), tall, cam, undefined, true).boxes);
+      if (legendRows(s, tall)) { d.x0 = Math.min(d.x0, Z.m); d.x1 = Math.max(d.x1, Z.W - Z.m); d.y1 = Math.max(d.y1, H - 14); } return hug(d, tall, caption === false ? undefined : says ? Z.sayY + (says - 1) * Z.sayGap : 0);
+    })(); return slide ? asSlide(h, tall) : h;
+  }
+  function plainly(s: Scene, seconds: number, o: FrameOptions = {}, covers = false): { W: number; H: number; bits: Bit[] } {
     const p = plan(s), t = Math.max(0, Math.min(p.end, seconds)), tall = !!o.tall, Z = size(tall), { cam, H } = fit(s, o), st = stateAt(s, t, tall), chosen = o.viewer?.chosen, now = look(s, st, tall, cam, Z.W, H);
     if (chosen && st.on[chosen] > 0) st.dim = spotlight(s, chosen);
     let beat = p.beats[0]; for (const b of p.beats) if (t >= b.from) beat = b;
@@ -548,9 +564,9 @@ export function engine(style: Style) {
     if (legendRows(s, tall)) { xs.push(m, W - m); ys.push(end - 14); }
     const x = Math.min(...xs) - 8, y = Math.min(...ys) - 8; return { x, y, w: Math.max(...xs) + 8 - x, h: Math.max(...ys) + 8 - y };
   }
-  const sceneFilm = (s: Scene): Film => {
+  const sceneFilm = (s: Scene, slide = false): Film => {
     const p = plan(s), flies = p.cams.length > 0; // a camera chose its frame, and the drawing keeps it
-    return { bits: (t, tall) => drawn(s, t, { tall }).bits, bare: { bits: (t, tall, viewer) => drawn(s, t, { tall, viewer, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(s, t, { tall, viewer, caption: false }), words: t => { let b = p.beats[0]; for (const x of p.beats) if (t >= x.from) b = x; return b.say; }, sayings: (from, to) => p.beats.slice(from - 1, to).map(b => b.say), extent: (tall, from, to) => extent(s, tall, from, to), ...(flies ? {} : { played: { bits: (t: number, tall: boolean, viewer?: Viewer) => drawn(s, t, { tall, viewer, caption: false, trim: true }, true).bits, extent: (tall: boolean, from: number, to: number) => extent(s, tall, from, to, true) } }) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, stateAt(s, t, false), id) };
+    return { bits: (t, tall) => drawn(s, t, { tall, slide }).bits, bare: { bits: (t, tall, viewer) => drawn(s, t, { tall, viewer, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(s, t, { tall, viewer, caption: false }), words: t => { let b = p.beats[0]; for (const x of p.beats) if (t >= x.from) b = x; return b.say; }, sayings: (from, to) => p.beats.slice(from - 1, to).map(b => b.say), extent: (tall, from, to) => extent(s, tall, from, to), ...(flies ? {} : { played: { bits: (t: number, tall: boolean, viewer?: Viewer) => drawn(s, t, { tall, viewer, caption: false, trim: true, whole: true }, true).bits, extent: (tall: boolean, from: number, to: number) => extent(s, tall, from, to, true) } }) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer, slide }), ...(style.frame === 'fit' && !slide && !flies ? { slide: sceneFilm(s, true) } : {}), thing: (id: string, t: number) => thing(s, stateAt(s, t, false), id) };
   };
   return { sceneFrame, sceneStill, sceneFilm, checkScene, findings, placed };
 }

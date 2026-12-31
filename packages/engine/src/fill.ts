@@ -67,14 +67,14 @@ export function filled(film: Film, o: Around): Film {
   };
   let label: string | undefined;
   return {
-    ...film, bare: undefined, bits: (t, tall, viewer) => bits(t, tall, viewer),
+    ...film, bare: undefined, slide: undefined, bits: (t, tall, viewer) => bits(t, tall, viewer),
     frame(t, tall, viewer) {
       const { W, H } = frameOf(tall, o), picture = svg(W, H, label ??= apart(bare.frame(t, tall)).label, bits(t, tall, viewer).map(b => b.art).join(''));
       return viewer && !viewer.plain ? picture.replace('role="img"', 'role="group"') : picture;
     },
-    ...(film.dials ? { dials: (t: number, viewer?: Viewer, tall = false) => {
+    ...(bare.dials ? { dials: (t: number, viewer?: Viewer, tall = false) => {
       const { k, dx, dy } = at(tall), to = ([x, y]: P): P => [x * k + dx, y * k + dy];
-      return film.dials!(t, viewer, tall).map(d => d.handle ? { ...d, handle: { at: to(d.handle.at), where: (n: number) => to(d.handle!.where(n)) } } : d);
+      return bare.dials!(t, viewer, tall).map(d => d.handle ? { ...d, handle: { at: to(d.handle.at), where: (n: number) => to(d.handle!.where(n)) } } : d);
     } } : {}),
   };
 }
