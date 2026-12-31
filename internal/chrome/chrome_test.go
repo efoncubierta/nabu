@@ -2,6 +2,9 @@ package chrome
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -89,5 +92,25 @@ func TestWhyABrowserClosed(t *testing.T) {
 	}
 	if err := (&words{}).why(); err != ErrClosed {
 		t.Error(err)
+	}
+}
+
+// A browser can start a program that stays, such as the one that updates it, and that one keeps the browser's own output open.
+func TestClosingDoesNotWaitForWhatTheBrowserLeft(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a shell")
+	}
+	path := filepath.Join(t.TempDir(), "browser")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nsleep 20 &\ncat <&3 >/dev/null\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Start(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := time.Now()
+	c.Close()
+	if took := time.Since(from); took > 4*time.Second {
+		t.Fatalf("closing took %v", took)
 	}
 }

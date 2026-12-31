@@ -134,6 +134,8 @@ func Start(path string) (*Chrome, error) {
 	cmd.ExtraFiles = []*os.File{childIn, childOut} // file descriptors 3 and 4 in the child
 	said := &words{}
 	cmd.Stderr = said
+	// A browser can leave a program running, such as the one that updates it, which keeps this open for many minutes.
+	cmd.WaitDelay = time.Second
 	if err := cmd.Start(); err != nil {
 		os.RemoveAll(profile)
 		return nil, fmt.Errorf("start Chrome: %w", err)
