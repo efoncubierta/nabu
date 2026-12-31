@@ -7,6 +7,7 @@
 **Decision.** For every video, with or without sound:
 
 - **The drawing is as large as fits**, up to three times, and the same in all the steps that are shown, so that nothing jumps. The way that things take between two steps counts, not only where they stop, so nothing leaves the frame. What stands at the foot of a page, such as the list of arrows, comes near the drawing.
+- **It stops 36 from the sides when wide, and 12 when tall**, where the width is what a phone has least of.
 - **The words have a band of their own above it**, 40 dots high in letters of 1280 by 720, and 42 in 720 by 1280. They are over the drawing and never on it. Above, because players put their buttons over the foot. As many lines as they need, all of about the same length.
 - **A drawing whose camera moves keeps its own frame**, because somebody chose what is seen. What was cut at its edges now goes on to the edges of the video.
 - **A background covers the frame.**

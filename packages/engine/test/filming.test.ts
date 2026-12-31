@@ -35,10 +35,10 @@ test('what an arrow carries and what changes its place go with the words too', (
 test('in a video the drawing is as large as it can be under its words, and nothing leaves the frame on its way', async () => {
   const p = await loadProject(`${root}/projects/little-science`), films: Record<string, Film> = { ...open(p).kit.films, ball: filmOf(board([{ say: ['It is here'] }, { say: ['It flies'], set: { x: 10 } }])) }; let n = 0;
   for (const [id, film] of Object.entries(films)) for (const tall of [false, true]) {
-    const f = framed(film, clean.style.letters.say as any), [W, H] = tall ? [720, 1280] : [1280, 720], first = f.frame(film.beats[0]!.rest, tall); assert.match(first, new RegExp(`viewBox="0 0 ${W} ${H}"`)); if (!/scale\(/.test(first)) continue; n++;
+    const f = framed(film, clean.style.letters.say as any), [W, H] = tall ? [720, 1280] : [1280, 720], side = tall ? 12 : 36, first = f.frame(film.beats[0]!.rest, tall); assert.match(first, new RegExp(`viewBox="0 0 ${W} ${H}"`)); if (!/scale\(/.test(first)) continue; n++;
     const { x, y, k } = drawn(first), it = { ...film.bare!, ...film.bare!.played }.extent(tall, 1, film.beats.length), band = +(/<rect x="0" y="0" width="\d+" height="([\d.]+)" fill="var\(--raised\)"\/>/.exec(first)?.[1] ?? 0);
-    assert.ok(band > 0 && band < H * .4, `${id}: words ${band}`); assert.ok(it.y * k + y >= band + 27, `${id} is under its words`); assert.ok(it.x * k + x >= 35 && (it.x + it.w) * k + x <= W! - 35 && (it.y + it.h) * k + y <= H! - 27, `${id} ${tall} leaves the frame: ${JSON.stringify({ it, x, y, k, band })}`);
-    assert.ok(k === 3 || it.w * k > .98 * (W! - 72) || it.h * k > .98 * (H! - band - 56), `${id} ${tall} could be larger: ${k}`);
+    assert.ok(band > 0 && band < H * .4, `${id}: words ${band}`); assert.ok(it.y * k + y >= band + 27, `${id} is under its words`); assert.ok(it.x * k + x >= side - 1 && (it.x + it.w) * k + x <= W! - side + 1 && (it.y + it.h) * k + y <= H! - 27, `${id} ${tall} leaves the frame: ${JSON.stringify({ it, x, y, k, band })}`);
+    assert.ok(k === 3 || it.w * k > .98 * (W! - 2 * side) || it.h * k > .98 * (H! - band - 56), `${id} ${tall} could be larger: ${k}`);
     for (const b of film.beats) assert.deepEqual(drawn(f.frame(b.rest, tall)), { x, y, k }, `${id} jumps`);
   }
   assert.ok(n > 4);
