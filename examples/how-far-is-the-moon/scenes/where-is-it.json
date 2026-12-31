@@ -1,0 +1,125 @@
+{
+ "nabu": 1,
+ "id": "where-is-it",
+ "alt": "The Earth, and the Moon at a distance that can be changed. In the last step it is where it really is: thirty Earths away.",
+ "background": "sky",
+ "values": {
+  "n": 4
+ },
+ "dials": {
+  "n": {
+   "name": "How far, in Earths",
+   "with": "moon",
+   "from": 1,
+   "to": 31,
+   "step": 1,
+   "digits": 0,
+   "grab": "moon",
+   "say": ["Is it here? The next step tells."]
+  }
+ },
+ "items": [
+  {
+   "id": "page",
+   "kind": "axes",
+   "name": "The page",
+   "about": "What it is drawn on. One Earth is as wide as 1.",
+   "at": [40, 190],
+   "size": [1200, 400],
+   "x": [-1, 31.4],
+   "y": [-5.4, 5.4],
+   "ticks": [0, 0]
+  },
+  {
+   "id": "way",
+   "kind": "line",
+   "on": "page",
+   "role": "bright",
+   "thin": true,
+   "name": "The distance",
+   "about": "From the middle of the Earth to the middle of the Moon.",
+   "from": [0.5, 0],
+   "to": ["n", 0]
+  },
+  {
+   "id": "earth",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "at": [0, 0],
+   "size": 1.48,
+   "name": "The Earth",
+   "about": "12,742 km from side to side."
+  },
+  {
+   "id": "moon",
+   "kind": "dot",
+   "on": "page",
+   "role": "moon",
+   "size": 0.2726,
+   "name": "The Moon",
+   "about": "3,475 km from side to side: a little more than a quarter of the Earth.",
+   "at": ["n", 0]
+  },
+  {
+   "id": "how-far",
+   "kind": "equation",
+   "at": [640, 540],
+   "size": 44,
+   "name": "How far",
+   "about": "One Earth is 12,742 km wide.",
+   "is": [
+    {
+     "value": "n",
+     "digits": 0
+    },
+    " Earths, or ",
+    {
+     "value": "round(n * 12.742) * 1000",
+     "digits": 0,
+     "group": ","
+    },
+    " km"
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "name": "Your guess",
+   "say": ["Put the Moon where you think it is."],
+   "hide": ["page"]
+  },
+  {
+   "name": "Where it is",
+   "say": ["This is where it is."],
+   "set": {
+    "n": 30.17
+   }
+  }
+ ],
+ "tall": {
+  "page": {
+   "at": [60, 150],
+   "size": [600, 750]
+  },
+  "earth": {
+   "on": "page",
+   "at": [15.2, -5],
+   "size": 1.878
+  },
+  "moon": {
+   "on": "page",
+   "at": [15.2, "-5 + n * 0.3384"],
+   "size": 0.346
+  },
+  "way": {
+   "on": "page",
+   "from": [15.2, -4.831],
+   "to": [15.2, "-5 + n * 0.3384"]
+  },
+  "how-far": {
+   "at": [545, 500],
+   "size": 26
+  }
+ }
+}
