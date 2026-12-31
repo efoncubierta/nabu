@@ -32,7 +32,7 @@ export const fahrenheit = (celsius: number): number => celsius * 9 / 5 + 32;
 const ends = (w: HeatValues): [number, number] => { const f = w.unit === 'F', usual = w.bodies ? f ? [30, 210] : [0, 100] : f ? [10, 120] : [-10, 50]; return [w.from ?? usual[0], w.to ?? usual[1]]; };
 const STEPS = [1, 2, 5, 10, 20, 25, 50, 100];
 /** Where the numbers go, and the small marks between them: few enough to read, and a whole number of them from one number to the next. */
-export function marks(from: number, to: number, px = Infinity, fine?: number): { each: number; small: number } { const each = STEPS.find(s => (to - from) / s <= Math.min(11, px / 46)) ?? 200; return fine && (to - from) / fine <= px / 4.5 && fits(each / fine) ? { each, small: fine } : { each, small: STEPS.find(s => each % s === 0 && (to - from) / s <= Math.min(40, px / 7)) ?? each }; }
+export function marks(from: number, to: number, px = Infinity, fine?: number): { each: number; small: number } { const some = (ok: (s: number) => boolean) => STEPS.find(s => (to - from) / s <= Math.min(11, px / 46) && ok(s)); if (fine && (to - from) / fine <= px / 4.5) { const each = some(s => fits(s / fine)); if (each) return { each, small: fine }; } const each = some(() => true) ?? 200; return { each, small: STEPS.find(s => each % s === 0 && (to - from) / s <= Math.min(40, px / 7)) ?? each }; }
 const fits = (n: number) => n > .999 && Math.abs(n - Math.round(n)) < 1e-6;
 const multiples = (from: number, to: number, step: number) => { const a = Math.ceil(from / step - 1e-9), b = Math.floor(to / step + 1e-9); return Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => (a + i) * step); };
 
@@ -102,7 +102,7 @@ export const heat: Figure<HeatValues> = {
     if (w.temperature === undefined === !w.bodies) out.push('needs temperature or bodies, and one of them only, such as "with": { "temperature": 21 }');
     if (w.bodies && w.bodies.length !== 2) out.push(`has ${w.bodies.length} bodies, and it takes two`);
     if (w.marks !== undefined && w.bodies) out.push('has marks, which are for one thermometer');
-    else if (w.marks !== undefined && !(w.marks > 0 && (to - from) / w.marks <= 100.5 && fits(marks(from, to).each / w.marks))) out.push(`has a small mark each ${w.marks} degrees. It takes 100 marks at the most, and some number of them has to make ${marks(from, to).each}, which is from one number to the next`);
+    else if (w.marks !== undefined && !(w.marks > 0 && (to - from) / w.marks <= 100.5 && marks(from, to, Infinity, w.marks).small === w.marks)) out.push(`has a small mark each ${w.marks} degrees. It takes 100 marks at the most, and some number of them has to get from one number of the scale to the next, such as 1, 2, 5 or 0.5`);
     if (w.bodies && w.unit === 'both') out.push('has two bodies, so its unit is C or F');
     if (!(to > from) || to - from > 2000) out.push(`has a scale from ${from} to ${to}, and it takes one that goes up, by 2000 degrees at the most`);
     return out;

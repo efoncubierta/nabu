@@ -87,5 +87,6 @@ test('a thermometer can have a mark at each degree, and says the marks that ther
   const s = board({ temperature: 23, marks: 1, from: 0, to: 40 }); assert.deepEqual(kit.checkScene(s), []);
   const f = kit.sceneFilm(s), alt = (tall: boolean) => f.frame(f.beats.at(-1).rest, tall).match(/aria-label="([^"]*)"/)![1]; assert.match(alt(false), /3 small marks above 20/);
   const body = board({ temperature: 37.4, marks: .1, from: 35, to: 42 }); assert.deepEqual(kit.checkScene(body), []);
+  assert.match(alt(false), /0 to 40/); const two = board({ temperature: 24, marks: 2, from: 0, to: 50 }); assert.deepEqual(kit.checkScene(two), []); { const f = kit.sceneFilm(two); assert.match(f.frame(f.beats.at(-1).rest, false), /2 small marks above 20/); }
   assert.match(kit.checkScene(board({ temperature: 23, marks: 3 })).join(), /mark each 3 degrees/); assert.match(kit.checkScene(board({ temperature: 23, marks: .1 })).join(), /100 marks at the most/);
 });
