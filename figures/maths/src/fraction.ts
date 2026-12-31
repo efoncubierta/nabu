@@ -177,8 +177,8 @@ const over = (a: Num, b: Num): Maths => ({ over: [{ value: a }, { value: b }] })
 
 /** What goes over the bar, in its parts and under them, for the figure and for its mixed number. y goes from the bottom of all of it. */
 function lines(w: FractionValues, tools: Tools, wide: number, tall: number, taken: Num, parts: Num): { over: number; under: number; items: Piece[] } {
-  const mixed = w.write === 'mixed', items: Piece[] = [], size = lettersOf([wide, tall], 2.3 * +(w.amounts?.whole !== undefined) + 2.3 * +(w.amounts?.taken !== undefined) + 5.6 * +mixed, tools, .3), high = size, A = Object.fromEntries(amountsOf(w)) as Partial<Record<typeof AMOUNTS[number], Num>>, unit = w.amounts?.unit;
-  const gap = .4 * high, bracket = 1.9 * high + gap, above = A.whole === undefined ? 0 : bracket, below = A.taken === undefined ? 0 : bracket, row = 2.6 * high, under = below + (mixed ? 2 * row + gap : 0), foot = under, top = under + tall;
+  const mixed = w.write === 'mixed', items: Piece[] = [], size = lettersOf([wide, tall], 2.3 * +(w.amounts?.whole !== undefined) + 2.3 * +(w.amounts?.taken !== undefined) + 3 * +mixed, tools, Math.min(.3, mixed ? wide / 11 : 1)), high = size, A = Object.fromEntries(amountsOf(w)) as Partial<Record<typeof AMOUNTS[number], Num>>, unit = w.amounts?.unit;
+  const gap = .4 * high, bracket = 1.9 * high + gap, above = A.whole === undefined ? 0 : bracket, below = A.taken === undefined ? 0 : bracket, row = 2.6 * high, under = below + (mixed ? row + gap : 0), foot = under, top = under + tall;
   const bar = 1, amount = (k: typeof AMOUNTS[number]): Maths => { const is = A[k]!, n = tools.of; if (is === '?') return { role: tools.role, is: '?' }; const x = n(CALLED[k]); return typeof x === 'number' ? text(x, tools.lang) + (unit ?? '') : { value: x, digits: 0, ...(unit ? { unit } : {}) }; };
   const rule = (id: string, x: Num, y: number, tick: number, when?: Num) => { const some = when === undefined ? {} : { when }, l = (n: number, from: [Num, Num], to: [Num, Num]) => items.push({ id: `${id}.line${n}`, kind: 'line', role: tools.role, thin: true, mute: true, from, to, ...some }); l(1, [0, y], [x, y]); l(2, [0, sum(y - tick)], [0, y]); l(3, [x, sum(y - tick)], [x, y]); };
   const put = (id: string, at: [Num, Num], is: Maths, size_ = size, when?: Num) => items.push({ id, kind: 'equation', mute: true, at, size: size_, is, ...(when === undefined ? {} : { when }) });
@@ -186,30 +186,33 @@ function lines(w: FractionValues, tools: Tools, wide: number, tall: number, take
   if (A.taken !== undefined) { const end = sum(`${taken} / ${parts}`), some = sum(`${taken}`); rule('amount.taken', end, foot - gap * 1.6, -gap, some); put('amount.taken.is', [sum(`${end} / 2`), foot - gap * 1.6 - .85 * high], amount('taken'), size, some); }
   const letters = A.each === undefined || A.each === '?' ? 1 : (text(Math.round(tools.most('each')), tools.lang) + (typeof steady(A.each) === 'number' ? text(steady(A.each)!, tools.lang).replace(/^\d+/, '') : '') + (unit ?? '')).length;
   if (A.each !== undefined) for (let i = 0; i < tools.most('parts1'); i++) put(`amount.each.is${i + 1}`, [sum(`(${i} + .5) / ${parts}`), sum(foot + tall / 2)], amount('each'), Math.min(size, .8 / tools.most('parts1') / (.6 * letters)), sum(`${parts} - ${i}`));
-  if (mixed) items.push(...mixedLines(tools, [wide / 2, foot - below - row / 2 - gap / 2], row, size, taken, parts));
+  if (mixed) items.push(...mixedLines([wide / 2, foot - below - row / 2 - gap / 2], size, taken, parts));
   return { over: above, under, items };
 }
-/** 7/5 = 1 + 2/5, and under it 7/5 = 1 2/5. Neither is there for less than one whole. */
-function mixedLines(tools: Tools, [x, y]: [number, number], row: number, size: number, taken: Num, parts: Num): Piece[] {
-  const c = sum(`floor(${taken} / ${parts} + .000001)`), k = term(`${taken} - (${c}) * ${parts}`), some = sum(`min(${c}, ${k})`), put = (id: string, y: number, when: Num, is: Maths): Piece => ({ id, kind: 'equation', mute: true, at: [x, y], size, when, is });
-  return [put('sum', y, some, [over(taken, parts), ' = ', { value: c }, ' + ', over(k, parts)]), put('mixed.part', y - row, some, [over(taken, parts), ' = ', { value: c }, ' ', over(k, parts)]), put('mixed.whole', y - row, sum(`min(${c}, 1 - ${k})`), [over(taken, parts), ' = ', { value: c }])];
+/** 7/5 = 1 + 2/5, and beside it 7/5 = 1 2/5. Neither is there for less than one whole. */
+function mixedLines([x, y]: [number, number], size: number, taken: Num, parts: Num): Piece[] {
+  const c = sum(`floor(${taken} / ${parts} + .000001)`), k = term(`${taken} - (${c}) * ${parts}`), some = sum(`min(${c}, ${k})`), put = (id: string, side: number, when: Num, is: Maths): Piece => ({ id, kind: 'equation', mute: true, at: [x + side * 2.9 * size, y], size, when, is });
+  return [put('sum', -1, some, [over(taken, parts), ' = ', { value: c }, ' + ', over(k, parts)]), put('mixed.part', 1, some, [over(taken, parts), ' = ', { value: c }, ' ', over(k, parts)]), put('mixed.whole', 0, sum(`min(${c}, 1 - ${k})`), [over(taken, parts), ' = ', { value: c }])];
 }
 
 /** The same fraction several times, each on its bar, and beside them or under them all the parts together, in wholes. */
 function copies(w: FractionValues, tools: Tools) {
   const parts = tools.of('parts1') as number, taken = tools.of('taken1') as number, N = tools.of('times'), most = tools.most('times'), wholes = Math.max(1, Math.ceil(most * taken / parts)), { part, about } = WORDS[tools.lang], h = LOOKS.bar.row, fall = h + .05, apart = .3, tall = tools.tall, column = (n: number) => n * fall - .05;
-  const wide = tall ? 1 : 2 + apart, high = tall ? column(most) + .16 + column(wholes) : Math.max(column(most), column(wholes)), mixed = w.write === 'mixed', size = lettersOf([wide, high], (w.write ? 3 : 0) + (mixed ? 5.2 : 0), tools, .3), letter = size, row = 2.6 * letter, under = (w.write ? row + .4 * letter : 0) + (mixed ? 2 * row : 0), items: Piece[] = [];
+  // The sums go below: on a wide page under what is put together, where there is room beside the copies.
+  const mixed = w.write === 'mixed', rows = +!!w.write + +mixed, own = tall ? column(most) + .16 + column(wholes) : column(wholes);
+  let size = .05, high = 0, wide = 0; for (let i = 0; i < 8; i++) { high = Math.max(tall ? 0 : column(most), own + rows * 2.7 * size); wide = tall ? Math.max(1, mixed ? 11.4 * size : 0) : 2 + apart; size = Math.min(mixed ? 1 / (tall ? 8 : 11) : .3, Math.min(50, .4 * tools.room.h / (2.7 * rows || 1)) / unitOf([wide, high], tools.room)); }
+  const row = 2.7 * size, left = tall ? (wide - 1) / 2 : 0, middle = tall ? wide / 2 : 1.5 + apart, items: Piece[] = [];
   const bar = (id: string, x: number, y: number, first: number, when: Num, colour: (i: number) => string, paint: (i: number) => Num) => {
     for (let k = 0; k < parts; k++) items.push({ id: `${id}.part${first + k + 1}`, kind: 'area', role: colour(first + k), name: part.replace('{n}', String(first + k + 1)), about, when, paint: paint(first + k), y: y + h, base: y, from: x + k / parts, to: x + (k + 1) / parts });
     const l = (n: string, from: [number, number], to: [number, number]) => items.push({ id: `${id}.${n}`, kind: 'line', role: tools.role, thin: true, mute: true, from, to, when });
     for (let k = 0; k <= parts; k++) l(`cut${first + k + 1}`, [x + k / parts, y], [x + k / parts, y + h]); l(`low${first + 1}`, [x, y], [x + 1, y]); l(`top${first + 1}`, [x, y + h], [x + 1, y + h]);
   };
-  const top = under + high, joined = tall ? column(most) + .16 : 0;
-  for (let i = 0; i < most; i++) bar(`copy${i + 1}`, 0, top - i * fall - h, 0, sum(`${N} - ${i}`), () => colourOf(w, i, tools), k => +(k < taken));
-  for (let c = 0; c < wholes; c++) bar(`joined.whole${c + 1}`, tall ? 0 : 1 + apart, top - joined - c * fall - h, c * parts, c ? sum(`${N} * ${taken} - ${c * parts}`) : 1, j => colourOf(w, Math.floor(j / Math.max(1, taken)), tools), j => sum(`${N} * ${taken} - ${j}`));
-  if (w.write) items.push({ id: 'value', kind: 'equation', mute: true, at: [wide / 2, under - .4 * letter - row / 2], size, is: [{ value: N }, ' × ', over(taken, parts), ' = ', over(sum(`${N} * ${taken}`), parts)] });
-  if (mixed) items.push(...mixedLines(tools, [wide / 2, 1.5 * row], row, size, sum(`(${N} * ${taken})`), parts));
-  return { size: [wide, high + under] as [number, number], items };
+  const top = high, joined = tall ? column(most) + .16 : 0;
+  for (let i = 0; i < most; i++) bar(`copy${i + 1}`, left, top - i * fall - h, 0, sum(`${N} - ${i}`), () => colourOf(w, i, tools), k => +(k < taken));
+  for (let c = 0; c < wholes; c++) bar(`joined.whole${c + 1}`, tall ? left : 1 + apart, top - joined - c * fall - h, c * parts, c ? sum(`${N} * ${taken} - ${c * parts}`) : 1, j => colourOf(w, Math.floor(j / Math.max(1, taken)), tools), j => sum(`${N} * ${taken} - ${j}`));
+  if (w.write) items.push({ id: 'value', kind: 'equation', mute: true, at: [middle, high - own - row * .55], size, is: [{ value: N }, ' × ', over(taken, parts), ' = ', over(sum(`${N} * ${taken}`), parts)] });
+  if (mixed) items.push(...mixedLines([middle, high - own - row * 1.55], size, sum(`(${N} * ${taken})`), parts));
+  return { size: [wide, high] as [number, number], items };
 }
 
 /** A square in columns, some of them with colour, and cut again in rows. Where the rows that are taken cross the colour, it is another one. */

@@ -71,7 +71,7 @@ export const groups: Figure<GroupsValues> = {
     const room = 2 * reach, gap = form === 'loose' ? .9 : GAP, cols = rows ? 1 : columns(mostG, [room, room], gap, tools.room).cols, down = Math.ceil(mostG / cols), W = rows ? Math.max(1, mostE) : cols * room + (cols - 1) * gap, H = rows ? mostG : down * room + (down - 1) * gap;
     const across = !mostP ? 0 : tall ? Math.max(1, Math.min(mostP, Math.floor(Math.max(W, 6)))) : Math.ceil(mostP / Math.max(1, Math.floor(Math.max(H, mostP > 8 ? 3 : 1)))), deep = across ? Math.ceil(mostP / across) : 0;
     // A slider in rows takes hold beside the first column and over the last thing of the first row, so there is room for that.
-    const held = rows && [G, E].some(n => typeof n === 'string') ? .7 : 0, wide = held + (tall ? Math.max(W, across) : W + (across ? .8 + across : 0)), top = tall ? H + (across ? .8 + deep : 0) : Math.max(H, deep), unit = unitOf([wide, top + held], tools.room), L = letters(.5, unit), adds = w.write === 'added' ? 1.35 * L : 0, low = w.write ? 1.7 * L + adds : 0, high = low + top + held;
+    const held = rows && [G, E].some(n => typeof n === 'string') ? .7 : 0, wide = held + (tall ? Math.max(W, across) : W + (across ? .8 + across : 0)), top = tall ? H + (across ? .8 + deep : 0) : Math.max(H, deep), unit = unitOf([wide, top + held], tools.room), added = w.write === 'added', long = mostG * (String(tools.most('each')).length + 1.9) + 4, Z = added ? Math.max(.5, Math.min(46, .95 * tools.room.w / (.56 * long)) / unit) : .5, L = letters(Z, unit), adds = w.write === 'added' ? 1.35 * L : 0, low = w.write ? 1.7 * L + adds : 0, high = low + top + held;
     const left = held + (tall ? (wide - held - W) / 2 : 0), roof = high - held - (tall ? 0 : (top - H) / 2);
     const steady = tools.least('groups') === mostG, last = mostG - (down - 1) * cols;
     /** Places are for the most groups there can be, so nothing moves when a slider brings one more. Where their number stays, the last row goes in the middle. */
@@ -127,9 +127,9 @@ export const groups: Figure<GroupsValues> = {
       };
       // Over plates that are still empty it would say what nobody can see yet.
       const done = w.shared === undefined || w.write === 'always' ? undefined : `(1 - min(1, 1000 * max(0, ${G} * ${E} - ${tools.of('shared')})))`, once = (x: Num): Num => done === undefined ? x : sum(`min(${x}, ${done})`);
-      items.push(quiet('value.sum', { kind: 'equation', at: under(false), size: .5, when: once(sum(`1 - ${O}`)), is: whole(product) }), quiet('value.rest', { kind: 'equation', at: under(true), size: .5, when: once(O), is: whole(rest) }));
+      items.push(quiet('value.sum', { kind: 'equation', at: under(false), size: Z, when: once(sum(`1 - ${O}`)), is: whole(product) }), quiet('value.rest', { kind: 'equation', at: under(true), size: Z, when: once(O), is: whole(rest) }));
       // A sum has as many terms as there are groups, so there is one written for each number of them.
-      if (w.write === 'added') for (let g = Math.max(2, tools.least('groups')); g <= mostG; g++) for (const over of mostP ? [false, true] : [false]) items.push(quiet(`added.${over ? 'rest' : 'sum'}${g}`, { kind: 'equation', at: under(over, 0), size: .5, when: sum(`min(1 - abs(${G} - ${g}), ${over ? O : `1 - ${O}`})`), is: [...Array.from({ length: g }, (_, i): Maths => [i ? ' + ' : '', n(E)]), ...(over ? [' + ', n(O)] : []), ' = ', n(all)] }));
+      if (w.write === 'added') for (let g = Math.max(2, tools.least('groups')); g <= mostG; g++) for (const over of mostP ? [false, true] : [false]) items.push(quiet(`added.${over ? 'rest' : 'sum'}${g}`, { kind: 'equation', at: under(over, 0), size: Z, when: sum(`min(1 - abs(${G} - ${g}), ${over ? O : `1 - ${O}`})`), is: [...Array.from({ length: g }, (_, i): Maths => [i ? ' + ' : '', n(E)]), ...(over ? [' + ', n(O)] : []), ' = ', n(all)] }));
     }
     return { size: [wide, high], items };
   },
