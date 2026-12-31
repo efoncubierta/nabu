@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -51,11 +52,17 @@ func (w *words) Write(b []byte) (int, error) {
 func (w *words) why() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if bytes.Contains(w.all, []byte("No usable sandbox")) {
+	if bytes.Contains(w.all, []byte("No usable sandbox")) || bytes.Contains(w.all, []byte("move to new namespace")) {
 		return fmt.Errorf("%w: it can't make its sandbox here. In a container, set NABU_CHROME_SANDBOX=off. On Debian, sudo apt install chromium-sandbox. On Ubuntu, use Google Chrome", ErrClosed)
+	}
+	if m := fatal.FindSubmatch(w.all); m != nil {
+		return fmt.Errorf("%w: %s", ErrClosed, m[1])
 	}
 	return ErrClosed
 }
+
+// fatal is the line that the browser writes before it stops by itself.
+var fatal = regexp.MustCompile(`(?m):FATAL:[^\]]*\] (.{1,200})`)
 
 // Chrome stops reading a message that is larger than this, and never says so.
 const most = 100 << 20

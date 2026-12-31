@@ -76,10 +76,16 @@ func TestAMessageThatIsTooLargeIsNotSent(t *testing.T) {
 
 // Most containers don't let it make its sandbox. The browser says so and closes, and whoever waits has to hear why.
 func TestWhyABrowserClosed(t *testing.T) {
-	w := &words{}
-	w.Write([]byte("[1:1:FATAL:zygote_host_impl_linux.cc] No usable sandbox! If this is"))
-	if err := w.why(); !errors.Is(err, ErrClosed) || !strings.Contains(err.Error(), "NABU_CHROME_SANDBOX=off") {
-		t.Error(err)
+	for said, reason := range map[string]string{ // Chromium's, Chrome's, and one that nobody has seen
+		"[1:1:FATAL:zygote_host_impl_linux.cc] No usable sandbox! If this is":                                                                               "NABU_CHROME_SANDBOX=off",
+		"Failed to move to new namespace: PID\n[1:1:1231/14:FATAL:content/zygote.cc:243] Zygote process exited (setuid sandbox: failed to move)\nAborted\n": "NABU_CHROME_SANDBOX=off",
+		"[1:1:ERROR:a.cc] of no matter\n[1:1:1231/14:FATAL:content/other.cc:2] The screen is upside down\nAborted\n":                                        ": The screen is upside down",
+	} {
+		w := &words{}
+		w.Write([]byte(said))
+		if err := w.why(); !errors.Is(err, ErrClosed) || !strings.Contains(err.Error(), reason) || strings.Contains(err.Error(), "Aborted") {
+			t.Error(err)
+		}
 	}
 	if err := (&words{}).why(); err != ErrClosed {
 		t.Error(err)
