@@ -42,5 +42,6 @@
   - `"glass": 1` shows the sides behind. `"mark": "edges"`, `"vertices"` or `"both"` gives them colour, and `"numbers": true` numbers the faces, to count them. For one that a step makes glass, `glass` is a value from 0 to 1.
   - `"cubes": "n"` puts that many cubes of 1 in a cuboid of up to 125: the row in front, the rows behind it, and then the next layer. `true` fills it. `"layers": true` gives every other layer another colour.
   - `"write": true` writes length, width and height beside it, wherever it turns, and `"unit": "cm"` goes after them.
+  - For a page that asks which solid it is, `"unnamed": true` says what it has and not its name.
   - Its pieces are `s.face1`, `s.edge1`, `s.vertex1`, `s.cube1`, `s.box` and `s.size`.
   - `"tells": "look"` says which solid it is and its sizes, and `"value"` how many faces, edges and vertices it has. It never says how many cubes fill it: with `cubes` it says how many there are, so for an exercise write `"cubes": true`, or `"hush": ["cubes"]`.

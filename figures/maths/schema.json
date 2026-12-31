@@ -951,6 +951,10 @@
      "description": "The unit after those, such as cm.",
      "type": "string"
     },
+    "unnamed": {
+     "description": "Doesn't say which solid it is to whoever can't see it, only what it has, for a page that asks for its name.",
+     "type": "boolean"
+    },
     "wide": {
      "$ref": "#/definitions/Num",
      "description": "How wide a cuboid is, from front to back. For a prism, a pyramid, a cylinder and a cone, how wide they are. Left out, 2, and 3 for a cuboid."

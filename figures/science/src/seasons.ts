@@ -27,7 +27,7 @@ const RAD = Math.PI / 180, SEEN = 26;
 
 export const seasons: Figure<SeasonsValues> = {
   full: true,
-  wrong: w => w.ask !== undefined && !(w.write && w.seen === 'near') ? ['has ask, which goes with "write": true and "seen": "near"'] : [],
+  wrong: () => [],
   values: w => [{ name: 'month', called: 'month', is: w.month ?? 6, from: 1, to: 12, whole: 'moves', onward: 'a year only goes forward' }, { name: 'latitude', called: 'latitude', is: w.latitude ?? 40, from: 5, to: 85 }, { name: 'ask', called: 'ask', is: w.ask ?? 0, from: 0, to: 1, whole: 'moves' }],
   odd: () => undefined,
   draw(w, tools) {

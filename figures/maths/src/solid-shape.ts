@@ -18,6 +18,7 @@ export interface SolidValues {
   /** Writes a number on each face, so that they can be counted while it turns. */ numbers?: boolean;
   /** Writes how long, wide and high a cuboid is, beside its edges. The piece is size. */ write?: boolean;
   /** The unit after those, such as cm. */ unit?: string;
+  /** Doesn't say which solid it is to whoever can't see it, only what it has, for a page that asks for its name. */ unnamed?: boolean;
 }
 export interface SolidItem extends FigureBase { /** A solid shape in three dimensions, which can be turned. */ figure: 'solid-shape'; with: SolidValues }
 
@@ -115,13 +116,13 @@ export const solid: Figure<SolidValues> = {
     return { size, items };
   },
   says(now, w, { lang, value, hushed, there }) {
-    const t = WORDS[lang], n = (x: number) => { const s = String(Math.round(x * 100) / 100); return lang === 'en' ? s : s.replace('.', ','); }, u = w.unit ? ` ${w.unit}` : '', out = [hushed.has('shape') ? t.solid : put(t[w.shape], { b: t.bases[sidesOf(w) - 3] })];
+    const t = WORDS[lang], n = (x: number) => { const s = String(Math.round(x * 100) / 100); return lang === 'en' ? s : s.replace('.', ','); }, u = w.unit ? ` ${w.unit}` : '', out = [w.unnamed ? t.solid : put(t[w.shape], { b: t.bases[sidesOf(w) - 3] })];
     const sized = (['long', 'wide', 'high'] as const).filter(k => now[k] !== undefined), quiet = sized.some(k => hushed.has(k));
     if (!quiet && (w.shape === 'cuboid') && (w.long !== undefined || w.wide !== undefined || w.high !== undefined)) out.push(put(t.sizes, { l: n(now.long), w: n(now.wide), h: n(now.high), u }));
     if (!quiet && w.shape === 'cube' && w.long !== undefined) out.push(put(t.one, { l: n(now.long), u }));
     if (w.cubes === true) out.push(t.full); else if (w.cubes !== undefined && !hushed.has('cubes')) out.push(put(t.cubes, { n: n(now.cubes) }));
     if (now.glass > .5) out.push(t.glass);
-    if (value || there('edge') || there('vertex')) { if (curved(w)) out.push(t.round[w.shape as 'cone']); else if (value) { const { faces: f, edges: e, vertices: v } = partsOf(w); out.push(put(t.parts, { f, e, v })); } }
+    if (value || w.unnamed) { if (curved(w)) out.push(t.round[w.shape as 'cone']); else { const { faces: f, edges: e, vertices: v } = partsOf(w); out.push(put(t.parts, { f, e, v })); } }
     return out.join(' ');
   },
 };

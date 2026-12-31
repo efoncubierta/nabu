@@ -27,6 +27,7 @@ test('faces, edges and vertices are as many as Euler says, and as many as are dr
     const s = board({ ...w, glass: 1, mark: 'both' }, { choosable: true }), svg = live(s); assert.equal(sides(svg), f, shape); assert.equal(new Set([...svg.matchAll(/data-id="s\.(vertex\d+)"/g)].map(m => m[1])).size, v);
   }
   assert.match(alt(board({ shape: 'pyramid' }, { tells: 'value' })), /Faces: 5\. Edges: 8\. Vertices: 5\./); assert.doesNotMatch(alt(board({ shape: 'pyramid' })), /\d/);
+  for (const shape of ['cone', 'cylinder', 'prism', 'cube']) { const text = alt(board({ shape, unnamed: true })); assert.match(text, /^A solid shape\. ./); assert.ok(!text.toLowerCase().includes(shape), text); }
 });
 test('cubes fill a box by rows and layers, and one that is not there is not said to be', () => {
   const s = board({ shape: 'cuboid', long: 4, wide: 2, high: 3, cubes: 'n' }, {}, { values: { n: 0 }, dials: { n: { name: 'Cubes', with: 's', from: 0, to: 24, step: 1, say: ['Add one.'] } } }); assert.deepEqual(kit.checkScene(s), []);

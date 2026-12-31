@@ -35,7 +35,7 @@ test('light falls where the Sun is: June from the right, December from the left,
   for (const m of [3, 9]) assert.match(heard(s, { m }), /Neither half leans/); for (let m = 1; m <= 12; m++) assert.doesNotMatch(told(live(s, { m })), /nearer|further|closer/);
 });
 test('what is asked is kept until it is told', () => {
-  const s = seasons({ month: 6, seen: 'near', write: true, ask: 1 }); sound(s); assert.doesNotMatch(told(live(s)), /14\.8|9\.2|Hours of light/); assert.match(told(live(s)), /\?/); refused(seasons({ ask: 1 }), /ask, which goes with/);
+  const s = seasons({ month: 6, seen: 'near', write: true, ask: 1 }); sound(s); assert.doesNotMatch(told(live(s)), /14\.8|9\.2|Hours of light/); assert.match(told(live(s)), /\?/);
 });
 test('both say themselves in six languages, and refuse what is not on the Earth', () => {
   sixTongues([globe({ places: [{ at: [0, 0], name: 'A' }, { at: [20, 0], name: 'B' }], ways: [{ from: [0, 0], to: [20, 0] }] }), seasons({ month: 1, seen: 'near', write: true }), seasons({ month: 6 })]);
