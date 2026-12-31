@@ -52,6 +52,18 @@ func TestTheFirstMinute(t *testing.T) {
 		t.Error(err)
 	}
 
+	// The talk that the first page shows can be copied, and works.
+	page, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, written, _ := strings.Cut(string(page), "```json\n")
+	written, _, _ = strings.Cut(written, "```")
+	os.WriteFile(filepath.Join(folder, "read.json"), []byte(written), 0o600)
+	if said, code := run("check", filepath.Join(folder, "read.json")); code != 0 {
+		t.Errorf("the talk of the README: %s", said)
+	}
+
 	// A file that is in no project says what to do.
 	alone := filepath.Join(t.TempDir(), "talk.json")
 	b, _ := os.ReadFile(talk)

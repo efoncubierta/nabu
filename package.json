@@ -28,6 +28,8 @@
     "player": "go run ./cmd/nabu-server -player dist/player && cp packages/player/package.json packages/player/player.d.ts packages/player/README.md dist/player/",
     "design": "node --disable-warning=ExperimentalWarning design/build.ts",
     "library": "node --disable-warning=ExperimentalWarning tools/library.ts",
+    "release": "node --disable-warning=ExperimentalWarning tools/release.ts",
+    "languages": "node --disable-warning=ExperimentalWarning tools/languages.ts",
     "fonts": "node --disable-warning=ExperimentalWarning tools/fonts.ts",
     "image": "docker build -t nabu-server:dev ."
   },

@@ -69,7 +69,7 @@ It is one run of one kit. The guidelines that changed because of it have not bee
 
 ## What they still can't do
 
-- **Get a part the style doesn't have.** Roots, the Earth, a person, a price tag, a shoe, a yes or no. They drew them with maths on a board, which works and takes most of their effort. This is the strongest reason for parts that can be made without code: see [the studio](../docs/studio.md).
+- **Get a part the style doesn't have.** Roots, the Earth, a person, a price tag, a shoe, a yes or no. They drew them with maths on a board, which works and takes most of their effort. This is the strongest reason for parts that can be made without code: see [how to make a kit](../docs/runbooks/make-a-kit.md).
 - Put parts of a style on a board.
 - Print the notes, or see how long each slide takes.
 - Compare before and after a change.

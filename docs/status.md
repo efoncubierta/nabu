@@ -22,6 +22,7 @@
 - **Decks for a room**: scenes that fill the slide, slides for a number, a quote, cards and a picture with marks, a few words and a part that [fill the slide](decisions/0039-slides-that-fill.md), and four ways to go from one slide to the next. See `projects/why-caches-lie`. [Why](decisions/0027-better-decks.md).
 - **A talk as a video**, with one command: `nabu make video talk.json`. Its notes say how long each stop lasts, or its sounds do, and the notes can be its subtitles. Wide and tall. See `examples/how-far-is-the-moon`. [Why and how](decisions/0037-a-talk-is-a-video.md).
 - **One idea in every form**, with one command: `nabu make all article.md` makes a page to read with its drawings, and the slides, the video wide and tall, and the picture to share of its talk. The article is Markdown. See `examples/how-far-is-the-moon`. [Why and how](decisions/0040-one-idea-in-every-form.md), and [how to write one](runbooks/write-an-article.md).
+- **A first release, ready to be published**: one line installs it, `nabu new` gives a talk to begin with, and what is missing is said at once with how to get it. [What it is](decisions/0041-the-first-release.md).
 - **The player**, to show materials in any web page.
 - **Two styles**: Clean, which the kits and the examples start from, and Sketchbook, a pencil.
 - **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software, Business, Home energy and Euros come with Nabu, 81 drawings in six languages. A clock face and money have [numbers inside](decisions/0025-numbers-in-a-part.md), as lines. A kit can also bring [backgrounds](decisions/0016-backgrounds.md).
@@ -32,14 +33,15 @@
 
 ## Next
 
-[The plan](plan.md) has five steps. The first three are built: better decks, a talk as a video, and one idea taken all the way. Then come the first release and a website.
+[The plan](plan.md) has five steps. The first three are built: better decks, a talk as a video, and one idea taken all the way. The fourth, the first release, is prepared: `npm run release` makes and checks it, and [what is left](runbooks/release.md) is the owner's. Then comes a website.
 
 1. **The first release**, which waits for what the owner decides, below.
 2. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
 
 ## Known, and not done
 
-- The words in six languages were written by a model. Native speakers have to read them before a release.
+- The words in five languages were written by a model. Native speakers have to read them before a release: `npm run languages` makes a page for each one.
+- Nobody outside has installed Nabu yet. It was tried in clean containers of Debian and Ubuntu, and on one Mac. WSL was not tried.
 - Dragging with a finger has not been tried on a real phone or tablet. Tapping, the mouse and the keyboard have, and so have touch events sent by Chrome's tools to a handle in the picture.
 - In the dark theme of Clean, thin details on a filled shape are pale on a light colour. They can be seen, but only just.
 - A kit that somebody installed or changed hides a newer one from an extension, until `nabu install <kit> -update`.
@@ -66,5 +68,5 @@
 
 ## To be decided by the owner
 
-- The name: Nabu may change.
+- The name: Nabu may change. [What depends on it](runbooks/change-the-name.md).
 - Where the programs, the player and the image are published.

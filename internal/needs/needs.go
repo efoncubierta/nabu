@@ -47,6 +47,8 @@ func how(what, system string, like []string) string {
 	case system == "darwin":
 		get = "brew install --cask google-chrome, or https://www.google.com/chrome"
 	case is("ubuntu"): // its chromium is a snap, which can't read the files that others make
+		deb := "google-chrome-stable_current_" + runtime.GOARCH + ".deb"
+		get = "curl -LO https://dl.google.com/linux/direct/" + deb + " && sudo apt install ./" + deb
 	case is("debian"):
 		get = "sudo apt install chromium"
 	case is("fedora"):

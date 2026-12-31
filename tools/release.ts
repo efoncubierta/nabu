@@ -41,6 +41,7 @@ if (import.meta.main) {
   const trying = process.argv.includes('-try'), { version, repository = 'https://github.com/efoncubierta/nabu' } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string; repository?: string }, out = join(root, 'dist/release'), wrong: string[] = [];
   const say = (s: string) => console.log(s), changes = readFileSync(join(root, 'CHANGELOG.md'), 'utf8'), top = /^## (\S+)/m.exec(changes)?.[1];
   if (top !== version) wrong.push(`CHANGELOG.md begins with ${top}, and package.json says ${version}`);
+  for (const [f, r] of [['packages/player/package.json', /"version": "(.+?)"/], ['deploy/helm/nabu/Chart.yaml', /^version: (.+)$/m]] as const) { const is = r.exec(readFileSync(join(root, f), 'utf8'))?.[1]; if (is !== version) wrong.push(`${f} says ${is}, and package.json ${version}`); }
   if (run('git', ['status', '--porcelain']).trim()) wrong.push('there are changes that are not committed');
   say('Looking at what goes out'); wrong.push(...findings());
   const all = used(); wrong.push(...wrongIn(all));

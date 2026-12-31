@@ -4,7 +4,9 @@
 
 **`the local server stopped`** or **`did not start`**: the message has its log or says where it is. On a Mac that is `~/Library/Caches/nabu`, with one `.json` (address, token, process) and one `.log` for each folder. To start afresh, stop that process and delete its two files.
 
-**`Google Chrome is not installed`**: install it, or set `NABU_CHROME`. Chrome won't run as root, so a container needs an ordinary user.
+**`a browser is missing`** or **`ffmpeg is missing`**: the message says how to get it on that system. If the browser is somewhere else, say where in `NABU_CHROME`.
+
+**`it can't make its sandbox here`**, or **`the browser doesn't draw for root`**: the message says what to do. In a container set `NABU_CHROME_SANDBOX=off`, as [our image does](../decisions/0008-container.md), because the container is already closed.
 
 **`the fonts could not be fetched`**: the style has no `fonts` folder, so they come from Google. `npm run fonts -- <pack>` puts them in the style.
 
