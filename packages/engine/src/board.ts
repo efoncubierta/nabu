@@ -490,8 +490,8 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
         const { at, s: k, values } = partOf(s, i, v, tall), part = dataOf(i.part), made = part && artOf(part, values), to = ([x, y]: P): P => [at[0] + x * k, at[1] + y * k], half = made ? 0 : viewOf(s).foot(i.part, 0)[0];
         if (made && i.role) for (const q of made.strokes) { if (q.fill === part.role) q.fill = i.role; if (q.on === part.role) q.on = i.role; }
         art += faded(on * (i.paint === undefined ? 1 : mixed(FAINT, 1, clamp(num(i.paint, v)))), 0)(B.part!(i.part, at, k, made));
-        const ls = made ? made.strokes.map(q => (q.closed ? [...q.points, q.points[0]] : q.points).map(to)) : [([[-half, -52], [half, -52], [half, 50], [-half, 50], [-half, -52]] as P[]).map(to)];
-        for (const l of ls) boxes.push({ what: `the part ${i.id}`, owner: i.id, kind: 'path', points: even(l, 6) });
+        const solid = on === 1 && i.paint === undefined, ls = made ? made.strokes.map(q => (q.closed ? [...q.points, q.points[0]] : q.points).map(to)) : [([[-half, -52], [half, -52], [half, 50], [-half, 50], [-half, -52]] as P[]).map(to)];
+        ls.forEach((l, n) => { const q = made?.strokes[n]; boxes.push({ what: `the part ${i.id}`, owner: i.id, kind: 'path', points: even(l, 6), ...(solid && q?.closed && q.fill ? { hides: true } : {}) }); });
         if (viewer) area += `<path d="${ls.map(l => dPath(l)).join('')}" fill="none" stroke="none" stroke-width="${tall ? 32 : 24}" pointer-events="all"/>`;
       } else if (i.kind === 'space') {
         const { see, tilt } = spaces.get(i.id)!, low = corners([i.x, i.y, i.z], i.z[0]).map(p => see(p).at), high = corners([i.x, i.y, i.z], i.z[1]).map(p => see(p).at), edges: P[][] = low.flatMap((p, k) => [[p, low[(k + 1) % 4]], [high[k], high[(k + 1) % 4]], [p, high[k]]]);
@@ -754,10 +754,12 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       for (const b of boxes) if (b.kind === 'head') { const i = s.items.find(x => x.id === b.owner) as Vector, f = s.items.find(x => x.id === i.on) as Axes, { at, size: z } = { at: f.at, size: f.size, ...(tall ? s.tall[f.id] : {}) } as { at: At; size: At }, [x, y] = b.points[0]; if (x < at[0] - 1 || x > at[0] + z[0] + 1 || y < at[1] - 1 || y > at[1] + z[1] + 1) say('outside', `${b.what} leaves its axes`, b.owner); }
       // Whoever turns a space sees things pass in front of each other. That is what depth looks like.
       const deep = (id: string) => { const i = s.items.find(x => x.id === id)!; return i.kind === 'space' || 'on' in i && s.items.find(x => x.id === i.on)?.kind === 'space'; }, pass = (a: Box, b: Box) => beat.round && deep(a.owner) && deep(b.owner);
+      // Words on a card: what the card hides is not in their way. A card is drawn after everything of an earlier order, and after the items before it.
+      const nth = new Map(s.items.map((i, n) => [i.id, ORDER[i.kind] * 1e4 + n])), back = (b: Box) => (nth.get(b.owner) ?? Infinity) * 1e4 + boxes.indexOf(b) / 1e4;
       texts.forEach((a, k) => {
-        const pts = spread(a);
+        const pts = spread(a), card = Math.max(-Infinity, ...boxes.filter(b => b.hides && pts.every(p => inside(p, b.points))).map(back));
         for (const b of texts.slice(k + 1)) if (!pass(a, b) && (pts.some(p => inside(p, b.points)) || spread(b).some(p => inside(p, a.points)))) say('overlap', `${a.what} overlaps ${b.what}`, a.owner);
-        for (const b of boxes) { if (pass(a, b)) continue; if (b.kind === 'path' && b.points.some(p => inside(p, a.points))) say('overlap', `${a.what} sits on ${b.what}`, a.owner); if (b.kind === 'solid' && b.points.some(p => inside(p, a.points))) say('overlap', `${a.what} covers ${b.what}`, a.owner); }
+        for (const b of boxes) { if (pass(a, b)) continue; if (b.kind === 'path' && b.points.some(p => inside(p, a.points)) && back(b) > card) say('overlap', `${a.what} sits on ${b.what}`, a.owner); if (b.kind === 'solid' && b.points.some(p => inside(p, a.points))) say('overlap', `${a.what} covers ${b.what}`, a.owner); }
       });
     });
     return found.map(f => { const figure = f.owner && s.items.find(i => i.id === f.owner)?.figure; return figure ? { ...f, owner: figure } : f; });

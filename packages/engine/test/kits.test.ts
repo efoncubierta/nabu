@@ -113,6 +113,17 @@ test('what is wrong with a part that takes values is found, and where', () => {
   assert.ok(find(paper({ tile: { size: [80, 40], shapes: [{ kind: 'circle', at: [0, 0], r: 3, turn: 'angle' }] } })).some(p => /takes none/i.test(p.message)), 'a background takes nothing');
 });
 
+test('words written on a part are not in the way of what the part hides', () => {
+  const card = { name: 'Card', role: 'water', use: 'To write on.', shapes: [{ kind: 'box', at: [0, 0], size: [140, 80], fill: 'page' }] }, open = { ...card, shapes: [{ kind: 'box', at: [0, 0], size: [140, 80] }] };
+  const undo = dress(style, { kit: { ...pond(), parts: { card, open, frame }, words: undefined } });
+  try {
+    const it = (id: string, more: object): any => ({ id, name: 'It', about: 'It', on: 'ax', ...more }), line = it('l', { kind: 'line', role: 'water', from: [0, 5], to: [10, 5] }), own = (p: string, id = 'c', at = [5, 5]) => it(id, { kind: 'part', part: p, at, size: 4, ...(p === 'frame' ? { with: { count: 10 } } : {}) }), word = it('w', { kind: 'equation', at: [5, 5], size: 30, is: 'Ana' });
+    const says = (...items: any[]) => kit.checkScene({ id: 't', alt: 'x', steps: [{ name: 'One' }], items: [{ id: 'ax', kind: 'axes', name: 'Ax', about: 'x', at: [200, 200], size: [500, 400], x: [0, 10], y: [0, 10], ticks: [0, 0] }, ...items], tall: { ax: { at: [100, 300], size: [500, 400] } } } as any).join('\n');
+    assert.match(says(line, word), /w sits on the line l/); assert.equal(says(line, own('card'), word), ''); assert.match(says(line, own('open'), word), /w sits on the line l/, 'it is seen through this one');
+    assert.equal(says(own('frame', 'f'), own('card'), word), '', 'one that is drawn before'); assert.match(says(own('card'), own('frame', 'f'), word), /w sits on the part f/, 'and one that is drawn on the card'); assert.match(says(line, own('card', 'c', [6.9, 5]), word), /w sits on/, 'and it has to be all on the card');
+  } finally { undo(); }
+});
+
 test('a board puts a part where it says, with its values, and a viewer can take hold of what turns', () => {
   const undo = dress(style, { kit: { ...pond(), parts: { hand, frame }, words: undefined } });
   try {
