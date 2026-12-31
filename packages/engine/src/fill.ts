@@ -30,7 +30,7 @@ const spread = (art: string, W: number, was: number, H: number) => { const k = H
 /** Where the drawing goes, and how much larger it gets: the same for every step that is shown, so nothing jumps. */
 function room(film: Film, tall: boolean, o: Around) {
   const { W, H } = frameOf(tall, o.played), { px, gap } = saying(tall, o.played), rows = Math.max(0, ...bareOf(film, o)!.sayings(o.from, o.to).map(s => linesOf(s, tall, o.say, o.played).length)), band = rows ? rows * gap + px * 1.1 : 0;
-  const t = o.title?.(tall), b = t?.block, over = o.played ? band : 0, foot = o.played ? 0 : band, top = b ? b.at[1] + (t!.rows.length - 1) * b.gap + b.size * .7 : over + 28, it = bareOf(film, o)!.extent(tall, o.from, o.to), whole = it.x === 0 && it.y === 0 && it.w === W && it.h === size(tall).H, up = whole && !b ? over : top, all: Place = whole ? { x: 0, y: up, w: W, h: H - foot - up } : { x: 36, y: top, w: W - 72, h: H - foot - top - 28 }, k = Math.min(all.w / it.w, all.h / it.h, MOST);
+  const t = o.title?.(tall), b = t?.block, over = o.played ? band : 0, /* A phone has no room to give away at its sides. */ side = tall && o.played ? 12 : 36, foot = o.played ? 0 : band, top = b ? b.at[1] + (t!.rows.length - 1) * b.gap + b.size * .7 : over + 28, it = bareOf(film, o)!.extent(tall, o.from, o.to), whole = it.x === 0 && it.y === 0 && it.w === W && it.h === size(tall).H, up = whole && !b ? over : top, all: Place = whole ? { x: 0, y: up, w: W, h: H - foot - up } : { x: side, y: top, w: W - 2 * side, h: H - foot - top - 28 }, k = Math.min(all.w / it.w, all.h / it.h, MOST);
   return { band, whole, k, dx: all.x + all.w / 2 - (it.x + it.w / 2) * k, dy: all.y + all.h / 2 - (it.y + it.h / 2) * k };
 }
 
