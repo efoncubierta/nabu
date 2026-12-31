@@ -6,8 +6,8 @@ import type { Place } from './style.ts';
 
 /** How a drawing is put in a frame that hugs it: how much larger it gets, where it goes, and how high the frame is. */
 export interface Hug { k: number; dx: number; dy: number; H: number }
-/** The most that a drawing grows, the largest that its words get by growing, and the room left round it. */
-const MOST = 1.8, WORDS = { tall: 60, wide: 56 }, SIDE = { tall: 20, wide: 32 };
+/** The most that a drawing grows, and less for a picture without a caption, which has something else beside it. The largest that its words get by growing, the room left round it, and the room below the caption. */
+const MOST = 1.8, STILL = 1.5, BELOW = 38, WORDS = { tall: 60, wide: 56 }, SIDE = { tall: 20, wide: 32 };
 
 /** Two corners of everything that was drawn, and how high the largest words are. */
 export interface Reach { x0: number; y0: number; x1: number; y1: number; words: number }
@@ -28,7 +28,7 @@ export const filled = (all: Reach, tall: boolean): boolean => { const { W, H, m,
 export function hug(all: Reach, tall: boolean, says?: number): Hug {
   const { W, H, m } = size(tall), side = tall ? SIDE.tall : SIDE.wide, w = all.x1 - all.x0, h = all.y1 - all.y0; if (!(w >= 0) || !(h >= 0)) return { k: 1, dx: 0, dy: 0, H };
   const full = all.x0 <= 4 && all.x1 >= W - 4; if (full && all.y1 >= H - 4 && says !== undefined) return { k: 1, dx: 0, dy: 0, H };
-  const top = says === undefined ? side : Math.min(all.y0, says + (tall ? 22 : 24)), room = H - top - side, k = full ? 1 : Math.max(1, Math.min((W - 2 * side) / w, room / h, MOST, all.words ? WORDS[tall ? 'tall' : 'wide'] / all.words : MOST));
+  const top = says === undefined ? side : Math.min(all.y0, says + BELOW), room = H - top - side, k = full ? 1 : Math.max(1, Math.min((W - 2 * side) / w, room / h, says === undefined ? STILL : MOST, all.words ? WORDS[tall ? 'tall' : 'wide'] / all.words : MOST));
   // One that is as wide as its frame already is only moved up.
   return { k, dx: full || w > W - 2 * side ? 0 : W / 2 - (all.x0 + all.x1) / 2 * k, dy: top - all.y0 * k, H: Math.min(says === undefined ? Infinity : H, Math.ceil((top + h * k + Math.max(side, says === undefined ? 0 : m / 2)) / 2) * 2) };
 }

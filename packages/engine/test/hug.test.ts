@@ -46,11 +46,11 @@ test('words stop it, and what reaches both sides keeps its size', () => {
 });
 test('a diagram does the same, and one whose camera moves keeps its frame', () => {
   const s: any = { id: 'two', alt: 'Two', nodes: [{ id: 'a', kind: 'person', at: [0, 0] }, { id: 'b', kind: 'note', at: [1, 0] }], edges: [{ from: 'a', to: 'b', kind: 'flows' }], tall: { at: { a: [0, 0], b: [1, 0] } }, steps: [{ say: ['One'] }] }, now = filmOf(s).frame(9, true), was = filmOf(s, PLAIN).frame(9, true);
-  assert.ok(high(now) < high(was)); assert.equal(caption(now), caption(was)); assert.match(filmOf(s).frame(9, true, {}), /role="button"/);
+  assert.ok(high(now) < high(was)); assert.equal(caption(now), caption(was)); for (const b of filmOf(s).bits!(9, true)) if (b.place && b.id !== 'ground') assert.ok(b.place.y > 84, `${b.id} is below the words`);
   const moves = { ...s, steps: [{ say: ['One'] }, { say: ['It moves'], camera: { on: 'a', zoom: 2 } }] }; assert.equal(filmOf(moves).frame(9, true), filmOf(moves, PLAIN).frame(9, true));
 });
 test('a picture without its caption hugs too, and whoever wants the old frame can ask for it', () => {
-  const s = board(), o = { tall: true, caption: false, trim: true }, now = HUGS.sceneFrame(s, 9, o), was = PLAIN.sceneFrame(s, 9, o); assert.ok(put(now).k > 1.5); assert.equal(HUGS.sceneFrame(s, 9, { ...o, whole: true }), was); assert.ok(high(HUGS.sceneStill(s, 2, { tall: false })) <= 720);
+  const s = board(), o = { tall: true, caption: false, trim: true }, now = HUGS.sceneFrame(s, 9, o), was = PLAIN.sceneFrame(s, 9, o); assert.ok(put(now).k > 1.4); assert.equal(HUGS.sceneFrame(s, 9, { ...o, whole: true }), was); assert.ok(high(HUGS.sceneStill(s, 2, { tall: false })) <= 720);
 });
 test('a slide is always as high, with the drawing as large in it, and a video fills its frame as before', () => {
   const a = filmOf(board()), b = filmOf(board(), PLAIN), say = clean.style.letters.say as any; for (const tall of [true, false]) { assert.equal(framed(a, say).frame(9, tall), framed(b, say).frame(9, tall)); const s = a.slide!.frame(9, tall), p = a.frame(9, tall); assert.equal(high(s), tall ? 960 : 720); assert.equal(put(s).k, put(p).k); assert.equal(caption(s), caption(p)); assert.ok(put(s).y >= put(p).y); } assert.equal(b.slide, undefined);

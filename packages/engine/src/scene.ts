@@ -459,8 +459,7 @@ export function engine(style: Style) {
   function drawn(s: Scene, seconds: number, o: FrameOptions = {}, covers = false): { W: number; H: number; bits: Bit[] } {
     const h = hugged(s, o); if (!h) return plainly(s, seconds, o, covers);
     // The list of arrows belongs just below the drawing, and the words above it stay where they are.
-    const { W, bits } = plainly(s, seconds, { ...o, caption: false, trim: true }, true), say = o.caption === false ? { art: '' } : plainly(s, seconds, o).bits.at(-1)!;
-    return { W, H: h.H, bits: [bits[0], ...bits.slice(1, -1).map(b => put(b, h)), say] };
+    const { W, bits } = plainly(s, seconds, { ...o, trim: true }, true); return { W, H: h.H, bits: bits.map((b, n) => n && n < bits.length - 1 ? put(b, h) : b) };
   }
   const hugs = new WeakMap<Scene, Record<string, Hug>>();
   /** The frame that hugs a drawing, if the kit wants that. A camera chose its frame, and keeps it. */
@@ -468,7 +467,7 @@ export function engine(style: Style) {
     if (style.frame !== 'fit' || whole || caption === false && !trim || plan(s).cams.length) return;
     const says = caption === false ? 0 : Math.max(0, ...plan(s).beats.map(b => sayLines(b.say, tall).length)), key = `${tall} ${caption === false} ${says}`, all = hugs.get(s) ?? {}; hugs.set(s, all);
     const h = all[key] ??= (() => {
-      const { cam, H } = fit(s, { tall, caption: false, trim: true }), Z = size(tall), d = nothing(); for (const b of plan(s).beats) add(d, place(s, stateAt(s, b.rest, tall), tall, cam, undefined, true).boxes);
+      const { cam, H } = fit(s, { tall, caption, trim: true }), Z = size(tall), d = nothing(); for (const b of plan(s).beats) add(d, place(s, stateAt(s, b.rest, tall), tall, cam, undefined, true).boxes);
       if (legendRows(s, tall)) { d.x0 = Math.min(d.x0, Z.m); d.x1 = Math.max(d.x1, Z.W - Z.m); d.y1 = Math.max(d.y1, H - 14); } return hug(d, tall, caption === false ? undefined : says ? Z.sayY + (says - 1) * Z.sayGap : 0);
     })(); return slide ? asSlide(h, tall) : h;
   }

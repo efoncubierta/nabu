@@ -7,7 +7,7 @@
 **Decision.** A kit can say `"frame": "fit"`. Then, for every scene drawn with it:
 
 - **The box is worked out by the engine**: all that the scene takes in all of its steps, on the way from one to the next, wherever its values go by themselves, and wherever a viewer can leave its sliders. It is one box for the whole scene, so nothing jumps.
-- **The drawing gets larger**, all of it by as much: lines, words and parts keep their proportions. It never gets smaller. It stops at 1.8 times, at the sides, at the height that a frame has, and where its largest words would be 60 high when tall or 56 when wide.
+- **The drawing gets larger**, all of it by as much: lines, words and parts keep their proportions. It never gets smaller. It stops at 1.8 times, or 1.5 for a picture without its words, which has something else beside it; at the sides, at the height that a frame has, and where its largest words would be 60 high when tall or 56 when wide.
 - **The paper that is left goes.** The frame ends just below the drawing, so it is at the most as high as before.
 - **The words of a step stay where they are**, and as large. The drawing begins below the longest of them.
 - **What reaches both sides**, such as a photo or a sea, keeps its size and its place across. **A camera that moves** keeps its frame, as in 0034.
