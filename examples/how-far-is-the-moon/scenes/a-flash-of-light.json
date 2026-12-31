@@ -1,0 +1,104 @@
+{
+ "nabu": 1,
+ "id": "a-flash-of-light",
+ "alt": "The Earth and the Moon, thirty Earths apart. A flash of light goes from one to the other and back, as fast as it really does: 1.3 seconds each way.",
+ "values": {
+  "l": 0.5
+ },
+ "runs": {
+  "l": {
+   "from": 0.5,
+   "to": 30,
+   "seconds": 1.28,
+   "back": true,
+   "wait": 0.4
+  }
+ },
+ "items": [
+  {
+   "id": "page",
+   "kind": "axes",
+   "name": "The page",
+   "about": "What it is drawn on. One Earth is as wide as 1.",
+   "at": [40, 190],
+   "size": [1200, 400],
+   "x": [-1, 31.4],
+   "y": [-5.4, 5.4],
+   "ticks": [0, 0]
+  },
+  {
+   "id": "way",
+   "kind": "line",
+   "on": "page",
+   "role": "bright",
+   "thin": true,
+   "name": "The way",
+   "about": "384,400 km.",
+   "from": [0.5, 0],
+   "to": [30, 0]
+  },
+  {
+   "id": "earth",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "at": [0, 0],
+   "size": 1.48,
+   "name": "The Earth",
+   "about": "12,742 km from side to side."
+  },
+  {
+   "id": "moon",
+   "kind": "part",
+   "part": "moon",
+   "on": "page",
+   "at": [30.17, 0],
+   "size": 0.403,
+   "name": "The Moon",
+   "about": "3,474 km from side to side: a little more than a quarter of the Earth."
+  },
+  {
+   "id": "flash",
+   "kind": "dot",
+   "on": "page",
+   "role": "bright",
+   "size": 0.6,
+   "name": "A flash of light",
+   "about": "Nothing is faster: 299,792 km in a second.",
+   "at": ["l", 0]
+  }
+ ],
+ "steps": [
+  {
+   "name": "A flash of light",
+   "say": ["A flash of light, at its true speed."],
+   "hide": ["page"]
+  }
+ ],
+ "tall": {
+  "page": {
+   "at": [60, 150],
+   "size": [600, 750]
+  },
+  "earth": {
+   "on": "page",
+   "at": [15.2, -5],
+   "size": 1.878
+  },
+  "moon": {
+   "on": "page",
+   "at": [15.2, 5.21],
+   "size": 0.512
+  },
+  "way": {
+   "on": "page",
+   "from": [15.2, -4.831],
+   "to": [15.2, 5.152]
+  },
+  "flash": {
+   "on": "page",
+   "at": [15.2, "-5 + l * 0.3384"],
+   "size": 0.8
+  }
+ }
+}

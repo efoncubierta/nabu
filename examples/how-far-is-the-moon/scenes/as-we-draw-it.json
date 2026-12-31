@@ -1,0 +1,41 @@
+{
+ "nabu": 1,
+ "id": "as-we-draw-it",
+ "alt": "The Earth, and close to it the Moon, a little more than a quarter as wide.",
+ "items": [
+  {
+   "id": "earth",
+   "kind": "part",
+   "part": "earth",
+   "at": [400, 400],
+   "size": 440,
+   "name": "The Earth",
+   "about": "12,742 km from side to side."
+  },
+  {
+   "id": "moon",
+   "kind": "part",
+   "part": "moon",
+   "at": [900, 320],
+   "size": 120,
+   "name": "The Moon",
+   "about": "3,474 km from side to side: a little more than a quarter of the Earth."
+  }
+ ],
+ "steps": [
+  {
+   "name": "As we draw it",
+   "say": ["This is how we draw them."]
+  }
+ ],
+ "tall": {
+  "earth": {
+   "at": [300, 620],
+   "size": 520
+  },
+  "moon": {
+   "at": [560, 280],
+   "size": 142
+  }
+ }
+}

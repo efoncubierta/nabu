@@ -1,0 +1,506 @@
+{
+ "nabu": 1,
+ "id": "as-it-is",
+ "alt": "The Earth and the Moon as far from each other as they really are. Thirty Earths in a row reach from one to the other.",
+ "values": {
+  "n": 0
+ },
+ "items": [
+  {
+   "id": "page",
+   "kind": "axes",
+   "name": "The page",
+   "about": "What it is drawn on. One Earth is as wide as 1.",
+   "at": [40, 190],
+   "size": [1200, 400],
+   "x": [-1, 31.4],
+   "y": [-5.4, 5.4],
+   "ticks": [0, 0]
+  },
+  {
+   "id": "e1",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(1, n)", 0]
+  },
+  {
+   "id": "e2",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(2, n)", 0]
+  },
+  {
+   "id": "e3",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(3, n)", 0]
+  },
+  {
+   "id": "e4",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(4, n)", 0]
+  },
+  {
+   "id": "e5",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(5, n)", 0]
+  },
+  {
+   "id": "e6",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(6, n)", 0]
+  },
+  {
+   "id": "e7",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(7, n)", 0]
+  },
+  {
+   "id": "e8",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(8, n)", 0]
+  },
+  {
+   "id": "e9",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(9, n)", 0]
+  },
+  {
+   "id": "e10",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(10, n)", 0]
+  },
+  {
+   "id": "e11",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(11, n)", 0]
+  },
+  {
+   "id": "e12",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(12, n)", 0]
+  },
+  {
+   "id": "e13",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(13, n)", 0]
+  },
+  {
+   "id": "e14",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(14, n)", 0]
+  },
+  {
+   "id": "e15",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(15, n)", 0]
+  },
+  {
+   "id": "e16",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(16, n)", 0]
+  },
+  {
+   "id": "e17",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(17, n)", 0]
+  },
+  {
+   "id": "e18",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(18, n)", 0]
+  },
+  {
+   "id": "e19",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(19, n)", 0]
+  },
+  {
+   "id": "e20",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(20, n)", 0]
+  },
+  {
+   "id": "e21",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(21, n)", 0]
+  },
+  {
+   "id": "e22",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(22, n)", 0]
+  },
+  {
+   "id": "e23",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(23, n)", 0]
+  },
+  {
+   "id": "e24",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(24, n)", 0]
+  },
+  {
+   "id": "e25",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(25, n)", 0]
+  },
+  {
+   "id": "e26",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(26, n)", 0]
+  },
+  {
+   "id": "e27",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(27, n)", 0]
+  },
+  {
+   "id": "e28",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(28, n)", 0]
+  },
+  {
+   "id": "e29",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "size": 1.421,
+   "name": "An Earth",
+   "about": "As wide as the Earth, to measure with.",
+   "at": ["min(29, n)", 0]
+  },
+  {
+   "id": "earth",
+   "kind": "part",
+   "part": "earth",
+   "on": "page",
+   "at": [0, 0],
+   "size": 1.48,
+   "name": "The Earth",
+   "about": "12,742 km from side to side."
+  },
+  {
+   "id": "moon",
+   "kind": "part",
+   "part": "moon",
+   "on": "page",
+   "at": [30.17, 0],
+   "size": 0.403,
+   "name": "The Moon",
+   "about": "3,474 km from side to side: a little more than a quarter of the Earth."
+  }
+ ],
+ "steps": [
+  {
+   "name": "As it is",
+   "say": ["And this is where the Moon is."],
+   "hide": ["page"]
+  },
+  {
+   "name": "Thirty Earths",
+   "say": ["Thirty Earths away."],
+   "set": {
+    "n": 29
+   }
+  }
+ ],
+ "tall": {
+  "page": {
+   "at": [60, 150],
+   "size": [600, 750]
+  },
+  "earth": {
+   "on": "page",
+   "at": [15.2, -5],
+   "size": 1.878
+  },
+  "moon": {
+   "on": "page",
+   "at": [15.2, 5.21],
+   "size": 0.512
+  },
+  "e1": {
+   "on": "page",
+   "at": [15.2, "-5 + min(1, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e2": {
+   "on": "page",
+   "at": [15.2, "-5 + min(2, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e3": {
+   "on": "page",
+   "at": [15.2, "-5 + min(3, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e4": {
+   "on": "page",
+   "at": [15.2, "-5 + min(4, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e5": {
+   "on": "page",
+   "at": [15.2, "-5 + min(5, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e6": {
+   "on": "page",
+   "at": [15.2, "-5 + min(6, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e7": {
+   "on": "page",
+   "at": [15.2, "-5 + min(7, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e8": {
+   "on": "page",
+   "at": [15.2, "-5 + min(8, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e9": {
+   "on": "page",
+   "at": [15.2, "-5 + min(9, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e10": {
+   "on": "page",
+   "at": [15.2, "-5 + min(10, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e11": {
+   "on": "page",
+   "at": [15.2, "-5 + min(11, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e12": {
+   "on": "page",
+   "at": [15.2, "-5 + min(12, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e13": {
+   "on": "page",
+   "at": [15.2, "-5 + min(13, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e14": {
+   "on": "page",
+   "at": [15.2, "-5 + min(14, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e15": {
+   "on": "page",
+   "at": [15.2, "-5 + min(15, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e16": {
+   "on": "page",
+   "at": [15.2, "-5 + min(16, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e17": {
+   "on": "page",
+   "at": [15.2, "-5 + min(17, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e18": {
+   "on": "page",
+   "at": [15.2, "-5 + min(18, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e19": {
+   "on": "page",
+   "at": [15.2, "-5 + min(19, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e20": {
+   "on": "page",
+   "at": [15.2, "-5 + min(20, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e21": {
+   "on": "page",
+   "at": [15.2, "-5 + min(21, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e22": {
+   "on": "page",
+   "at": [15.2, "-5 + min(22, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e23": {
+   "on": "page",
+   "at": [15.2, "-5 + min(23, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e24": {
+   "on": "page",
+   "at": [15.2, "-5 + min(24, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e25": {
+   "on": "page",
+   "at": [15.2, "-5 + min(25, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e26": {
+   "on": "page",
+   "at": [15.2, "-5 + min(26, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e27": {
+   "on": "page",
+   "at": [15.2, "-5 + min(27, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e28": {
+   "on": "page",
+   "at": [15.2, "-5 + min(28, n) * 0.3384"],
+   "size": 1.803
+  },
+  "e29": {
+   "on": "page",
+   "at": [15.2, "-5 + min(29, n) * 0.3384"],
+   "size": 1.803
+  }
+ }
+}

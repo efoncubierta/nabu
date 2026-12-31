@@ -1,0 +1,312 @@
+{
+ "nabu": 1,
+ "id": "space",
+ "title": "Space",
+ "about": "The Earth, the Moon and what goes between them.",
+ "base": "clean",
+ "by": "Nabu",
+ "licence": "Apache-2.0",
+ "colours": {
+  "sea": {
+   "light": "#4d8fe0",
+   "dark": "#5b9cec",
+   "use": "The Earth."
+  },
+  "land": {
+   "light": "#7dbd68",
+   "dark": "#8ac977",
+   "use": "The ground of the Earth."
+  },
+  "moon": {
+   "light": "#d6d3cb",
+   "dark": "#dcd9d1",
+   "use": "The Moon."
+  },
+  "dust": {
+   "light": "#b3afa5",
+   "dark": "#b5b1a7",
+   "use": "What is darker on the Moon."
+  },
+  "flight": {
+   "light": "#ee7f73",
+   "dark": "#f18d82",
+   "use": "What people send up."
+  },
+  "bright": {
+   "light": "#f5c84a",
+   "dark": "#f6cf5e",
+   "use": "Light, and fire."
+  }
+ },
+ "parts": {
+  "earth": {
+   "name": "Earth",
+   "role": "sea",
+   "use": "The Earth, seen from space.",
+   "shapes": [
+    {
+     "kind": "circle",
+     "at": [0, 0],
+     "r": 50,
+     "fill": "sea"
+    },
+    {
+     "kind": "shape",
+     "points": [
+      [-28, -34],
+      [-12, -41],
+      [-2, -34],
+      [-10, -24],
+      [-14, -12],
+      [-24, -8],
+      [-34, -14],
+      [-37, -25]
+     ],
+     "fill": "land",
+     "smooth": true
+    },
+    {
+     "kind": "shape",
+     "points": [
+      [-16, 0],
+      [-2, 4],
+      [4, 14],
+      [-4, 26],
+      [-10, 40],
+      [-16, 30],
+      [-20, 12]
+     ],
+     "fill": "land",
+     "smooth": true
+    },
+    {
+     "kind": "shape",
+     "points": [
+      [14, -30],
+      [30, -32],
+      [41, -14],
+      [43, 2],
+      [32, 10],
+      [28, 26],
+      [18, 20],
+      [16, 4],
+      [10, -10]
+     ],
+     "fill": "land",
+     "smooth": true
+    }
+   ]
+  },
+  "moon": {
+   "name": "Moon",
+   "role": "moon",
+   "use": "The Moon, always the same side of it.",
+   "shapes": [
+    {
+     "kind": "circle",
+     "at": [0, 0],
+     "r": 50,
+     "fill": "moon"
+    },
+    {
+     "kind": "shape",
+     "points": [
+      [-26, -28],
+      [-8, -34],
+      [2, -22],
+      [-6, -8],
+      [-24, -6],
+      [-34, -16]
+     ],
+     "fill": "dust",
+     "smooth": true
+    },
+    {
+     "kind": "circle",
+     "at": [20, -14],
+     "r": 10,
+     "fill": "dust"
+    },
+    {
+     "kind": "circle",
+     "at": [-14, 20],
+     "r": 8,
+     "fill": "dust"
+    },
+    {
+     "kind": "circle",
+     "at": [18, 20],
+     "r": 5,
+     "fill": "dust"
+    },
+    {
+     "kind": "circle",
+     "at": [2, 36],
+     "r": 4,
+     "fill": "dust"
+    }
+   ]
+  },
+  "rocket": {
+   "name": "Rocket",
+   "role": "flight",
+   "use": "A journey into space.",
+   "shapes": [
+    {
+     "kind": "shape",
+     "points": [
+      [-10, 34],
+      [0, 50],
+      [10, 34]
+     ],
+     "fill": "bright"
+    },
+    {
+     "kind": "shape",
+     "points": [
+      [-14, 10],
+      [-32, 32],
+      [-12, 32]
+     ],
+     "fill": "flight",
+     "mirror": true
+    },
+    {
+     "kind": "shape",
+     "points": [
+      [0, -52],
+      [13, -34],
+      [16, -8],
+      [14, 34],
+      [-14, 34],
+      [-16, -8],
+      [-13, -34]
+     ],
+     "fill": "page",
+     "smooth": false
+    },
+    {
+     "kind": "circle",
+     "at": [0, -14],
+     "r": 7,
+     "fill": "sea"
+    }
+   ]
+  },
+  "ray": {
+   "name": "Light",
+   "role": "bright",
+   "use": "A flash of light.",
+   "shapes": [
+    {
+     "kind": "circle",
+     "at": [0, 0],
+     "r": 22,
+     "fill": "bright"
+    },
+    {
+     "kind": "line",
+     "points": [
+      [0, -32],
+      [0, -48]
+     ],
+     "repeat": {
+      "times": 1,
+      "step": [0, 0]
+     }
+    },
+    {
+     "kind": "line",
+     "points": [
+      [0, 32],
+      [0, 48]
+     ]
+    },
+    {
+     "kind": "line",
+     "points": [
+      [32, 0],
+      [50, 0]
+     ],
+     "mirror": true
+    },
+    {
+     "kind": "line",
+     "points": [
+      [23, -23],
+      [35, -35]
+     ],
+     "mirror": true
+    },
+    {
+     "kind": "line",
+     "points": [
+      [23, 23],
+      [35, 35]
+     ],
+     "mirror": true
+    }
+   ]
+  },
+  "car": {
+   "name": "Car",
+   "role": "flight",
+   "use": "Going somewhere by road.",
+   "shapes": [
+    {
+     "kind": "shape",
+     "points": [
+      [-38, -4],
+      [-24, -34],
+      [22, -34],
+      [42, -4]
+     ],
+     "fill": "page"
+    },
+    {
+     "kind": "line",
+     "points": [
+      [0, -34],
+      [0, -4]
+     ]
+    },
+    {
+     "kind": "shape",
+     "points": [
+      [-70, 32],
+      [-70, 4],
+      [-58, -5],
+      [50, -5],
+      [70, 8],
+      [70, 32]
+     ],
+     "fill": "flight"
+    },
+    {
+     "kind": "circle",
+     "at": [-36, 34],
+     "r": 15,
+     "fill": "page"
+    },
+    {
+     "kind": "circle",
+     "at": [38, 34],
+     "r": 15,
+     "fill": "page"
+    },
+    {
+     "kind": "circle",
+     "at": [-36, 34],
+     "r": 4,
+     "fill": "ink"
+    },
+    {
+     "kind": "circle",
+     "at": [38, 34],
+     "r": 4,
+     "fill": "ink"
+    }
+   ]
+  }
+ }
+}
