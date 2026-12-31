@@ -43,6 +43,7 @@ A decision is never rewritten when it changes. The new one says which it replace
 | [0035](0035-a-drawing-of-its-own-when-tall.md) | When tall, what stands on axes can have another place | Accepted |
 | [0036](0036-richer-figures.md) | More that figures of maths can show | Accepted |
 | [0037](0037-a-talk-is-a-video.md) | A deck becomes a video, and its notes are the clock | Accepted |
+| [0038](0038-globes-solids-and-words-on-photos.md) | Globes, solids that turn, and words on a photo | Accepted |
 | [0039](0039-slides-that-fill.md) | A few words and one drawing can fill a slide | Accepted |
 | [0040](0040-one-idea-in-every-form.md) | An article in Markdown, and one command for every form of an idea | Accepted |
 | [0041](0041-the-first-release.md) | Two programs, one line to install them, and a talk to begin with | Accepted |

@@ -24,7 +24,7 @@ One question decides: *would somebody who makes a talk, a manual or a video want
 1. **Better decks.** Slides that look made by somebody: a change from one to the next, scenes that fill the screen, photos and screenshots, more layouts. [The design](designs/better-decks.md).
 2. **A talk becomes a video**, with one command. Each stop lasts what it takes to read or to say its notes. Built: [the design](designs/a-talk-as-a-video.md) and [the decision](decisions/0037-a-talk-is-a-video.md).
 3. **One idea, taken all the way**: an article with its slides, its short video and its interactive version, all from the same files. What is hard there is put right here. Built: [the design](designs/one-idea.md) and [the decision](decisions/0040-one-idea-in-every-form.md).
-4. **The first release, 0.1**: installed with one line, a short README, its final name, and its six languages read by people who speak them. Prepared: [the design](designs/first-release.md) and [the decision](decisions/0041-the-first-release.md). What is left is the owner's.
-5. **A website and its documentation**, with that idea as the main example.
+4. **The first release, 0.1**: installed with one line, a short README, and its six languages read by people who speak them. Prepared: [the design](designs/first-release.md) and [the decision](decisions/0041-the-first-release.md). What is left is the owner's.
+5. **Its documentation on GitHub**, with that idea as the main example. A website of its own can come later.
 
-Each step ends with something that can be used. Publishing anything, the name and the domain wait for a clear yes from the owner.
+Each step ends with something that can be used. Publishing anything waits for a clear yes from the owner. The name stays Nabu, and GitHub is its home for now: decided on 31 December 2026.

@@ -19,4 +19,3 @@ How to do things that come back. Each one says when to use it, the steps, and ho
 - [The server doesn't answer](server-trouble.md)
 - [Try Nabu with agents](try-it-with-agents.md)
 - [Make a release](release.md)
-- [Change the name](change-the-name.md)

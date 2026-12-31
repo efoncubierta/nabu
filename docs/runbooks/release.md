@@ -37,7 +37,7 @@ nabu new my-talk && cd my-talk && nabu make video talk.json
 
 The first time only:
 
-1. Decide [the name](change-the-name.md). Everything after this is hard to change.
+1. The name is Nabu, and GitHub is its home: that is decided. It is hard to change after this.
 2. Make the repository public. Its whole history is read by whoever wants to.
 
 Each time:

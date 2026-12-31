@@ -41,4 +41,6 @@ Macs with Intel: it is built, and was not tried. A Linux with a screen, where th
 
 **What it can't do.** Windows works only through WSL, and that was not tried. The programs aren't signed, so macOS stops one that was downloaded with a browser instead of with the line.
 
-**If it is wrong**, a release can be taken away, but not from whoever has it. The name is what costs most to change afterwards: see [what depends on it](../runbooks/change-the-name.md).
+**If it is wrong**, a release can be taken away, but not from whoever has it. The name is what costs most to change afterwards: it is in the commands, the documents, the variables and the tags of pages.
+
+**The name stays**, as the owner decided on 31 December 2026. Nabu lives in GitHub for now, so it needs no address of its own, and it is for whoever makes presentations, videos, articles or materials for a site, not only for learning.

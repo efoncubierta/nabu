@@ -29,18 +29,26 @@ const chevron = (a, b, long, wide, colour, w) => {
 };
 // A coloured line has a dark one under it, and a shade of its colour that shows by itself.
 const lined = (points, role, w) => line(points, w + 4, 'outline') + line(points, w, `line_${role}`);
+// Two lines that differ in light and not only in colour, so they are told apart on any ground, on paper, and by whoever sees colours in another way.
+const toned = (points, role, w, tone) => { const core = tone === 'light' ? `color-mix(in srgb,${v(role)} 30%,#ffffff)` : `color-mix(in srgb,${v(role)} 25%,#1a1030)`, d = dPath(points); return [[w + 6, tone === 'light' ? '#1a1f2b' : '#ffffff'], [w, core]].map(([wide, c]) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round"/>`).join(''); };
 const board = {
   axis: (a, b) => line([a, b], 'line-edge') + chevron(a, b, 11, 6, 'ink', 'line-edge'),
   tick: ([x, y], upright) => line(upright ? [[x, y - 5], [x, y + 5]] : [[x - 5, y], [x + 5, y]], 'line-edge'),
   rule: (points, main) => line(points, main ? 1.75 : 1, main ? 'muted' : 'line'),
-  curve: (points, role, thick, thin) => thin ? line(points, 3, 'outline') : lined(points, role, thick ? 12 : 4),
+  curve: (points, role, thick, thin, tone) => tone ? toned(points, role, thick ? 12 : 7, tone) : thin ? line(points, 3, 'outline') : lined(points, role, thick ? 12 : 4),
   vector: (a, b, role) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d], at = (k, s) => [b[0] - u[0] * k - u[1] * s, b[1] - u[1] * k + u[0] * s]; return lined([a, at(16, 0)], role, 4) + `<path d="${dPath([b, at(21, 12), at(21, -12)], null, true)}" fill="${v(`line_${role}`)}" stroke="${v('outline')}" stroke-width="2" stroke-linejoin="round"/>`; },
   dot: (at, role, r = 9, paint = 1) => disc(at, r, role, 'line-main', paint),
   part: placed,
   plane: c => `<path d="${dPath(c, null, true)}" fill="${v('raised')}" stroke="${v('muted')}" stroke-width="${v('line-edge')}" stroke-linejoin="round"/>`,
   // The lighter, the nearer to the page.
   surface: (cells, role) => cells.map(({ at, light, high }) => { const c = `color-mix(in srgb,color-mix(in srgb,${v(role)} ${Math.round(30 + 70 * clamp(high))}%,${v('raised')}),${v('outline')} ${Math.round(38 * (1 - clamp(light)))}%)`; return `<path d="${dPath(at, null, true)}" fill="${c}" stroke="${c}" stroke-width="1"/>`; }).join(''),
-  face: (c, light, role, clear) => `<path d="${dPath(c, null, true)}" fill="color-mix(in srgb,${v(role)} ${Math.round(100 - 45 * (1 - clamp(light)))}%,#20242e)"${clear ? ' fill-opacity="0.22"' : ''} stroke="${v('outline')}" stroke-width="${v('line-edge')}" stroke-linejoin="round"/>`,
+  face: (c, light, role, clear, smooth) => `<path d="${dPath(c, null, true)}" fill="color-mix(in srgb,${v(role)} ${Math.round(100 - 45 * (1 - clamp(light)))}%,#20242e)"${clear ? ' fill-opacity="0.22"' : ''} stroke="${smooth ? clear ? 'none' : `color-mix(in srgb,${v(role)} ${Math.round(100 - 45 * (1 - clamp(light)))}%,#20242e)` : v('outline')}" stroke-width="${smooth ? 1 : v('line-edge')}" stroke-linejoin="round"/>`,
+  globe(what, points, role, [x, y], r, lit) {
+    // Without a light of its own, it is darker at the far side from the lamp, as solids are.
+    const ring = (cx, cy, q) => `M${f1(cx - q)} ${f1(cy)}a${f1(q)} ${f1(q)} 0 1 0 ${f1(2 * q)} 0a${f1(q)} ${f1(q)} 0 1 0 ${f1(-2 * q)} 0z`;
+    if (what !== 'ball') return `<path d="${dPath(points, null, true)}" fill="${what === 'night' ? '#141824' : v(role)}"${what === 'night' ? ' opacity="0.62"' : ''}/>`;
+    return `<path d="${ring(x, y, r)}" fill="${v(role)}"/>${lit ? [.95, .85, .72].map(k => `<path d="${ring(x, y, r)}${ring(x - (1 - k) * r * .65, y - (1 - k) * r * .65, r * k)}" fill="#20242e" fill-rule="evenodd" opacity="0.13"/>`).join('') : ''}<path d="${ring(x, y, r)}" fill="none" stroke="${v('outline')}" stroke-width="${v('line-edge')}"/>`;
+  },
   ball: ([x, y], r, role) => disc([x, y], r, role, 'line-edge') + `<circle cx="${f1(x - r * .3)}" cy="${f1(y - r * .3)}" r="${f1(r * .22)}" fill="${v('bg')}"/>`,
   bar: (x, y, w, h, role) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${v(role)}" stroke="${v('outline')}" stroke-width="${v('line-edge')}" stroke-linejoin="round"/>`,
   area: (top, bottom, role, dark) => `<path d="${dPath([...top, ...[...bottom].reverse()], null, true)}" fill="${dark ? `color-mix(in srgb,${v(role)} 25%,#20242e)` : v(role)}" opacity="${dark ? .85 : .6}"/>`,
@@ -80,7 +88,7 @@ const slides = {
 
 /** @type {import('nabu/engine/style.ts').Style} */
 const style = {
-  parts: PARTS, own, arrow, motion: MOTION, views: { flat }, board, slides, roles: ['hot', 'glow'], nature: { warm: 'choice', cool: 'main', hot: 'hot', glow: 'glow' },
+  parts: PARTS, own, arrow, motion: MOTION, views: { flat }, board, slides, roles: ['hot', 'glow'], nature: { warm: 'choice', cool: 'main', hot: 'hot', glow: 'glow', land: 'done' },
   arrows: { flows: { name: 'goes to', room: 16 }, answers: { name: 'answers', room: 16 }, needs: { name: 'needs', room: 16 }, becomes: { name: 'becomes', room: 20 } },
   boundary: (c, depth = 0) => { const xs = c.map(p => p[0]), ys = c.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys); return panel(x, y, Math.max(...xs) - x, Math.max(...ys) - y, depth % 2 ? 'bg' : 'raised', 'muted'); },
   // The same as the parts do. What is wide opens a little less, so that it doesn't rush.

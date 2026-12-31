@@ -1,9 +1,11 @@
 import { paced } from './filming.ts';
 import { type Box, type Track, faded, caption as lines, inside, letters, size, spread, track, wide } from './boxes.ts';
 import type { Bit } from './change.ts';
-import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg } from './draw.ts';
+import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg, v as v0 } from './draw.ts';
 import { type Functions, type Maths, type Num, type Scope, type Values, between, along, compile, lay, num, reserved, roles, scope, signature, spoken, sums, timeOf, written } from './maths.ts';
 import { type P3, behind, corners, heightAt, look, patches, slant, survey } from './space.ts';
+import { dotsOf, standing } from './over.ts';
+import { front, night, over, patch, pieces, round } from './globe.ts';
 import { stepsOf } from './dials.ts';
 import { type Loop, loopAt, parted, roundOf, stopAt, tremble } from './loops.ts';
 import { type FigureItem, type Made, uses } from './figures/figure.ts';
@@ -26,7 +28,7 @@ type Shown = {
   id: string; /** What it is called, for a viewer who chooses it. It is also its name for a screen reader, so it must not give an answer away. */ name: string; /** What a viewer reads once they choose it, so it must not give an answer away either. */ about: string;
   /** For a page that asks which of these: true marks what a viewer may choose, with a click, a tap, Enter or Space, and it reports with the same choose event as a part of a scene. Once any item says it, only those items can be chosen. If none does, all of them can. */ choosable?: boolean;
 };
-type Drawn = { /** The id of the axes or the space it is drawn on. */ on: string; role: string; label?: Maths; /** Moves the label from its place beside the end, in pixels. */ nudge?: At };
+type Drawn = { /** The id of the axes, the space or the photo it is drawn on. */ on: string; role: string; label?: Maths; /** Moves the label from its place beside the end, in pixels. */ nudge?: At };
 
 /** Two sums on axes, three in a space. */
 export type Spot = [Num, Num] | [Num, Num, Num];
@@ -48,13 +50,32 @@ export interface Curve extends Shown, Drawn { kind: 'curve'; /** A sum of x and 
 export interface Vector extends Shown, Drawn { kind: 'vector'; from?: Spot; to: Spot; /** The id of a grid that carries it along. */ by?: string }
 export interface Dot extends Shown, Drawn { kind: 'dot'; at: Spot; by?: string; /** How wide it is, in units of its axes, for something to count. Left out, a point: as large as the style draws one. Not in a space. */ size?: number }
 /** A straight line between two places. */
-export interface Line extends Shown, Drawn { kind: 'line'; from: Spot; to: Spot; /** A heavy one, to tell it from another that it meets, such as the hour hand of a clock from the minute hand. */ thick?: boolean; /** One dark, narrow line, without its colour: the side of a shape, or a mark on a scale. */ thin?: boolean }
+export interface Line extends Shown, Drawn { kind: 'line'; from: Spot; to: Spot; /** A heavy one, to tell it from another that it meets, such as the hour hand of a clock from the minute hand. */ thick?: boolean; /** One dark, narrow line, without its colour: the side of a shape, or a mark on a scale. */ thin?: boolean; /** Told apart from another line without its colour, on any ground and in both themes: light with a dark edge, or dark with a light edge. A little of its colour stays in it. */ tone?: 'light' | 'dark'; /** In pieces, with gaps. */ dashed?: boolean }
 /** The way of a moving point: two or three sums of t and the values. */
 export interface Path extends Shown, Drawn { kind: 'path'; at: Spot; from?: Num; to: Num; /** One dark, narrow line, without its colour, such as the edge of a circle. */ thin?: boolean }
 /** Ground over the floor of a space. What is behind a hill is drawn faintly, so it is never lost. */
 export interface Surface extends Shown { kind: 'surface'; on: string; role: string; /** Its height: a sum of x, y and the values. */ z: Num; /** How many cells along each side. */ cells?: number }
 /** One flat side of a solid in a space, such as a side of a box. Its corners are sums, so sides can fold and turn. What is nearer covers what is behind it. Its label is written in its middle, while nothing covers that and it isn't seen from its edge. */
-export interface Face extends Shown, Drawn { kind: 'face'; /** Three or more, in order round the side. */ corners: Spot[]; /** Glass: what is behind it can be seen. */ clear?: boolean }
+export interface Face extends Shown, Drawn { kind: 'face'; /** Three or more, in order round the side. */ corners: Spot[]; /** Glass: what is behind it can be seen. */ clear?: boolean; /** A piece of a curved side, such as that of a cylinder: no line is drawn round it. */ smooth?: boolean }
+/** A round ball in a space, such as the Earth. What is drawn on it are items of kind mark. */
+export interface Ball extends Shown {
+  kind: 'ball'; on: string; role: string; /** Its middle. */ at: Spot; /** From its middle to its edge, in units of the space. */ size: Num;
+  /** Degrees that its axis leans to the right, along x. Left out, it is upright. */ lean?: Num;
+  /** Degrees that it has turned round its axis, towards the east. */ spin?: Num;
+  /** The place that light comes from. The other half of the ball is then dark, with what is on it. */ sun?: Spot;
+}
+/** Something drawn on a ball, by longitude and latitude in degrees: east and north are more than 0. Write one of round, shape, way or at. What is behind isn't drawn. */
+export interface Mark extends Shown {
+  kind: 'mark'; /** The id of the ball. */ on: string; role: string;
+  /** A round patch: its middle, and how many degrees it reaches from there. All that reach as far have the same area. */ round?: [lon: Num, lat: Num, wide: Num];
+  /** A shape with colour, such as an island: its corners in order. It reaches less than 90 degrees from its middle: make a larger one of several. */ shape?: [lon: number, lat: number][];
+  /** A line from each place to the next, by the shortest way over the ball. */ way?: [lon: Num, lat: Num][];
+  /** With way: along the map and not the shortest, so that a circle of latitude is level. */ level?: boolean;
+  /** One dark, narrow line, without its colour. With way. */ thin?: boolean;
+  /** With way, and as for a line. */ tone?: 'light' | 'dark'; dashed?: boolean;
+  /** A point. */ at?: [lon: Num, lat: Num]; /** A larger point, with a larger label. With at. */ big?: boolean;
+  /** Beside a point, or at the end of a way. */ label?: Maths; nudge?: At;
+}
 /** The arc between two directions, in radians from the x axis. */
 export interface Arc extends Shown, Drawn { kind: 'arc'; from: Num; to: Num; radius: number }
 /** One bar for each name, at 1, 2, 3 along the x axis. */
@@ -65,13 +86,14 @@ export interface Area extends Shown, Drawn { kind: 'area'; y: Num; base?: Num; f
 export interface Grid extends Shown { kind: 'grid'; on: string; matrix?: [[Num, Num], [Num, Num]] }
 export interface Equation extends Shown {
   kind: 'equation';
-  /** The axes it stands on, so that it can follow a value. Left out, it is on the page. */ on?: string;
+  /** The axes it stands on, so that it can follow a value, or a photo. Left out, it is on the page. */ on?: string;
   /** On the page, two numbers in pixels: its middle, on the baseline. On axes, two sums in their units: its middle, across and up. */ at: [Num, Num];
   /** How large its letters are, in pixels, on axes too. */ size?: number; is: Maths;
 }
-/** A photograph, or any picture made of dots, below everything else on the board. Axes in the same place let lines, circles and dots point at what it shows. */
+/** A photograph, or any picture made of dots, below everything else on the board. Words, arrows, lines, circles and dots can stand on it, with its id as their `on`: from 0 to 1 across, and up in the same units, so up to 0.75 for a photo of 4 by 3. They get an edge in the colour of the page, so that they are seen on any picture. */
 export interface Photo extends Shown {
   kind: 'photo'; /** Top left corner and size, in pixels. Give it the proportions of the picture, or some of it is cut off. */ at: At; size: At;
+  /** Which part of the picture is shown, if not all of it: from the left, from the bottom, how wide and how high, in the units of what stands on it, so a whole photo of 4 by 3 is [0, 0, 1, 0.75]. Its place then has the proportions of that part. What stands on it keeps its place on the picture. The tall version can show another part. */ crop?: Crop;
   /** The picture itself, written out: data:image/jpeg;base64, and then its data. Also png and webp. Never an address, because a file of Nabu is whole by itself. Some 700 dots across are enough, and 600,000 letters are the most. */ source: string;
   /** Whose it is, as its licence asks, such as 'Photo: NASA'. It is written below the picture. */ credit: string;
 }
@@ -84,7 +106,7 @@ export interface PartItem extends Shown {
   /** What each value that the part takes is: a sum of the values of the board, such as { "angle": "m * 6" }. */ with?: Record<string, Num>;
   /** Another colour, in place of the part's own. Only for a part of a kit. */ role?: string;
 }
-export type Item = FigureItem | PartItem | Photo | Axes | Space | Line | Path | Surface | Face | Curve | Vector | Dot | Arc | Bars | Area | Grid | Equation;
+export type Item = FigureItem | PartItem | Photo | Axes | Space | Line | Path | Surface | Face | Ball | Mark | Curve | Vector | Dot | Arc | Bars | Area | Grid | Equation;
 
 export interface BoardStep {
   name?: string; say?: string[]; show?: string[]; hide?: string[]; highlight?: string[];
@@ -134,10 +156,13 @@ export interface Board {
    */
   tall?: Record<string, Upright>;
 }
+/** From the left, from the bottom, how wide and how high. */
+export type Crop = [left: number, bottom: number, width: number, height: number];
 /** The place of something in the portrait version. What is left out is as in the wide one. */
 export interface Upright {
   /** For what stands on axes: the same axes again. Then the rest is in their units, and can use the values. Without it, what stands on axes keeps its place on them. */ on?: string;
   /** In pixels, or with `on` two sums in the units of the axes. */ at?: [Num, Num]; size?: At | number;
+  /** For a photo: which part of it is shown when tall. [0, 0, 1, …] is all of its width. */ crop?: Crop;
   /** Where a line or a vector on axes starts and ends, or where an area does. */ from?: [Num, Num] | Num; to?: [Num, Num] | Num;
   /** The other edges of an area on axes. */ y?: Num; base?: Num;
   /** Moves its label there, instead of the nudge of the wide version. */ nudge?: At;
@@ -152,7 +177,7 @@ const GHOST = .3, /** How much of a part or a line can be seen while it has no c
 const PHOTO = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/, HEAVY = 600000;
 /** What comes along its own way, for each motion that lets it. Everything else is brought in whole by the style. */
 const LINES = ['axes', 'curve', 'line', 'path', 'arc', 'vector', 'area'], ALONG: Record<Motion, string[]> = { draw: LINES, grow: [...LINES, 'bars', 'surface'], fade: [], slide: [] };
-const ORDER = { photo: -1, axes: 0, space: 0, line: 2.5, path: 2.5, surface: 1.6, face: 4, grid: 1, area: 1.5, bars: 2, curve: 2, arc: 2, vector: 3, part: 3.5, dot: 4, equation: 5 };
+const ORDER = { photo: -1, axes: 0, space: 0, line: 2.5, path: 2.5, surface: 1.6, face: 4, ball: 4, mark: 4, grid: 1, area: 1.5, bars: 2, curve: 2, arc: 2, vector: 3, part: 3.5, dot: 4, equation: 5 };
 
 /** words are what the player says, for what is said in the picture. */
 export function board(style: Style, words: { step: string } = wordsIn(style.lang)) {
@@ -170,10 +195,10 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     return some ? { ...u, board: { ...u.board, items } } : u;
   };
   const opened = new WeakMap<Board, [Unfolded?, Unfolded?]>(), speaking = new WeakSet<Plain>();
-  const open = (s: Board, tall = false): Unfolded => { const both = opened.get(s) ?? []; opened.set(s, both); const u = both[+tall] ??= upright(tall, unfold(s, { tall, role: Object.values(style.parts)[0][1], roles: Object.values(style.parts).map(p => p[1]), nature: style.nature, lang: style.lang, parts: style.parts, figures: style.figures, elsewhere: style.elsewhere })); if (u.told.length || u.wrong.length) speaking.add(u.board); return u; };
+  const open = (s: Board, tall = false): Unfolded => { const both = opened.get(s) ?? []; opened.set(s, both); const u = both[+tall] ??= upright(tall, unfold(standing(s, tall), { tall, role: Object.values(style.parts)[0][1], roles: Object.values(style.parts).map(p => p[1]), nature: style.nature, lang: style.lang, parts: style.parts, figures: style.figures, elsewhere: style.elsewhere })); if (u.told.length || u.wrong.length) speaking.add(u.board); return u; };
   const made = (s: Board, tall = false): Plain => { const u = open(s, tall); if (u.wrong.length) throw new Error(`Scene ${s.id}: ${mistakes(s).join('; ')}`); return u.board; };
   /** What can't be drawn. The figures say what is wrong with them, and the rest is checked without them. */
-  const mistakes = (s: Board): string[] => { const u = open(s), wide = validate(u.board), t = u.board.tall && Object.values(u.board.tall).some(x => x.on !== undefined) ? validate(open(s, true).board) : []; return [...wide, ...t.filter(x => !wide.includes(x)).map(x => `in the tall version ${x}`), ...u.wrong]; };
+  const mistakes = (s: Board): string[] => { const u = open(s), wide = validate(u.board), t = u.board.tall && Object.values(u.board.tall).some(x => x.on !== undefined || x.crop !== undefined) ? validate(open(s, true).board) : []; return [...wide, ...t.filter(x => !wide.includes(x)).map(x => `in the tall version ${x}`), ...u.wrong]; };
   /** What is said to whoever can't see it, at a moment, about the wide version or the tall one: what the author wrote, and then every figure on screen. */
   const heardOf = (s: Board, st: State, tall = false): string => { const all = open(s, tall).told.filter(f => st.on[f.with] > 0).map(f => f.says(st.raw, st.on)), own = s.alt?.trim() ?? ''; return !all.length ? s.alt ?? '' : [...(own ? [/[.!?…]$/.test(own) ? own : `${own}.`] : []), ...all].join(' '); };
 
@@ -204,9 +229,11 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       }
       if ('on' in i && i.on !== undefined) {
         const under = ids.get(i.on)?.kind, deep = under === 'space';
-        if (deep ? !['dot', 'line', 'vector', 'path', 'surface', 'face'].includes(i.kind) : under !== 'axes') out.push(deep ? `${i.id} can't be in a space: only dots, lines, vectors, paths, surfaces and faces can` : `${i.id} is on ${i.on}, which is not a set of axes`);
-        if (!deep && (i.kind === 'surface' || i.kind === 'face')) out.push(`${i.id} needs a space`);
-        for (const p of i.kind === 'dot' || i.kind === 'path' ? [i.at] : i.kind === 'line' || i.kind === 'vector' ? [i.from, i.to] : i.kind === 'face' ? i.corners : []) if (p && p.length !== (deep ? 3 : 2)) out.push(`${i.id} needs ${deep ? 'three numbers in a space' : 'two numbers on axes'}`);
+        if (i.kind === 'mark') { if (under !== 'ball') out.push(`${i.id} is on ${i.on}, which is not a ball`); }
+        else if (under === 'ball') out.push(`${i.id} can't be on a ball: only marks can`);
+        else if (deep ? !['dot', 'line', 'vector', 'path', 'surface', 'face', 'ball'].includes(i.kind) : under !== 'axes') out.push(deep ? `${i.id} can't be in a space: only dots, lines, vectors, paths, surfaces, faces and balls can` : `${i.id} is on ${i.on}, which is not a set of axes`);
+        if (!deep && (i.kind === 'surface' || i.kind === 'face' || i.kind === 'ball')) out.push(`${i.id} needs a space`);
+        for (const p of i.kind === 'ball' ? [i.at, i.sun] : i.kind === 'dot' || i.kind === 'path' ? [i.at] : i.kind === 'line' || i.kind === 'vector' ? [i.from, i.to] : i.kind === 'face' ? i.corners : []) if (p && p.length !== (deep ? 3 : 2)) out.push(`${i.id} needs ${deep ? 'three numbers in a space' : 'two numbers on axes'}`);
         if (deep && 'by' in i && i.by) out.push(`${i.id} can't be carried by a grid in a space`);
       }
       if (i.kind === 'space') { sum(i.turn, i.id); sum(i.tilt, i.id); sum(i.lens, i.id); for (const r of [i.x, i.y, i.z]) if (!(r[0] < r[1])) out.push(`${i.id} has a side with no length`); if (i.labels && (i.labels.length !== 3 || i.labels.some(l => !l))) out.push(`${i.id} needs three labels`); }
@@ -215,12 +242,21 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       if ('label' in i) maths(i.label, i.id);
       if (i.kind === 'axes') i.rules?.forEach((step, k) => { const [a, b] = k ? i.y : i.x; if (step < 0 || step && (b - a) / step > 40) out.push(`${i.id} has too many fine lines ${k ? 'up its y axis' : 'along its x axis'}. Put more distance between them`); });
       if ('thin' in i && i.thin && 'thick' in i && i.thick) out.push(`${i.id} can't be thin and thick`);
+      if ('thin' in i && i.thin && 'tone' in i && i.tone) out.push(`${i.id} can't be thin and have a tone: a thin line is always dark`);
       if (i.kind === 'curve') { sum(i.y, i.id, ['x']); sum(i.from, i.id); sum(i.to, i.id); }
       if (i.kind === 'bars') { sum(i.y, i.id, ['i']); sum(i.write, i.id, ['i']); if (!i.names.length) out.push(`${i.id} has no bars`); }
       if (i.kind === 'area') { sum(i.y, i.id, ['x']); sum(i.base, i.id, ['x']); sum(i.from, i.id); sum(i.to, i.id); }
       if (i.kind === 'vector' || i.kind === 'line') [...(i.from ?? []), ...i.to].forEach(n => sum(n, i.id));
       if (i.kind === 'surface') { sum(i.z, i.id, ['x', 'y']); if (i.cells !== undefined && !(i.cells >= 4 && i.cells <= 60)) out.push(`${i.id} needs from 4 to 60 cells`); }
       if (i.kind === 'face') { i.corners.flat().forEach(n => sum(n, i.id)); if (i.corners.length < 3) out.push(`${i.id} needs three corners or more`); if (!style.board.face) out.push(`${i.id} can't be drawn: this style has no faces`); }
+      if (i.kind === 'ball') { for (const n of [...i.at, ...i.sun ?? [], i.size, i.lean, i.spin]) sum(n, i.id); if (typeof i.size === 'number' && !(i.size > 0)) out.push(`${i.id} has no size`); if (!B.globe) out.push(`${i.id} can't be drawn: this style has no balls`); }
+      if (i.kind === 'mark') {
+        for (const n of [...i.round ?? [], ...i.way?.flat() ?? [], ...i.at ?? []]) sum(n, i.id);
+        if ([i.round, i.shape, i.way, i.at].filter(x => x !== undefined).length !== 1) out.push(`${i.id} needs one of round, shape, way or at`);
+        if (i.shape && i.shape.length < 3) out.push(`${i.id} needs three corners or more`); if (i.way && i.way.length < 2) out.push(`${i.id} needs two places or more`);
+        if (!i.way && (i.level || i.thin || i.tone || i.dashed)) out.push(`${i.id} has level, thin, tone or dashed, which are for a way`); if (!i.at && i.big) out.push(`${i.id} is big, which is for a point`);
+        if (i.label !== undefined && !i.at && !i.way) out.push(`${i.id} has a label, which is for a point or a way`);
+      }
       if (i.kind === 'path') { i.at.forEach(n => sum(n, i.id, ['t'])); sum(i.from, i.id); sum(i.to, i.id); }
       if (i.kind === 'dot') { i.at.forEach(n => sum(n, i.id)); if (i.size !== undefined && !(i.size > 0 && ids.get(i.on)?.kind === 'axes')) out.push(`${i.id} has a size, which has to be more than 0, and on axes`); }
       if (i.kind === 'arc') { sum(i.from, i.id); sum(i.to, i.id); }
@@ -229,7 +265,8 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       if (i.kind === 'photo') {
         if (i.source.length > HEAVY) out.push(`${i.id} is too heavy: it has ${i.source.length} letters, and ${HEAVY} are the most. Make the picture smaller`); else if (!PHOTO.test(i.source)) out.push(`${i.id} needs its picture written out, as data:image/jpeg;base64, or png or webp, and not an address`);
         if (!i.credit.trim()) out.push(`${i.id} doesn't say whose picture it is`);
-        const t = (s.tall[i.id]?.size ?? i.size) as At; if (![...i.size, ...[t].flat()].every(n => n > 0) || !Array.isArray(t)) out.push(`${i.id} has no size`); else if (Math.abs(i.size[0] / i.size[1] / (t[0] / t[1]) - 1) > .02) out.push(`${i.id} has other proportions in the tall version, so one of them cuts it`);
+        const t = (s.tall[i.id]?.size ?? i.size) as At; if (![...i.size, ...[t].flat()].every(n => n > 0) || !Array.isArray(t)) out.push(`${i.id} has no size`); else if (!i.crop && !s.tall[i.id]?.crop && Math.abs(i.size[0] / i.size[1] / (t[0] / t[1]) - 1) > .02) out.push(`${i.id} has other proportions in the tall version, so one of them cuts it. Say with crop which piece of it each one shows`);
+        if (i.crop) { const [l, b, w, h] = i.crop, dots = dotsOf(i.source); if (!dots) out.push(`${i.id} shows a part of its picture, and the picture doesn't say how many dots it has`); else if (i.crop.length !== 4 || !(l >= 0 && b >= 0 && w > 0 && h > 0 && l + w <= 1.001 && b + h <= dots[1] / dots[0] + .001)) out.push(`${i.id} shows a part that is not in its picture, which goes from 0 to 1 across and from 0 to ${Math.round(dots[1] / dots[0] * 1000) / 1000} up`); }
       }
       if ((i.kind === 'axes' || i.kind === 'space' || i.kind === 'photo' || i.kind === 'equation' && i.on === undefined) && !s.tall[i.id]) out.push(`${i.id} has no place in the tall version`);
     }
@@ -416,6 +453,9 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     return out;
   };
 
+  /** A line in pieces. It ends with one, so that both of its ends are seen. */
+  const dashes = (all: P[][], long = 26, gap = 20): P[][] => all.flatMap(l => { const e = even(l, 2), step = e.L / (e.length - 1), n = Math.max(1, Math.round((e.L + gap) / (long + gap))), one = (e.L - gap * (n - 1)) / n; return n < 2 || !(step > 0) ? [l] : Array.from({ length: n }, (_, k) => e.slice(Math.round(k * (one + gap) / step), Math.round((k * (one + gap) + one) / step) + 1)).filter(p => p.length > 1); });
+
   /** What each thing looked like in the last picture while values go on, and with which values. Most of a picture stays as it is from one moment to the next. */
   const grounded = new WeakMap<Made, { mark: string; top: P[]; bottom: P[]; art: string }>(), last = new WeakMap<Made, { key: string; eq: unknown; boxes: Box[]; bit: [number, Bit] }>();
   /** Everything on screen at one moment: the markup, and the boxes the checker looks at. */
@@ -436,8 +476,10 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     const whole = (i: Made): Motion | undefined => { const m = st.motion[i.id]; return m && style.arrive && st.on[i.id] < 1 && !ALONG[m].includes(i.kind) ? m : undefined; };
     // Ground comes up out of the floor. If it comes whole, it hides things little by little.
     const grounds = s.items.flatMap(i => { const f = i.kind === 'surface' && st.on[i.id] > 0 && spaces.get(i.on); return f ? [{ id: i.id, on: i.on, there: whole(i) ? st.on[i.id] : 1, ...land(i as Surface, f.i, v, whole(i) ? 1 : st.on[i.id]) }] : []; });
+    /** The balls that are there, as they are seen. */
+    const balls = new Map(s.items.flatMap(i => { const f = i.kind === 'ball' && spaces.get(i.on); if (!f) return []; const b = i as Ball; return [[b.id, { b, seen: round({ at: three(b.at), size: num(b.size, v), lean: num(b.lean ?? 0, v), spin: num(b.spin ?? 0, v) }, f) }] as const]; }));
     /** The flat sides that are there, with how far away each is. */
-    const faces = s.items.flatMap(i => { const f = i.kind === 'face' && st.on[i.id] > 0 && spaces.get(i.on); if (!f) return []; const all = (i as Face).corners.map(three), seen = all.map(p => f.see(p)); return [{ id: i.id, on: (i as Face).on, clear: !!(i as Face).clear, all, at: seen.map(q => q.at), far: seen.reduce((n, q) => n + q.far, 0) / seen.length }]; });
+    const faces = s.items.flatMap(i => { const f = i.kind === 'face' && st.on[i.id] > 0 && (i.when === undefined || num(i.when, v) > 0) && spaces.get(i.on); if (!f) return []; const all = (i as Face).corners.map(three), seen = all.map(p => f.see(p)); return [{ id: i.id, on: (i as Face).on, clear: !!(i as Face).clear, all, at: seen.map(q => q.at), far: seen.reduce((n, q) => n + q.far, 0) / seen.length }]; });
     const hidden = (on: string, p: P3) => Math.max(0, ...grounds.map(g => g.on === on && behind(g, spaces.get(on)!, p) ? g.there : 0));
     /** How much of a ball is behind a hill, from 0 to 1, so that it fades as it goes. */
     const lost = (on: string, p: P3) => { const { x } = spaces.get(on)!.i, r = (x[1] - x[0]) * .04; return [0, .25, .5, .75, 1].reduce((n, k) => n + hidden(on, [p[0], p[1], p[2] + r * k]), 0) / 5; };
@@ -482,12 +524,15 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       if (old && old.key === key && old.eq === st.eq[i.id]?.b) { boxes.push(...old.boxes); drawn.push(old.bit); continue; }
       const late = clamp(on * 2 - 1), soft = faded(on, 0), px = Z.label * 1.35;
       let art = '', area = '', order = ORDER[i.kind];
+      /** What stands on a photo has an edge in the colour of the page, so that it is seen on any picture. */
+      const rimmed = (ls: P[][], wide = 11) => i.over ? ls.map(l => `<path d="${dPath(l)}" fill="none" stroke="${v0('bg')}" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>`).join('') : '';
+      const plate = ([a, , c]: P[]) => i.over ? `<rect x="${f1(a[0] - 10)}" y="${f1(a[1] - 5)}" width="${f1(c[0] - a[0] + 20)}" height="${f1(c[1] - a[1] + 10)}" rx="6" fill="${v0('bg')}" opacity="0.92"/>` : '';
       const line = (what: string, ls: P[][]) => { for (const l of ls) boxes.push({ what, owner: i.id, kind: 'path', points: even(l, 6) }); area += band(ls); };
-      const name = (d: Drawn, at: P, dir: P) => {
+      const name = (d: Pick<Drawn, 'label' | 'nudge' | 'role'>, at: P, dir: P, much = 1) => {
         if (!d.label || late <= 0) return;
-        const n = (tall && s.tall[i.id]?.nudge) || d.nudge || [0, 0], anchor = dir[0] > .35 ? 0 : dir[0] < -.35 ? 1 : .5, w = write(i.id, { a: d.label, b: d.label, k: 1 }, px, [at[0] + dir[0] * 20 + n[0], at[1] + dir[1] * 20 + px * (dir[1] > .35 ? .74 : dir[1] < -.35 ? -.1 : .28) + n[1]], anchor, `${d.role}-text`, true);
+        const n = (tall && s.tall[i.id]?.nudge) || d.nudge || [0, 0], anchor = dir[0] > .35 ? 0 : dir[0] < -.35 ? 1 : .5, high = px * much, w = write(i.id, { a: d.label, b: d.label, k: 1 }, high, [at[0] + dir[0] * 20 * much + n[0], at[1] + dir[1] * 20 * much + high * (dir[1] > .35 ? .74 : dir[1] < -.35 ? -.1 : .28) + n[1]], anchor, `${d.role}-text`, true);
         boxes.push({ what: `the label of ${i.id}`, owner: i.id, kind: 'text', points: w.points });
-        art += faded(late, 0)(w.art); area += block(w.points);
+        art += faded(late, 0)(plate(w.points) + w.art); area += block(w.points);
       };
       if (i.kind === 'axes') {
         const { to, x0, y0, x1, y1 } = frames.get(i.id)!, [ox, oy] = to(clamp0(i.x), clamp0(i.y)), run = 22;
@@ -503,7 +548,8 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
         if (late > 0) art += faded(late, 0)(marks);
       } else if (i.kind === 'photo') {
         const [x, y] = spot(i).at as At, [w, h] = spot(i).size as At, low = Z.label * .8;
-        art += soft(`<image x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" preserveAspectRatio="xMidYMid slice" href="${esc(i.source)}"/>`) + faded(late, 0)(words(`the credit of ${i.id}`, i.id, x, y + h + low * 1.15, i.credit, low, 'start'));
+        const dots = i.crop && dotsOf(i.source), k = i.crop ? w / i.crop[2] : 0;
+        art += soft(i.crop && dots ? `<svg x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"><image x="${f1(-i.crop[0] * k)}" y="${f1(h - (dots[1] / dots[0] - i.crop[1]) * k)}" width="${f1(k)}" height="${f1(k * dots[1] / dots[0])}" preserveAspectRatio="none" href="${esc(i.source)}"/></svg>` : `<image x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" preserveAspectRatio="xMidYMid slice" href="${esc(i.source)}"/>`) + faded(late, 0)(words(`the credit of ${i.id}`, i.id, x, y + h + low * 1.15, i.credit, low, 'start'));
         const rim: P[] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; boxes.push({ what: `the picture ${i.id}`, owner: i.id, kind: 'edge', points: rim }); area += block(rim);
       } else if (i.kind === 'part') {
         const { at, s: k, values } = partOf(s, i, v, tall), part = dataOf(i.part), made = part && artOf(part, values), to = ([x, y]: P): P => [at[0] + x * k, at[1] + y * k], half = made ? 0 : viewOf(s).foot(i.part, 0)[0];
@@ -545,31 +591,48 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
           const p = three(i.at), { at, k, far } = f.see(p), r = 15 * k, floor: P3 = [p[0], p[1], under(i.on, p, f.i.z[0])], foot = f.see(floor).at, w = (f.i.x[1] - f.i.x[0]) * .018; order = 4 - far * .4;
           // From level with the floor, a line down to it would say nothing.
           const ring = Array.from({ length: 17 }, (_, n) => f.see([floor[0] + w * Math.cos(n * Math.PI / 8), floor[1] + w * Math.sin(n * Math.PI / 8), floor[2]]).at);
-          art += faded(on * clamp(f.tilt / 12), 0)(f.tilt > .5 ? B.rule([at, foot], true) + B.rule(ring, true) : '') + soft(faded(mixed(1, GHOST, lost(i.on, p)), 0)(B.ball(at, r, i.role)));
+          art += faded(on * clamp(f.tilt / 12), 0)(f.tilt > .5 && !i.free ? B.rule([at, foot], true) + B.rule(ring, true) : '') + soft(faded(mixed(1, GHOST, lost(i.on, p)), 0)(B.ball(at, r, i.role)));
           const box: P[] = [[at[0] - r, at[1] - r], [at[0] + r, at[1] - r], [at[0] + r, at[1] + r], [at[0] - r, at[1] + r]];
           boxes.push({ what: `the dot ${i.id}`, owner: i.id, kind: 'solid', points: box }); area += block(box.map(q => [at[0] + (q[0] - at[0]) * 1.7, at[1] + (q[1] - at[1]) * 1.7])); name(i, at, [.8, -.6]);
         } else if (i.kind === 'line' || i.kind === 'vector') {
           const a = f.see(i.from ? three(i.from) : [0, 0, 0]), b = f.see(three(i.to)), e: P = [mixed(a.at[0], b.at[0], on), mixed(a.at[1], b.at[1], on)], d = Math.hypot(b.at[0] - a.at[0], b.at[1] - a.at[1]); order = 4 - Math.max(a.far, b.far) * .4 - .01;
-          if (i.kind === 'line') art += grounds.some(g => g.on === i.on) ? through(i.on, Array.from({ length: 49 }, (_, k) => three(i.from).map((n, c) => mixed(n, three(i.to)[c], on * k / 48)) as P3), l => B.curve(l, i.role, i.thick, i.thin)) : B.curve([a.at, e], i.role, i.thick, i.thin); else if (d * on > 24) art += B.vector(a.at, e, i.role);
+          if (i.kind === 'line') art += grounds.some(g => g.on === i.on) ? through(i.on, Array.from({ length: 49 }, (_, k) => three(i.from).map((n, c) => mixed(n, three(i.to)[c], on * k / 48)) as P3), l => B.curve(l, i.role, i.thick, i.thin, i.tone)) : (i.dashed ? dashes([[a.at, e]]) : [[a.at, e]]).map(l => B.curve(l, i.role, i.thick, i.thin, i.tone)).join(''); else if (d * on > 24) art += B.vector(a.at, e, i.role);
           line(`the line ${i.id}`, [[a.at, b.at]]); if (i.kind === 'line') name(i, [(a.at[0] + b.at[0]) / 2, (a.at[1] + b.at[1]) / 2], [0, -1]); else name(i, b.at, d ? [(b.at[0] - a.at[0]) / d, (b.at[1] - a.at[1]) / d] : [1, 0]);
         } else if (i.kind === 'path') {
           const pts = way(i, v, on) as P3[], page = pts.map(p => f.see(p).at); if (long(page) > 2) { art += through(i.on, pts, l => B.curve(l, i.role, false, i.thin)); line(`the path ${i.id}`, [page]); name(i, page.at(-1)!, [1, 0]); }
         } else if (i.kind === 'face') {
           const me = faces.find(x => x.id === i.id)!, mid = me.all[0].map((_, c) => me.all.reduce((n, p) => n + p[c], 0) / me.all.length) as P3, at = f.see(mid).at, how = slant(me.all, mid, f), read = clamp((how.open - .25) / .15); order = 4 - me.far * .4;
-          art += soft(B.face!(me.at, how.light, i.role, !!i.clear)); boxes.push({ what: `the face ${i.id}`, owner: i.id, kind: 'edge', points: me.at }); area += block(me.at);
+          art += soft(B.face!(me.at, how.light, i.role, !!i.clear, i.smooth)); boxes.push({ what: `the face ${i.id}`, owner: i.id, kind: 'edge', points: me.at }); area += block(me.at);
           if (i.label && read > 0 && !faces.some(x => x !== me && x.on === me.on && !x.clear && x.far < me.far && inside(at, x.at))) {
             const n = (tall && s.tall[i.id]?.nudge) || i.nudge || [0, 0], w = write(i.id, { a: i.label, b: i.label, k: 1 }, px, [at[0] + n[0], at[1] + n[1] + px * .3], .5, 'ink', false);
             boxes.push({ what: `the label of ${i.id}`, owner: i.id, kind: 'text', points: w.points }); art += faded(late * read, 0)(w.art);
           }
+        } else if (i.kind === 'ball') {
+          // Its marks are drawn between it and its night.
+          const { seen } = balls.get(i.id)!, r = seen.r, rim = Array.from({ length: 33 }, (_, k): P => [seen.at[0] + r * Math.cos(k * Math.PI / 16), seen.at[1] + r * Math.sin(k * Math.PI / 16)]); order = 4 - seen.far * .4;
+          art += soft(B.globe!('ball', [], i.role, seen.at, r, !i.sun)); boxes.push({ what: `the ball ${i.id}`, owner: i.id, kind: 'edge', points: rim }); area += block(rim);
+          if (i.sun) { const [a, b] = [three(i.sun), three(i.at)], dark = night(a.map((n, k) => n - b[k]) as P3, seen); if (dark.length) drawn.push([order + 2e-6, { art: faded(on, st.dim[i.id])(B.globe!('night', dark, i.role, seen.at, r)) }]); }
         } else if (i.kind === 'surface') {
           const g = grounds.find(x => x.id === i.id)!, cells = patches(g, f, f.i.z), rim = [...g.z.keys()].flatMap(k => ([[k, 0], [g.n, k], [k, g.n], [0, k]] as P[]).map(([a, b]) => f.see([mixed(g.x[0], g.x[1], a / g.n), mixed(g.y[0], g.y[1], b / g.n), g.z[a][b]]).at));
           art += faded(clamp(on * 5), 0)(B.surface(cells, i.role)); boxes.push({ what: `the surface ${i.id}`, owner: i.id, kind: 'edge', points: rim });
           area += `<path d="${cells.map(c => dPath(c.at, null, true)).join('')}" fill="none" pointer-events="all"/>`;
         }
+      } else if (i.kind === 'mark') {
+        const { b, seen } = balls.get(i.on)!; if (!(st.on[b.id] > 0)) continue; const place = (l: P[]) => l.map(([x, y]) => seen.place(x, y)), two = (p: readonly Num[]) => p.map(n => num(n, v)) as P;
+        // Shapes are the ground, and lines and points stand on it. A point and its label are over the night too, because they are signs.
+        order = 4 - seen.far * .4 + (i.at ? 3e-6 : i.way ? 1.5e-6 : 1e-6);
+        if (i.at) {
+          const d = seen.place(...two(i.at)); if (d[2] < 0) { const p = seen.page(d), r = i.big ? 15 : 10; art += soft(i.big ? B.dot(p, i.role, r) : B.dot(p, i.role)); const box: P[] = [[p[0] - r, p[1] - r], [p[0] + r, p[1] - r], [p[0] + r, p[1] + r], [p[0] - r, p[1] + r]]; boxes.push({ what: `the dot ${i.id}`, owner: i.id, kind: 'solid', points: box }); area += block(box.map(q => [p[0] + (q[0] - p[0]) * 2, p[1] + (q[1] - p[1]) * 2])); name(i, p, [p[0] < seen.at[0] ? -.7 : .7, -.7], i.big ? 1.5 : 1); }
+        } else if (i.way) {
+          const ls = share(pieces(place(over(i.way.map(two), !!i.level)), seen), on); art += (i.dashed ? dashes(ls) : ls).map(l => B.curve(l, i.role, false, i.thin, i.tone)).join(''); line(`the way ${i.id}`, ls); const last = ls.at(-1)?.at(-1); if (last) name(i, last, [1, 0]);
+        } else {
+          const shape = i.round ? patch(two(i.round), num(i.round[2], v)) : over(i.shape!, true, true), page = front(place(shape), seen);
+          if (page.length) { art += soft(B.globe!('shape', page, i.role, seen.at, seen.r)); boxes.push({ what: `the shape ${i.id}`, owner: i.id, kind: 'edge', points: page }); area += block(page); }
+        }
       } else if (i.kind === 'equation') {
         // On axes it is centred on its place both ways, because that is where something is. A line of maths is .27 of its size above the baseline.
         const { at, size: own } = spot(i), high = (own as number) ?? (tall ? 52 : 56), f = i.on !== undefined && frames.get(i.on), there = f && f.to(...i.at.map(n => num(n, v)) as P), w = write(i.id, st.eq[i.id], high, there ? [there[0], there[1] + high * .27] : at as P, .5, 'ink', true);
-        boxes.push({ what: `the equation ${i.id}`, owner: i.id, kind: 'text', points: w.points }); art += soft(w.art); area += block(w.points);
+        boxes.push({ what: `the equation ${i.id}`, owner: i.id, kind: 'text', points: w.points }); art += soft(plate(w.points) + w.art); area += block(w.points);
       } else {
         const f = frames.get(i.on)!, inFrame = (l: P[]) => clip(l, f.x0, f.y0, f.x1, f.y1), up = (p: P): P => f.to(p[0], p[1]);
         if (i.kind === 'grid') {
@@ -614,12 +677,12 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
           art += share([l], on).map(x => B.curve(x, i.role)).join(''); line(`the arc ${i.id}`, [l]); name(i, l[20], [Math.cos(q), -Math.sin(q)]);
         } else if (i.kind === 'vector') {
           const a = up(bend(i.by, (i.from ?? [0, 0]).map(n => num(n, v)) as P)), b = up(bend(i.by, i.to.map(n => num(n, v)) as P)), d = Math.hypot(b[0] - a[0], b[1] - a[1]), dir: P = d ? [(b[0] - a[0]) / d, (b[1] - a[1]) / d] : [1, 0];
-          const e: P = [mixed(a[0], b[0], on), mixed(a[1], b[1], on)]; if (d * on > 24) art += B.vector(a, e, i.role);
+          const e: P = [mixed(a[0], b[0], on), mixed(a[1], b[1], on)]; if (d * on > 24) art += rimmed([[a, e]], 14) + B.vector(a, e, i.role);
           line(`the arrow ${i.id}`, [[a, b]]); boxes.push({ what: `the end of ${i.id}`, owner: i.id, kind: 'head', points: [b] }); name(i, b, dir);
         } else if (i.kind === 'path') {
-          const page = way(i, v, on).map(p => up(p as P)), ls = inFrame(page); if (long(page) > 2) { art += ls.map(l => B.curve(l, i.role, false, i.thin)).join(''); line(`the path ${i.id}`, ls); const last = ls.at(-1)?.at(-1); if (last) name(i, last, [1, 0]); }
+          const page = way(i, v, on).map(p => up(p as P)), ls = inFrame(page); if (long(page) > 2) { art += rimmed(ls) + ls.map(l => B.curve(l, i.role, false, i.thin)).join(''); line(`the path ${i.id}`, ls); const last = ls.at(-1)?.at(-1); if (last) name(i, last, [1, 0]); }
         } else if (i.kind === 'line') {
-          const a = up(i.from.map(n => num(n, v)) as P), b = up(i.to.map(n => num(n, v)) as P); art += faded(i.paint === undefined ? 1 : mixed(FAINT, 1, clamp(num(i.paint, v))), 0)(share([[a, b]], on).map(l => B.curve(l, i.role, i.thick, i.thin)).join('')); line(`the line ${i.id}`, [[a, b]]); name(i, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [0, -1]);
+          const a = up(i.from.map(n => num(n, v)) as P), b = up(i.to.map(n => num(n, v)) as P); art += faded(i.paint === undefined ? 1 : mixed(FAINT, 1, clamp(num(i.paint, v))), 0)(rimmed(share([[a, b]], on)) + (i.dashed ? dashes(share([[a, b]], on)) : share([[a, b]], on)).map(l => B.curve(l, i.role, i.thick, i.thin, i.tone)).join('')); line(`the line ${i.id}`, [[a, b]]); name(i, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [0, -1]);
         } else if (i.kind === 'dot') {
           const p = up(bend(i.by, i.at.map(n => num(n, v)) as P)), own = i.size === undefined ? undefined : i.size * (f.x1 - f.x0) / (f.i.x[1] - f.i.x[0]) / 2, r = own ?? 12;
           art += soft(B.dot(p, i.role, own, i.paint === undefined ? undefined : clamp(num(i.paint, v)))); const box: P[] = [[p[0] - r, p[1] - r], [p[0] + r, p[1] - r], [p[0] + r, p[1] + r], [p[0] - r, p[1] + r]];
@@ -710,16 +773,19 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     if ((i.kind === 'curve' || i.kind === 'area') && on) { const [a, b] = on.x; for (const k of [0, .3, .5, .7, 1]) { out.push([`${i.id} up${k}`, n(i.y, { x: mixed(a, b, k) }) * unit(1)]); if (i.kind === 'area') out.push([`${i.id} base${k}`, n(i.base, { x: mixed(a, b, k) }) * unit(1)]); } for (const x of ['from', 'to'] as const) if (i[x] !== undefined) out.push([`${i.id} ${x}`, n(i[x]) * unit(0)]); }
     if (i.kind === 'path') { const [a, b] = [n(i.from), n(i.to)]; for (const k of [0, .3, .5, .7, 1]) put(`way${k}`, i.at, { t: mixed(a, b, k) }); }
     if (i.kind === 'grid') i.matrix?.flat().forEach((x, k) => out.push([`${i.id} arrow${k}`, n(x) * unit(k > 1 ? 1 : 0)]));
+    if (i.kind === 'ball') { i.at.forEach((x, k) => out.push([`${i.id} at${k}`, n(x)])); for (const x of ['lean', 'spin'] as const) out.push([`${i.id} ${x}`, n(i[x]) / 90]); }
+    if (i.kind === 'mark') [i.round, i.at, ...i.way ?? []].forEach((p, j) => p?.forEach((x, k) => out.push([`${i.id} place${j}.${k}`, n(x) / 90])));
     if (i.kind === 'space') for (const x of ['turn', 'tilt'] as const) out.push([`${i.id} ${x}`, n(i[x]) / 90]);
     return out;
   }
   /** Whether a value turns a space. */
-  const turns = (s: Plain, v: string) => s.items.some(i => i.kind === 'space' && [i.turn, i.tilt, i.lens].some(x => typeof x === 'string' && compile(x).uses.includes(v)));
+  const turns = (s: Plain, v: string) => s.items.some(i => (i.kind === 'space' ? [i.turn, i.tilt, i.lens] : i.kind === 'ball' ? [i.spin, i.lean, ...i.at] : []).some(x => typeof x === 'string' && uses(x, s.functions).includes(v)));
   /** What a reader would trip over, in every step, wide and tall, and wherever a viewer can leave a slider. */
   function findings(board: Board): Finding[] {
     const wrong = mistakes(board); if (wrong.length) return wrong.map(text => ({ code: 'meaning', text }));
     // The pieces of a figure are nowhere in the file, so what is found about them is at the figure.
     const s = made(board), found: Finding[] = [];
+    for (const tall of [false, true]) for (const i of made(board, tall).items) if (i.kind === 'photo') { const dots: P | undefined = i.crop ? [i.crop[2], i.crop[3]] : dotsOf(i.source), at = (tall && s.tall[i.id]?.size || i.size) as At; if (dots && (i.crop || !tall) && Math.abs(at[0] / at[1] / (dots[0] / dots[1]) - 1) > .02) found.push({ code: 'outside', text: `${i.id} is ${i.crop ? `a part of ${dots[0]} by ${dots[1]}` : `a picture of ${dots[0]} by ${dots[1]} dots`} in a place of ${at[0]} by ${at[1]}${tall ? ' when tall' : ''}, so some of it is cut off. Give its place the same proportions`, owner: i.id }); }
     for (const [v, d] of Object.entries(s.dials ?? {})) if (!plan(s).beats.some(b => stateAt(s, b.rest).on[d.with] > 0)) found.push({ code: 'slider', text: `the slider for ${v} never works, because ${d.with} is never on screen` });
     for (const [v, d] of Object.entries(s.dials ?? {})) if (d.grab && !plan(s).beats.some(b => { const st = stateAt(s, b.rest); return st.on[d.with] > 0 && st.on[d.grab!] > 0; })) found.push({ code: 'slider', text: `the slider for ${v} has no handle to take hold of, because ${d.grab} is never on screen with ${d.with}` });
     for (const [v, d] of Object.entries(s.dials ?? {})) if (d.quiet) plan(s).beats.forEach((b, n) => { for (const i of told(s, b.rest, v, d)) found.push({ code: 'slider', text: `${i} writes ${v}, which its slider keeps quiet`, owner: i, step: n + 1 }); });
@@ -772,7 +838,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       for (const b of boxes) { if (b.points.some(p => p[0] < 6 || p[0] > Z.W - 6 || p[1] > Z.H - 6)) say('outside', `${b.what} leaves the frame`, b.owner); if (b.points.some(p => p[1] < floor)) say('caption', `${b.what} runs into the caption`, b.owner); }
       for (const b of boxes) if (b.kind === 'head') { const i = s.items.find(x => x.id === b.owner) as Vector, f = s.items.find(x => x.id === i.on) as Axes, { at, size: z } = { at: f.at, size: f.size, ...(tall ? s.tall[f.id] : {}) } as { at: At; size: At }, [x, y] = b.points[0]; if (x < at[0] - 1 || x > at[0] + z[0] + 1 || y < at[1] - 1 || y > at[1] + z[1] + 1) say('outside', `${b.what} leaves its axes`, b.owner); }
       // Whoever turns a space sees things pass in front of each other. That is what depth looks like.
-      const deep = (id: string) => { const i = s.items.find(x => x.id === id)!; return i.kind === 'space' || 'on' in i && s.items.find(x => x.id === i.on)?.kind === 'space'; }, pass = (a: Box, b: Box) => beat.round && deep(a.owner) && deep(b.owner);
+      const deep = (id: string) => { const i = s.items.find(x => x.id === id)!; return i.kind === 'space' || 'on' in i && ['space', 'ball'].includes(s.items.find(x => x.id === i.on)?.kind ?? ''); }, pass = (a: Box, b: Box) => beat.round && deep(a.owner) && deep(b.owner);
       // Words on a card: what the card hides is not in their way. A card is drawn after everything of an earlier order, and after the items before it.
       const nth = new Map(s.items.map((i, n) => [i.id, ORDER[i.kind] * 1e4 + n])), back = (b: Box) => (nth.get(b.owner) ?? Infinity) * 1e4 + boxes.indexOf(b) / 1e4;
       texts.forEach((a, k) => {

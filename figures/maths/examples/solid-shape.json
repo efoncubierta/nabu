@@ -1,0 +1,16 @@
+{
+  "nabu": 1,
+  "id": "solid-shape",
+  "values": { "turn": 30, "cubes": 4 },
+  "dials": {
+    "turn": { "name": "Turn", "with": "box", "from": 0, "to": 360, "step": 15, "drag": "round", "say": ["Turn it with a finger."] }
+  },
+  "items": [
+    { "id": "box", "kind": "figure", "figure": "solid-shape", "with": { "shape": "cuboid", "long": 4, "wide": 2, "high": 3, "cubes": "cubes", "layers": true, "turn": "turn" } }
+  ],
+  "steps": [
+    { "name": "One row", "say": ["Four cubes in a row."], "show": ["box"] },
+    { "name": "One layer", "say": ["Two rows make one layer."], "set": { "cubes": 8 } },
+    { "name": "Full", "say": ["Three layers fill the box."], "set": { "cubes": 24 } }
+  ]
+}

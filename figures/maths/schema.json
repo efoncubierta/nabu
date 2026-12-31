@@ -477,6 +477,9 @@
     },
     {
      "$ref": "#/definitions/GroupsItem"
+    },
+    {
+     "$ref": "#/definitions/SolidItem"
     }
    ],
    "description": "How each one is written in a board. npm run schemas makes schema.json from this."
@@ -803,6 +806,166 @@
    },
    "required": [
     "parts"
+   ],
+   "type": "object"
+  },
+  "SolidItem": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "description": "Its middle on the page, in pixels. Left out, it finds its own place, wide and tall.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "choosable": {
+     "description": "True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer.",
+     "type": "boolean"
+    },
+    "figure": {
+     "const": "solid-shape",
+     "type": "string"
+    },
+    "hush": {
+     "description": "Names of its values that it doesn't tell, such as \"each\", where a page asks for one of them. Nothing in the picture changes.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "const": "figure",
+     "type": "string"
+    },
+    "role": {
+     "description": "The colour of what it shows. Left out, the first one of the style.",
+     "type": "string"
+    },
+    "size": {
+     "description": "How wide it is, in pixels. Left out, as large as fits.",
+     "type": "number"
+    },
+    "tells": {
+     "description": "What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it.",
+     "enum": [
+      "look",
+      "value"
+     ],
+     "type": "string"
+    },
+    "with": {
+     "$ref": "#/definitions/SolidValues"
+    }
+   },
+   "required": [
+    "figure",
+    "id",
+    "kind",
+    "with"
+   ],
+   "type": "object"
+  },
+  "SolidValues": {
+   "additionalProperties": false,
+   "properties": {
+    "cubes": {
+     "anyOf": [
+      {
+       "$ref": "#/definitions/Num"
+      },
+      {
+       "const": true,
+       "type": "boolean"
+      }
+     ],
+     "description": "With a cuboid: how many cubes of 1 lie in it. They fill the row in front, then the rows behind, and then the next layer. true fills it. The empty part is a box of lines."
+    },
+    "glass": {
+     "$ref": "#/definitions/Num",
+     "description": "1 is glass, so that the sides behind can be counted, and 0 is not."
+    },
+    "high": {
+     "$ref": "#/definitions/Num",
+     "description": "How high it is. Left out, 2."
+    },
+    "layers": {
+     "description": "With cubes: every other layer has another colour, so that layers can be counted.",
+     "type": "boolean"
+    },
+    "long": {
+     "$ref": "#/definitions/Num",
+     "description": "How long a cuboid is, from left to right. For a cube and a sphere, how large they are. Left out, 2, and 4 for a cuboid."
+    },
+    "mark": {
+     "description": "Puts colour on its edges, or a ball on each vertex, or both. The pieces are edge1 and vertex1, so a step can show them later. For solids with flat faces.",
+     "enum": [
+      "edges",
+      "vertices",
+      "both"
+     ],
+     "type": "string"
+    },
+    "numbers": {
+     "description": "Writes a number on each face, so that they can be counted while it turns.",
+     "type": "boolean"
+    },
+    "shape": {
+     "description": "Which solid. A prism and a pyramid stand on a shape with as many sides as `sides` says.",
+     "enum": [
+      "cube",
+      "cuboid",
+      "prism",
+      "pyramid",
+      "cylinder",
+      "cone",
+      "sphere"
+     ],
+     "type": "string"
+    },
+    "sides": {
+     "description": "With a prism or a pyramid: how many sides its base has, from 3 to 8. Left out, 3 for a prism and 4 for a pyramid.",
+     "type": "number"
+    },
+    "tilt": {
+     "$ref": "#/definitions/Num",
+     "description": "From how high it is seen, in degrees: 0 is from the side, and 90 from above. Left out, 22."
+    },
+    "turn": {
+     "$ref": "#/definitions/Num",
+     "description": "How many degrees it has turned. Give it a slider with \"drag\": \"round\", so that a viewer turns it. Left out, 30."
+    },
+    "unit": {
+     "description": "The unit after those, such as cm.",
+     "type": "string"
+    },
+    "unnamed": {
+     "description": "Doesn't say which solid it is to whoever can't see it, only what it has, for a page that asks for its name.",
+     "type": "boolean"
+    },
+    "wide": {
+     "$ref": "#/definitions/Num",
+     "description": "How wide a cuboid is, from front to back. For a prism, a pyramid, a cylinder and a cone, how wide they are. Left out, 2, and 3 for a cuboid."
+    },
+    "write": {
+     "description": "Writes how long, wide and high a cuboid is, beside its edges. The piece is size.",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "shape"
    ],
    "type": "object"
   }

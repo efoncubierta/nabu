@@ -39,7 +39,10 @@ export interface Extra {
   /** It is there while this is more than 0. */ when?: Num;
   /** How much of its colour an area, a dot, a part or a line has, from 0 to 1. Without colour it can still be chosen: a dot keeps its edge, and a part or a line is faint. */ paint?: Num;
   /** An area in the colour that its role has for words, which stands out on the pale one: dark on a white page, and bright on a dark one. */ strong?: boolean;
+  /** For a piece in three dimensions: the name of the piece of kind space that it is in, or of kind ball that it is on. A space has its place in the units of the figure: at is its left bottom corner. */ in?: string;
   /** Nobody can choose it: a line, or words. */ mute?: boolean;
+  /** A dot in a space, without the line that goes down to the floor: a corner of a solid. */ free?: boolean;
+  /** It stands on a photo, so it has an edge in the colour of the page. */ over?: boolean;
   /** The id of the figure it is a piece of. */ figure?: string;
 }
 export type Made = Known & Extra;
@@ -53,6 +56,7 @@ export interface Tools {
   /** The room there is for it, in pixels: less if another figure shares the page. Its letters are never less than 26 high. given is true if the author said how wide it is. Then it is as wide as that whatever its height, and h is only the shape that suits the page. */ room: Room;
   /** How another figure of this kind is written, which is on screen whenever this one is and comes before it. So what both would say, such as a note, can be there once. */ before?: Record<string, any>;
   /** Colours for what has one by nature: light and fire, water and a clear sky. The style says which of its own they are. warm, hot and glow are the one an author gave, if there is one. hot is a red, such as the liquid of a thermometer, and glow what gives light itself, such as the Sun or a lamp. A style that says nothing has one colour for all, so never tell two things apart by these alone. */ warm: string; cool: string; hot: string; glow: string;
+  /** The land and the sea of a globe. land is the one an author gave, if there is one. A style that doesn't say has its second colour and its cool one. */ land: string; sea: string;
   /** Another colour than role, for two things that are alike, such as the hands of a clock: the one of those two that role is not. */ second: string;
   /** The author lets viewers choose its pieces. What nobody would choose otherwise, such as each of a hundred marks, is mute without it, so that the keyboard doesn't stop at all of them. */ choosable: boolean;
   /** One of its values, as a sum for its items. */ of(name: string): Num;

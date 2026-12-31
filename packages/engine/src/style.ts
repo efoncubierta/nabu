@@ -21,7 +21,7 @@ export interface Board {
   /** One line of a grid. main is one of the two through the origin. */
   rule(points: P[], main: boolean): string;
   /** thick is for a line that asks for it, and thin for one that is a single dark, narrow line without its colour. A style without them draws them all alike. */
-  curve(points: P[], role: string, thick?: boolean, thin?: boolean): string;
+  curve(points: P[], role: string, thick?: boolean, thin?: boolean, /** Light with a dark edge, or dark with a light one, the same in both themes. Without it in a style, the line has its colour. */ tone?: 'light' | 'dark'): string;
   vector(from: P, to: P, role: string): string;
   /** A point. With r, a thing to count of that radius, and paint is how much of its colour it has, from 0 to 1: without any, only its edge. */ dot(at: P, role: string, r?: number, paint?: number): string;
   /** A part, as wide as s times its room, with its middle at a point of the page. The pen stays as thick as for the rest of the board. art is there for a part that is data, as its values make it now. Without this, a style can't put parts on a board. */
@@ -34,8 +34,10 @@ export interface Board {
   plane(corners: P[]): string;
   /** A curved surface in a space, as cells in the order they have to be drawn. */
   surface(cells: Patch[], role: string): string;
-  /** One flat side of a solid in a space, and how much light falls on it, from 0 to 1. clear is for glass. Without this, a style can't draw solids. */
-  face?(corners: P[], light: number, role: string, clear: boolean): string;
+  /** One flat side of a solid in a space, and how much light falls on it, from 0 to 1. clear is for glass, and smooth for a piece of a curved side, which has no line round it. Without this, a style can't draw solids. */
+  face?(corners: P[], light: number, role: string, clear: boolean, smooth?: boolean): string;
+  /** A round ball in a space, such as the Earth: 'ball' is the ball itself, lit if nothing else says where the light comes from, 'shape' a flat colour on it, such as land, and 'night' the shadow over its dark half. at and r are of the whole ball. Without this, a style can't draw balls. */
+  globe?(what: 'ball' | 'shape' | 'night', points: P[], role: string, at: P, r: number, lit?: boolean): string;
   /** A point in a space. The nearer it is, the larger r. */
   ball(at: P, r: number, role: string): string;
   /** Fraction bars, brackets and roots, at a size of text. */
@@ -104,6 +106,8 @@ export interface Nature {
   /** Water and a clear sky. */ cool?: string;
   /** What is hot enough to be red, such as the liquid of a thermometer, which children know so. Left out, warm. */ hot?: string;
   /** What gives light itself, such as the Sun or a lamp: a yellow that nobody takes for anything else. Left out, warm. */ glow?: string;
+  /** The land of a globe. Left out, second or first: the one that isn't its sea. */ land?: string;
+  /** The sea of a globe. Left out, cool. */ sea?: string;
 }
 export interface Style {
   /** Every part: its name, its colour role and when to use it. A role needs the tokens role, on-role and role-text. */

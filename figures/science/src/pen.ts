@@ -4,7 +4,7 @@ import type { Num } from 'nabu/engine/maths.ts';
 /** What the figures of this set draw with, and how they write a number. */
 
 export type Spot = [Num, Num];
-type More = { when?: Num; name?: string; about?: string };
+type More = { when?: Num; name?: string; about?: string; tone?: 'light' | 'dark'; dashed?: boolean };
 /** One number or sum inside another. */
 export const inside = (n: Num): string => { const s = sum(n); return typeof s === 'string' ? `(${s})` : String(s); };
 /** A sum with others in it, each in brackets of its own: q`${a} * ${b}`. */

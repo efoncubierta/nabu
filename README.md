@@ -1,6 +1,6 @@
 # Nabu
 
-**Write a talk as a few words and drawings. Get its slides and its video.**
+**Write an idea once, as a few words and drawings. Get its slides, its video, an article, or a drawing that moves in any page.**
 
 ![A talk about how far the Moon is: the title, the Earth, and the Moon at its real distance](docs/pictures/moon.gif)
 
@@ -8,7 +8,7 @@
 nabu make video talk.json
 ```
 
-What you would say at each slide is written beside it, and says how long the slide lasts. The drawings move, and one slide turns into the next. The same file is wide for a screen and tall for a phone, light or dark.
+For whoever explains something: in a talk, a video, a blog, a manual, a site for learning or a product. What you would say at each slide is written beside it, and says how long the slide lasts. The drawings move, and one slide turns into the next. The same file is wide for a screen and tall for a phone, light or dark.
 
 > **Not released yet.** The lines below will work when 0.1 is out. Until then, [build it](docs/runbooks/work-on-nabu.md).
 
