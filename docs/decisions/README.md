@@ -43,3 +43,4 @@ A decision is never rewritten when it changes. The new one says which it replace
 | [0035](0035-a-drawing-of-its-own-when-tall.md) | When tall, what stands on axes can have another place | Accepted |
 | [0036](0036-richer-figures.md) | More that figures of maths can show | Accepted |
 | [0038](0038-globes-solids-and-words-on-photos.md) | Globes, solids that turn, and words on a photo | Accepted |
+| [0042](0042-a-frame-that-hugs-its-drawing.md) | A kit can have frames that hug what is drawn | Accepted |

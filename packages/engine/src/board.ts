@@ -5,6 +5,7 @@ import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg, v as v0
 import { type Functions, type Maths, type Num, type Scope, type Values, between, along, compile, lay, num, reserved, roles, scope, signature, spoken, sums, timeOf, written } from './maths.ts';
 import { type P3, behind, corners, heightAt, look, patches, slant, survey } from './space.ts';
 import { dotsOf, standing } from './over.ts';
+import { type Reach, type Hug, add, asSlide, filled, held, hug, nothing as blank, put } from './hug.ts';
 import { front, night, over, patch, pieces, round } from './globe.ts';
 import { stepsOf } from './dials.ts';
 import { type Loop, loopAt, parted, roundOf, stopAt, tremble } from './loops.ts';
@@ -734,6 +735,27 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     all[key] = [top, Math.ceil((Math.max(...ys) + 28 - top) / 2) * 2]; fits.set(s, all); return all[key];
   }
 
+  const hugs = new WeakMap<Plain, Record<string, Hug>>();
+  /** The frame that hugs a board, if the kit wants that. */
+  function hugged(s: Plain, tall: boolean, { caption, trim, whole, slide }: FrameOptions): Hug | undefined {
+    if (style.frame !== 'fit' || whole || caption === false && !trim) return; const all = hugs.get(s) ?? {}, key = `${tall} ${caption === false}`; hugs.set(s, all);
+    const h = all[key] ??= (() => { const Z = size(tall), says = caption === false ? undefined : Math.max(0, ...[...plan(s).beats.map(b => b.say), ...Object.values(s.dials ?? {}).map(d => d.say), ...Object.values(s.runs ?? {}).flatMap(r => r.say ? [r.say] : [])].map(say => lines(say, Z.say, SAY, Z.W - Z.sayX - (tall ? 20 : 36), 2).length)); return hug(reach(s, tall), tall, says ? Z.sayY + (says - 1) * Z.sayGap : says); })(); return slide ? asSlide(h, tall) : h;
+  }
+  const reaches = new WeakMap<Plain, Record<string, Reach>>();
+  /** All that a board ever takes: in each step, on the way to it, wherever its values go by themselves, and wherever a viewer can leave its sliders, also two at once. */
+  function reach(s: Plain, tall: boolean): Reach {
+    const kept = reaches.get(s) ?? {}, key = String(tall); reaches.set(s, kept); if (kept[key]) return kept[key]; const all = blank(), see = (t: number, v?: Record<string, number>, g?: Record<string, number>) => { add(all, place(s, stateAt(s, t, v, g), tall, undefined, true).boxes); };
+    // What stands still says the most, so it goes first: a drawing that fills its frame already can't get any larger, and the rest needn't be worked out.
+    for (const b of plan(s).beats) see(b.rest);
+    if (!filled(all, tall)) plan(s).beats.forEach((b, n) => {
+      for (const t of new Set(Object.values(plan(s).values).flatMap(v => v.keys.filter(q => q.t >= b.from && q.t <= b.rest).flatMap(q => [.35, .5, .65].map(k => q.t + q.dur * k))))) see(t);
+      const on = dials(s, b.rest).filter(d => d.on), at = (d: DialState, all: number) => d.kind === 'switch' ? [0, 1] : Array.from({ length: all + 1 }, (_, k) => d.from + Math.round((d.to - d.from) * k / all / d.step) * d.step), goes = Object.entries(s.runs ?? {}).filter(([v]) => goesOn(s, v, n));
+      on.forEach((d, i) => { for (const x of at(d, 4)) see(b.rest, { [d.value]: x }); for (const e of on.slice(i + 1)) for (const x of at(d, 2)) for (const y of at(e, 2)) see(b.rest, { [d.value]: x, [e.value]: y }); });
+      for (const [v, r] of goes) { for (let k = 0; k <= 8; k++) see(b.rest, undefined, { [v]: mixed(r.from, r.to, k / 8) }); for (const d of on) if (d.value !== v) for (const x of at(d, 1)) for (let k = 0; k <= 4; k++) see(b.rest, { [d.value]: x }, { [v]: mixed(r.from, r.to, k / 4) }); }
+    });
+    return kept[key] = all;
+  }
+
   /** The board at a moment, as SVG. Same board, same time, same picture. */
   function sceneFrame(s: Board, seconds: number, o: FrameOptions = {}): string {
     const { W, H, bits, live, alt } = picture(s, seconds, o), all = svg(W, H, esc(alt()), bits.map(b => b.art).join(''));
@@ -741,12 +763,12 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
   }
   /** What a picture is made of, from back to front, and what it says. */
   function picture(board: Board, seconds: number, o: FrameOptions = {}): { W: number; H: number; bits: Bit[]; live: boolean; alt: () => string } {
-    const tall = !!o.tall, s = made(board, tall), p = plan(s), t = clamp(seconds / p.end) * p.end, Z = size(tall), st = seenAt(s, t, o.viewer), chosen = o.viewer?.chosen, [top, H] = o.trim ? trimmed(s, tall) : [0, Z.H];
+    const tall = !!o.tall, s = made(board, tall), p = plan(s), t = clamp(seconds / p.end) * p.end, Z = size(tall), st = seenAt(s, t, o.viewer), chosen = o.viewer?.chosen, h = hugged(s, tall, o), [top, H] = h ? [0, h.H] : o.trim ? trimmed(s, tall) : [0, Z.H];
     if (chosen && st.on[chosen] > 0) st.dim = spotlight(s, chosen);
     const say = o.caption === false ? '' : lines(sayAt(s, t, o.viewer), Z.say, SAY, Z.W - Z.sayX - (tall ? 20 : 36), 2).map((l, i) => T(Z.sayX, Z.sayY + i * Z.sayGap, esc(l), { f: SAY.font, s: Z.say, w: SAY.weight, halo: 'bg' })).join('');
     const live = !!o.viewer && !o.viewer.plain, { bits } = place(s, st, tall, live ? o.viewer : undefined), back = s.background && s.background !== 'plain' ? viewOf(s).ground(s.background, { x: 0, y: 0, s: 1 }, Z.W, H) : '';
     const ground = rect(0, 0, Z.W, H, 'bg') + back;
-    return { W: Z.W, H, live, alt: () => heardOf(board, st, tall), bits: [{ id: 'ground', like: ground, art: ground }, ...(top ? [{ art: `<g transform="translate(0 ${f1(-top)})">${bits.map(b => b.art).join('')}</g>` }] : bits), { art: say }] };
+    return { W: Z.W, H, live, alt: () => heardOf(board, st, tall), bits: [{ id: 'ground', like: ground, art: ground }, ...(h ? bits.map(b => put(b, h)) : top ? [{ art: `<g transform="translate(0 ${f1(-top)})">${bits.map(b => b.art).join('')}</g>` }] : bits), { art: say }] };
   }
   const sceneStill = (s: Board, step?: number, o: FrameOptions = {}) => { const b = plan(made(s)).beats; return sceneFrame(s, b[(step ?? b.length) - 1].rest, { caption: false, trim: true, ...o }); };
 
@@ -859,6 +881,6 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     const pts = plan(s).beats.slice(from - 1, to).flatMap((b, n) => [[], ...moved.map(v => [v]), ...gone.filter(g => goesOn(s, Object.keys(g)[0], from - 1 + n)).map(g => [undefined, g])].flatMap(([v, g]) => around(place(s, stateAt(s, b.rest, v, g), tall, undefined, true).boxes.flatMap(x => x.points)))).concat(between), { W, H } = size(tall); if (!pts.length) return { x: 0, y: 0, w: W, h: H };
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x = Math.min(...xs) - 8, y = Math.min(...ys) - 8; return { x, y, w: Math.max(...xs) + 8 - x, h: Math.max(...ys) + 8 - y };
   }
-  const sceneFilm = (b: Board): Film => { const s = made(b), p = plan(s), said = (from: number, to: number) => [...p.beats.slice(from - 1, to).map(b => b.say), ...Object.values(s.runs ?? {}).flatMap(r => r.say ? [r.say] : [])]; return { bits: (t, tall, viewer) => picture(b, t, { tall, viewer }).bits, bare: { bits: (t, tall, viewer) => picture(b, t, { tall, viewer, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(b, t, { tall, viewer, caption: false }), words: (t, viewer) => sayAt(s, t, viewer), sayings: (from, to) => [...said(from, to), ...Object.values(s.dials ?? {}).map(d => d.say)], extent: (tall, from, to) => extent(made(b, tall), tall, from, to), played: { sayings: said, extent: (tall, from, to) => extent(made(b, tall), tall, from, to, true) } }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(b, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, t, id), ...(s.dials ? { dials: (t: number, viewer?: Viewer, tall?: boolean) => dials(made(b, tall), t, viewer, tall) } : {}), ...(Object.keys(s.runs ?? {}).length ? { runs: (t: number, viewer?: Viewer) => runsAt(s, t, viewer) } : {}), ...(open(b).told.length ? { heard: (t: number) => { const st = stateAt(s, t); return { alt: heardOf(b, st), figures: Object.fromEntries(open(b).told.filter(f => st.on[f.with] > 0).map(f => [f.id, f.says(st.raw, st.on)])) }; } } : {}) }; };
+  const sceneFilm = (b: Board, slide = false): Film => { const s = made(b), p = plan(s), said = (from: number, to: number) => [...p.beats.slice(from - 1, to).map(b => b.say), ...Object.values(s.runs ?? {}).flatMap(r => r.say ? [r.say] : [])]; return { ...(style.frame === 'fit' && !slide ? { slide: sceneFilm(b, true) } : {}), bits: (t, tall, viewer) => picture(b, t, { tall, viewer, slide }).bits, bare: { ...(s.dials ? { dials: (t: number, viewer?: Viewer, tall?: boolean) => dials(made(b, tall), t, viewer, tall) } : {}), bits: (t, tall, viewer) => picture(b, t, { tall, viewer, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(b, t, { tall, viewer, caption: false }), words: (t, viewer) => sayAt(s, t, viewer), sayings: (from, to) => [...said(from, to), ...Object.values(s.dials ?? {}).map(d => d.say)], extent: (tall, from, to) => extent(made(b, tall), tall, from, to), played: { sayings: said, extent: (tall, from, to) => extent(made(b, tall), tall, from, to, true) } }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(b, t, { tall, viewer, slide }), thing: (id: string, t: number) => thing(s, t, id), ...(s.dials ? { dials: (t: number, viewer?: Viewer, tall?: boolean) => { const u = made(b, tall), all = dials(u, t, viewer, tall), h = hugged(u, !!tall, { slide }); return h ? all.map(d => ({ ...d, ...(d.handle ? { handle: held(d.handle, h) } : {}), ...(d.more ? { more: d.more.map(m => held(m, h)) } : {}) })) : all; } } : {}), ...(Object.keys(s.runs ?? {}).length ? { runs: (t: number, viewer?: Viewer) => runsAt(s, t, viewer) } : {}), ...(open(b).told.length ? { heard: (t: number) => { const st = stateAt(s, t); return { alt: heardOf(b, st), figures: Object.fromEntries(open(b).told.filter(f => st.on[f.with] > 0).map(f => [f.id, f.says(st.raw, st.on)])) }; } } : {}) }; };
   return { sceneFrame, sceneStill, sceneFilm, checkScene, findings };
 }

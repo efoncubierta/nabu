@@ -343,6 +343,11 @@
      "description": "Colours by role: new ones, or other values for the ones of the style.",
      "type": "object"
     },
+    "frame": {
+     "const": "fit",
+     "description": "fit makes the frame of every drawing hug what is drawn: it grows as far as its words allow, and paper that is left over goes. The frame is the same in all the steps. Left out, a frame always has the same height, and the drawing the size it was written in.",
+     "type": "string"
+    },
     "home": {
      "description": "Where to find it, and newer versions of it.",
      "type": "string"

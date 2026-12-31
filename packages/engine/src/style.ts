@@ -126,6 +126,8 @@ export interface Style {
   roles?: string[];
   /** Which of its colours are for what in a figure that has no other. */
   nature?: Nature;
+  /** 'fit' if the frame of a drawing hugs what is drawn. See hug.ts. */
+  frame?: 'fit';
   /** For a style where up is up: how far down each part belongs, from the sky to under the ground. Parts without a place are put so. */
   levels?: Record<string, number>;
   /** Every arrow type, in legend order: its name there, and the distance from its line to its label. goes is for what only makes sense one way, like rain. */

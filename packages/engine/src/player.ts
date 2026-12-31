@@ -28,8 +28,10 @@ export interface Film {
   /** All that is in the picture, from back to front. Together it is the picture. A change from one slide to the next moves what both have. */
   bits?(seconds: number, tall: boolean, viewer?: Viewer): Bit[];
   /** The drawing without its words, for whoever has another place for them. extent is the room that the drawing takes in some steps, counting from 1, and wherever a viewer can move it. sayings has every text those steps can say. */
-  bare?: { bits(seconds: number, tall: boolean, viewer?: Viewer): Bit[]; frame(seconds: number, tall: boolean, viewer?: Viewer): string; words(seconds: number, viewer?: Viewer): string[]; sayings(from: number, to: number): string[][]; extent(tall: boolean, from: number, to: number): Place;
+  bare?: { bits(seconds: number, tall: boolean, viewer?: Viewer): Bit[]; frame(seconds: number, tall: boolean, viewer?: Viewer): string; words(seconds: number, viewer?: Viewer): string[]; sayings(from: number, to: number): string[][]; extent(tall: boolean, from: number, to: number): Place; /** The values a viewer can move, with their handles where this drawing has them. */ dials?: Film['dials'];
     /** What of this is another in a video, where nobody moves anything: its extent has the ways that things take between two steps, and what stands at the edge of a page comes nearer. */ played?: Partial<Omit<NonNullable<Film['bare']>, 'played'>> };
+  /** The same in a frame that is always as high, as a slide is, if this one hugs its drawing. The drawing is as large, in the middle of what is left. */
+  slide?: Film;
   /** The values a viewer can move, always the same ones in the same order. A film without it has none. */
   dials?(seconds: number, viewer?: Viewer, tall?: boolean): DialState[];
   /** The values that go on by themselves. A film without it has none. */
