@@ -192,7 +192,7 @@ function lines(w: FractionValues, tools: Tools, wide: number, tall: number, take
 /** 7/5 = 1 + 2/5, and beside it 7/5 = 1 2/5. Neither is there for less than one whole. */
 function mixedLines([x, y]: [number, number], size: number, taken: Num, parts: Num): Piece[] {
   const c = sum(`floor(${taken} / ${parts} + .000001)`), k = term(`${taken} - (${c}) * ${parts}`), some = sum(`min(${c}, ${k})`), put = (id: string, side: number, when: Num, is: Maths): Piece => ({ id, kind: 'equation', mute: true, at: [x + side * 2.9 * size, y], size, when, is });
-  return [put('sum', -1, some, [over(taken, parts), ' = ', { value: c }, ' + ', over(k, parts)]), put('mixed.part', 1, some, [over(taken, parts), ' = ', { value: c }, ' ', over(k, parts)]), put('mixed.whole', 0, sum(`min(${c}, 1 - ${k})`), [over(taken, parts), ' = ', { value: c }])];
+  return [put('sum', -1, some, [over(taken, parts), ' = ', { value: c }, ' + ', over(k, parts)]), put('mixed.part', 1, some, [over(taken, parts), ' = ', { value: c }, ' ', over(k, parts)]), put('mixed.whole', 0, sum(`min(${c}, 1 - 1000 * ${k})`), [over(taken, parts), ' = ', { value: c }])];
 }
 
 /** The same fraction several times, each on its bar, and beside them or under them all the parts together, in wholes. */

@@ -173,3 +173,7 @@ test('a square is cut both ways, one after the other', () => {
   const s = board({ as: 'square', parts: 5, taken: 4, rows: { parts: 'q', taken: 's' }, write: true }, {}, { values: { q: 1, s: 0 }, steps: [{ name: 'One' }, { name: 'Two', set: { q: 3 } }, { name: 'Three', set: { s: 2 } }] }); good(s);
   assert.equal(told(s, 0), 'A square. Equal columns: 5. Coloured columns: 4.'); assert.match(told(s, 1), /Equal rows: 3\.$/); assert.match(told(s), /coloured: 2\. Written: 2\/3 × 4\/5 = 8\/15\.$/); says(board({ as: 'square', parts: 5, taken: 4, rows: { parts: 3, taken: 4 } }), /4 of 3 rows/); says(board({ parts: 5, taken: 4, rows: { parts: 3, taken: 2 } }), /for one square/);
 });
+
+test('a mixed number and a whole one are never there together, wherever a slider is', () => {
+  for (const w of [{ parts: 4, taken: 't', wholes: 2, write: 'mixed' }, { parts: 4, taken: 3, times: 't', write: 'mixed' }]) { const s = board(w, {}, { values: { t: 1 }, dials: { t: slider({ from: 1, to: 'times' in w ? 4 : 8 }) } }); good(s); assert.deepEqual(kit.fits?.(s) ?? [], []); for (let t = 1; t <= 4; t += .25) { const svg = live(s, { t }); assert.ok(!(svg.includes('"f.sum"') && svg.includes('"f.mixed.whole"')), String(t)); } }
+});
