@@ -26,7 +26,7 @@ export function used(): Used[] {
       all.set(path, { path, version: version!, kind: kindOf(texts.join('\n')), text: texts.join('\n\n') });
     }
   }
-  const go = join(run('go', ['env', 'GOROOT']).trim(), 'LICENSE'), text = existsSync(go) ? readFileSync(go, 'utf8').trim() : ''; all.set('go', { path: 'The Go standard library', version: run('go', ['env', 'GOVERSION']).trim(), kind: kindOf(text), text });
+  const goes = run('go', ['env', 'GOROOT']).trim(), go = [goes, join(goes, '..')].map(d => join(d, 'LICENSE')).find(f => existsSync(f)), text = go ? readFileSync(go, 'utf8').trim() : ''; // Homebrew puts it one folder above all.set('go', { path: 'The Go standard library', version: run('go', ['env', 'GOVERSION']).trim(), kind: kindOf(text), text });
   return [...all.values()].sort((a, b) => a.path.localeCompare(b.path));
 }
 
