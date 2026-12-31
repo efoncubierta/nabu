@@ -160,6 +160,10 @@
      "description": "What a figure is drawn with. Left out, the colour of the first part of the style.",
      "type": "string"
     },
+    "glow": {
+     "description": "What gives light itself, such as the Sun or a lamp: a yellow that nobody takes for anything else. Left out, warm.",
+     "type": "string"
+    },
     "hot": {
      "description": "What is hot enough to be red, such as the liquid of a thermometer, which children know so. Left out, warm.",
      "type": "string"
@@ -349,7 +353,7 @@
     },
     "nature": {
      "$ref": "#/definitions/Nature",
-     "description": "Which colours are for what in figures and other drawings that choose none. first is the one they are drawn with, and second goes with it, such as the long hand of a clock. warm, cool and hot are light, water and what is red with heat. What is left out stays as the style has it."
+     "description": "Which colours are for what in figures and other drawings that choose none. first is the one they are drawn with, and second goes with it, such as the long hand of a clock. warm, cool, hot and glow are light, water, what is red with heat and what gives light itself. What is left out stays as the style has it."
     },
     "parts": {
      "additionalProperties": {

@@ -18,6 +18,10 @@ test('a shadow is as much higher as the screen is further, on the page too', () 
   assert.equal(shadowOf(20, 40, 100), 50); assert.match(heard(board({ shadow: { object: 40, screen: 100, height: 20 }, write: true })), /Height of the shadow: 50 cm/);
 });
 
+test('the lamp has the full colour of what gives light, in both styles', () => {
+  for (const w of [{ shadow: { object: 30, screen: 90, height: 20 } }, { mirror: { angle: 40 } }]) for (const [k, colour] of [[kit, 'glow'], [pencil, 'heat']] as const) assert.match(live(board(w), {}, false, k), new RegExp(`data-id="f\\.lamp\\.light".*?<circle[^>]*fill="var\\(--${colour}\\)"`, 's'));
+});
+
 test('each of the three can be moved, from one end to the other', () => {
   const at = { lamp: 0, object: 50, screen: 100, height: 20 }, ends = { lamp: [0, 20], object: [30, 80], screen: [60, 100] } as Record<string, number[]>;
   for (const [name, [from, to]] of Object.entries(ends)) for (const write of [false, true]) {

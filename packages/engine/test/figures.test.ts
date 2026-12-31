@@ -35,7 +35,7 @@ test('several sets go together, unless two of them have a figure of the same nam
 });
 
 test('a figure can ask for a colour that is warm or cool by nature, and for what is on screen', () => {
-  const seen: string[][] = [], lamp: Figure = { ...stick, draw: (_, o) => { seen.push([o.role, o.second]); return { size: [10, 2], items: [{ id: 'light', kind: 'line', role: o.warm, from: [0, 1], to: [5, 1] }, { id: 'sea', kind: 'line', role: o.cool, from: [5, 1], to: [9, 1] }, { id: 'far.end', kind: 'line', role: o.role, from: [0, 0], to: [9, 0] }, { id: 'fire', kind: 'line', role: o.hot, from: [0, 2], to: [5, 2] }] }; }, says: (_now, _w, { there }) => ['light', 'far', 'sea'].filter(there).join() };
+  const seen: string[][] = [], lamp: Figure = { ...stick, draw: (_, o) => { seen.push([o.role, o.second]); return { size: [10, 2], items: [{ id: 'light', kind: 'line', role: o.warm, from: [0, 1], to: [5, 1] }, { id: 'sea', kind: 'line', role: o.cool, from: [5, 1], to: [9, 1] }, { id: 'far.end', kind: 'line', role: o.role, from: [0, 0], to: [9, 0] }, { id: 'fire', kind: 'line', role: o.hot, from: [0, 2], to: [5, 2] }, { id: 'sun', kind: 'dot', role: o.glow, at: [8, 2], size: 1 }] }; }, says: (_now, _w, { there }) => ['light', 'far', 'sea'].filter(there).join() };
   for (const [name, style] of [['clean', raw.style], ['sketchbook', (pencil as any).style]]) {
     const undo = dress(style, { figures: [{ id: 'lamps', figures: { lamp } }] }), was = style.nature, first = (Object.values(style.parts) as any)[0][1]; try {
       const kit: any = connect({ ...(name === 'clean' ? raw : pencil as any), films: {} }, {}), of = (more = {}) => ({ ...board('lamp'), id: `${name}${JSON.stringify(more)}`, items: [{ ...board('lamp').items[0], ...more }] }), colours = (s: object) => { const svg: string = kit.sceneStill(s); return [style.nature.warm, style.nature.cool].map(c => svg.includes(`var(--line_${c})`)); };
@@ -48,6 +48,9 @@ test('a figure can ask for a colour that is warm or cool by nature, and for what
       assert.equal(alt(kit, { ...of(), id: `${name} steps`, steps: [{ hide: ['f.far'] }] }), 'light,sea');
       // What is named more closely decides, whatever group it is in.
       assert.equal(alt(kit, { ...of(), id: `${name} all but one`, steps: [{ show: ['f'], hide: ['f.far'] }] }), 'light,sea');
+      // What gives light has a yellow of its own if the style says so, else the warm one, and else the one there is.
+      const sun = (more = {}) => (kit.sceneStill({ ...of(more), id: `${name} sun ${JSON.stringify([more, style.nature])}` }) as string).match(/<circle[^>]*fill="var\(--([\w-]+)\)"/)![1];
+      assert.equal(sun(), was.glow ?? was.warm); assert.equal(sun({ role: was.cool }), was.cool); style.nature = { ...was, glow: undefined }; assert.equal(sun(), was.warm); style.nature = { ...was, glow: was.hot }; assert.equal(sun(), was.hot);
     } finally { style.nature = was; undo(); }
   }
 });

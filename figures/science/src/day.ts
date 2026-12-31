@@ -43,25 +43,27 @@ export const day: Figure<DayValues> = {
   values: (w): Value[] => [{ name: 'latitude', called: 'latitude', is: w.latitude, from: -90, to: 90 }, { name: 'month', called: 'month', is: w.month ?? 6, from: 1, to: 12, whole: 'moves', onward: 'a year only goes forward' }, { name: 'hour', called: 'hour', is: w.hour ?? 12, from: 0, to: 24, onward: 'the Earth turns only one way' }, { name: 'ask', called: 'ask', is: w.ask ?? 0, from: 0, to: 1, whole: 'moves' }],
   odd: () => undefined,
   draw(w, tools) {
-    const { of, warm, cool, define } = tools, p = pen(tools), t = WORDS[tools.lang], side = w.seen === 'side', items: Piece[] = [], ask = of('ask'), known = q`1 - ${ask}`;
+    const { of, warm, cool, glow, define } = tools, p = pen(tools), t = WORDS[tools.lang], side = w.seen === 'side', items: Piece[] = [], ask = of('ask'), known = q`1 - ${ask}`;
     const { room, before } = tools, other = before as DayValues | undefined, twin = !!other && (['latitude', 'month', 'hour'] as const).every(k => other[k] === w[k]) && !!other.write, write = !!w.write && !twin, note = !other;
     // The globe is as large as it can be. The words have places of their own: at its right where the page is wide, and above and below it where it is not. P is how high a letter is, in pixels.
-    const R = .42, NECK = 1.12, wide = room.w / room.h >= 1.5, small = room.h < 400, P = wide ? small ? write ? 27 : 31 : 38 : room.w < 600 ? 28 : 32, LEFT = 1.35, south = tools.most('latitude') < 0 ? 1 : tools.least('latitude') >= 0 ? 0 : undefined;
+    const R = .42, NECK = 1.12, wide = room.w / room.h >= 1.5, small = room.h < 400, P = wide ? small ? write ? 27 : 31 : 38 : room.w < 600 ? 28 : 32, SUN = .4, LEFT = 1.17 + SUN, south = tools.most('latitude') < 0 ? 1 : tools.least('latitude') >= 0 ? 0 : undefined;
     const seen = (side ? [2] : south === undefined ? [0, 1] : [south]).map(i => wrap(t.seen[i], wide ? small && !write ? 11 : 16 : 99)), notes = note ? wrap(t.note, wide && small ? 12 : 99) : [], months = range(12).filter(m => m >= tools.least('month') && m <= tools.most('month')), date = (m: number) => put(t.dates, { m: t.months[m - 1] });
     const longest = (list: string[]) => Math.max(0, ...list.map(x => x.length)) * .57 * P, dated = write ? months.map(date) : [], lit = write ? [`${t.hours}24.0 h`] : [], edge = (side ? 1.15 : .15) * P, half = R * (side ? NECK * Math.cos(LEAN * RAD) : 1.03) + .005;
     // How many pixels the words take, beside the globe or over and under it, and how many one unit is.
     const beside = Math.max(longest([...seen.flat(), ...notes, ...dated, ...lit]), write ? 8.5 * P : 0) + 1.2 * P, foot = note ? 1.35 * P : 0, under = foot + (write ? 3.1 * P : 0) + 1.5 * P, over = write ? 1.7 * P : 0;
     const unit = wide ? Math.min((room.h - 2 * edge) / (2 * half), (room.w - beside) / LEFT) : Math.min(room.w / LEFT, (room.h - 2 * edge - under - over) / (2 * half)), px = (n: number) => n / unit, size: [number, number] = wide ? [LEFT + px(beside), px(room.h)] : [Math.max(LEFT, px(longest(dated) + longest(lit) + 2 * P)), 2 * half + px(2 * edge + under + over)];
-    const left = wide ? 0 : (size[0] - LEFT) / 2, x = left + .83, y = wide ? size[1] / 2 : px(under + edge) + half, letters = px(P), SEAM = px(.5), column = LEFT + px(beside) / 2, down = (n: number) => size[1] - px(n * P), middleOf = wide ? column : size[0] / 2;
-    const text = (id: string, at: number, list: string[], more: object = {}) => list.map((line, i) => p.words(list.length > 1 ? `${id}.line${i + 1}` : id, [middleOf, at - px(i * 1.25 * P)], letters, line, more)), seenAt = wide ? down(4.2) : px(foot + (write ? 3.1 * P : 0) + .8 * P);
+    const left = wide ? 0 : (size[0] - LEFT) / 2, x = left + SUN + .65, y = wide ? size[1] / 2 : px(under + edge) + half, letters = px(P), SEAM = px(.5), column = LEFT + px(beside) / 2, down = (n: number) => size[1] - px(n * P), middleOf = wide ? column : size[0] / 2;
+    const apart = wide && small ? 1.1 : 1.25, text = (id: string, at: number, list: string[], more: object = {}) => list.map((line, i) => p.words(list.length > 1 ? `${id}.line${i + 1}` : id, [middleOf, at - px(i * apart * P)], letters, line, more)), seenAt = wide ? down(small && !write ? 3.9 : 4.2) : px(foot + (write ? 3.1 * P : 0) + .8 * P);
     const make = (name: string, body: Num) => `${define(name, ['a'], String(body))}(0)`;
     const s = make('s', q`${Math.sin(LEAN * RAD)} * sin((${of('month')} - 3) * pi / 6)`), c = make('c', q`sqrt(1 - ${s} ^ 2)`), lat = q`${of('latitude')} * pi / 180`, up = make('up', q`sin(${lat})`), out = make('out', q`max(0, cos(${lat}))`), turn = q`(${of('hour')} - 12) * pi / 12`;
     // Half of the hours of light, as an angle.
     const light = make('half', q`acos(max(0 - 1, min(1, 0 - ${up} * ${s} / max(10 ^ (0 - 9), ${out} * ${c}))))`);
 
-    // The Sun: only the edge of it, because it is far larger than all the rest. Its light comes in parallel.
-    const deep = .13, reach = R + .06, far = (reach ** 2 + deep ** 2) / (2 * deep), sun = left + deep - far, round = `sqrt(max(0, ${far ** 2} - (x - ${inside(sun)}) ^ 2))`, open = Math.asin(reach / far); items.push({ id: 'sun.light', kind: 'area', role: warm, name: t.names.sun, about: t.about.sun, y: `${y} + ${round}`, base: `${y} - ${round}`, from: left, to: left + deep }, { id: 'sun.edge', kind: 'path', role: warm, thin: true, mute: true, at: [q`${sun} + ${far} * cos(t)`, q`${y} + ${far} * sin(t)`], from: -open, to: open } as Piece);
-    for (const [i, k] of [-.8, -.4, 0, .4, .8].entries()) items.push(p.arrow(`sun.ray${i + 1}`, [left + .18, y + k * R], [x - Math.sqrt(1 - k * k) * R - .04, y + k * R], warm));
+    // All of it, in full colour and with beams, because that is what a Sun looks like to a child. It is as large as leaves the globe its room, which says nothing about its size.
+    const r = .12, sun: Spot = [left + .18, y], beam = (k: number, by: number): Spot => [left + .18 + (r + by) * Math.cos(k * Math.PI / 6), y + (r + by) * Math.sin(k * Math.PI / 6)];
+    items.push({ id: 'sun.light', kind: 'dot', role: glow, at: sun, size: 2 * r, name: t.names.sun, about: t.about.sun }, ...range(12).map(k => p.ray(`sun.beam${k}`, beam(k, .022), beam(k, .055), glow))); if (write) items.push(p.words('sun.name', [sun[0], y - r - .06 - px(.75 * P)], letters, t.names.sun));
+    // It is far away, so its light arrives in parallel. The rays start beside it and not in it.
+    for (const [i, k] of [-.8, -.4, 0, .4, .8].entries()) items.push(p.arrow(`sun.ray${i + 1}`, [left + SUN + .01, y + k * R], [x - Math.sqrt(1 - k * k) * R - .04, y + k * R], warm));
 
     // Where the place is on the page, for an hour, and if it is on the side that can be seen.
     const middle: Spot = [x, y]; items.push(p.disc('earth.globe', middle, R, cool, { name: t.names.earth, about: t.about.earth })); let place: Spot, front: Num = 1;
@@ -93,7 +95,7 @@ export const day: Figure<DayValues> = {
     }
     items.push(p.ring('earth.edge', middle, R));
     items.push({ id: 'place.dot', kind: 'dot', role: warm, at: place, name: t.names.place, about: t.about.place, ...(side ? { when: q`${front} + 10 ^ (0 - 6)` } : {}) }); if (side) items.push(p.ring('place.behind', place, .024, { when: q`0 - ${front}` }));
-    items.push(p.line('handle', place, place, { when: 0 }), ...text('note', px((.75 + 1.25 * (notes.length - 1)) * P), notes));
+    items.push(p.line('handle', place, place, { when: 0 }), ...text('note', px((notes.length > 1 ? .6 + apart : .75) * P), notes));
 
     if (write) {
       const top1 = down(wide ? 1 : .8), first = wide ? column : px(longest(dated) / 2 + .3 * P);

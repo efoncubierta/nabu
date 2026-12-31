@@ -35,10 +35,10 @@ const FITS = .7;
 /** How a flat thing that faces the lamp is seen from the side: what is deep goes this much across, and up. */
 const ACROSS = .55, UP = .22;
 
-const lampAt = (p: ReturnType<typeof pen>, at: Spot, colour: string, title: { name: string; about: string }): Piece[] => [p.disc('lamp.light', at, .042, colour, title), p.ring('lamp.rim', at, .042), ...range(8).map(i => { const [a, b] = [Math.cos(i * Math.PI / 4 + .39), Math.sin(i * Math.PI / 4 + .39)]; return p.line(`lamp.ray${i}`, [q`${at[0]} + ${a * .06}`, q`${at[1]} + ${b * .06}`], [q`${at[0]} + ${a * .085}`, q`${at[1]} + ${b * .085}`]); })];
+const lampAt = (p: ReturnType<typeof pen>, at: Spot, colour: string, title: { name: string; about: string }): Piece[] => [{ id: 'lamp.light', kind: 'dot', role: colour, at, size: .084, ...title }, ...range(8).map(i => { const [a, b] = [Math.cos(i * Math.PI / 4 + .39), Math.sin(i * Math.PI / 4 + .39)]; return p.line(`lamp.ray${i}`, [q`${at[0]} + ${a * .06}`, q`${at[1]} + ${b * .06}`], [q`${at[0]} + ${a * .085}`, q`${at[1]} + ${b * .085}`]); })];
 
 function drawShadow(w: LightValues, tools: Tools) {
-  const { of, most, least, warm, cool, tall, define } = tools, p = pen(tools), t = WORDS[tools.lang], unit = ` ${w.unit ?? 'cm'}`, digits = fine(w), items: Piece[] = [], ask = of('ask'), known = q`1 - ${ask}`;
+  const { of, most, least, warm, glow, cool, tall, define } = tools, p = pen(tools), t = WORDS[tools.lang], unit = ` ${w.unit ?? 'cm'}`, digits = fine(w), items: Piece[] = [], ask = of('ask'), known = q`1 - ${ask}`;
   // One scale for all, across and up, so that the triangles are the true ones.
   const long = most('screen') - least('lamp'), k = (tall ? .95 : 1.4) / long, left = .12, X = (n: Num) => q`${left} + (${n} - ${least('lamp')}) * ${k}`;
   const [lamp, object, screen] = [X(of('lamp')), X(of('object')), X(of('screen'))], h = q`${of('height')} * ${k}`, grown = q`(${of('screen')} - ${of('lamp')}) / (${of('object')} - ${of('lamp')})`, H = `${define('shadow', ['a'], String(q`${h} * ${grown}`))}(0)`;
@@ -57,7 +57,7 @@ function drawShadow(w: LightValues, tools: Tools) {
   items.push(...edge('shadow.edge', screen, H, known), p.words('shadow.ask', [screen, Y], .16, '?', { when: ask }));
   // Rays that just pass above and below it.
   for (const [i, v] of [.5, -.5].entries()) items.push(p.ray(`ray${i + 1}.in`, [q`${lamp} + ${.045}`, q`${Y} + ${v} * ${h} * .045 / (${object} - ${lamp})`], corner(object, h, 0, v), warm), p.ray(`ray${i + 1}.on`, corner(object, h, 0, v), corner(screen, H, 0, v), warm, { when: known }));
-  items.push(p.line('lamp.stand', [lamp, Y - .042], [lamp, table]), p.line('lamp.foot', [q`${lamp} - .05`, table + .004], [q`${lamp} + .05`, table + .004]), ...lampAt(p, [lamp, Y], warm, { name: t.names.lamp, about: t.about.lamp }));
+  items.push(p.line('lamp.stand', [lamp, Y - .042], [lamp, table]), p.line('lamp.foot', [q`${lamp} - .05`, table + .004], [q`${lamp} + .05`, table + .004]), ...lampAt(p, [lamp, Y], glow, { name: t.names.lamp, about: t.about.lamp }));
   items.push(p.line('object.stick', corner(object, h, 0, -.5), [object, table]), flat('object.card', object, h, { role: cool, name: t.names.object, about: t.about.object }), ...edge('object.edge', object, h));
   for (const [name, x] of [['lamp', lamp], ['object', object], ['screen', screen]] as const) items.push(p.line(`${name}.handle`, [x, Y], [x, Y], { when: 0 }));
   if (w.write) {
@@ -69,13 +69,13 @@ function drawShadow(w: LightValues, tools: Tools) {
 }
 
 function drawMirror(w: LightValues, tools: Tools) {
-  const { of, warm, cool } = tools, p = pen(tools), t = WORDS[tools.lang], items: Piece[] = [], ask = of('ask'), known = q`1 - ${ask}`, a = q`${of('angle')} * pi / 180`, far = .84, x = Math.max(.55, Math.sin(tools.most('angle') * Math.PI / 180) * far + .12), y = .13;
+  const { of, warm, glow, cool } = tools, p = pen(tools), t = WORDS[tools.lang], items: Piece[] = [], ask = of('ask'), known = q`1 - ${ask}`, a = q`${of('angle')} * pi / 180`, far = .84, x = Math.max(.55, Math.sin(tools.most('angle') * Math.PI / 180) * far + .12), y = .13;
   const at = (side: number, r: Num): Spot => [q`${x} + ${side} * ${r} * sin(${a})`, q`${y} + ${r} * cos(${a})`], lamp = at(-1, far);
   items.push(...p.box('mirror', [x, y - .02], 2 * x - .1, .04, cool, { name: t.names.mirror, about: t.about.mirror }), ...range(Math.floor(20 * x - 2)).map(i => p.line(`mirror.back${i}`, [i * .1 + .05, y - .04], [i * .1, y - .09])));
   items.push(p.line('upright', [x, y], [x, y + .75]));
   items.push(p.arrow('in.ray', at(-1, far - .06), [x, y], warm, { name: t.names.in, about: t.about.in }), p.arrow('out.ray', [x, y], at(1, far), warm, { name: t.names.out, about: t.about.out, when: known }));
   const arc = (id: string, side: number, when?: Num): Piece => ({ id, kind: 'path', role: tools.role, thin: true, mute: true, at: [q`${x} + ${side * .26} * sin(${a} * t)`, q`${y} + .26 * cos(${a} * t)`], to: 1, ...(when === undefined ? {} : { when }) });
-  items.push(arc('in.angle', -1), arc('out.angle', 1, known), p.words('out.ask', [x + .5, y + .45], .16, '?', { when: ask }), ...lampAt(p, lamp, warm, { name: t.names.lamp, about: t.about.lamp }), p.line('handle', lamp, lamp, { when: 0 }));
+  items.push(arc('in.angle', -1), arc('out.angle', 1, known), p.words('out.ask', [x + .5, y + .45], .16, '?', { when: ask }), ...lampAt(p, lamp, glow, { name: t.names.lamp, about: t.about.lamp }), p.line('handle', lamp, lamp, { when: 0 }));
   // Between the lines while there is room, and beside the ray where the angle is small.
   if (w.write) { const mid = q`pick(1 + floor(${of('angle')} / 44), ${of('angle')} + 17, ${of('angle')} / 2, ${of('angle')} / 2) * pi / 180`; for (const [id, side, when] of [['in.number', -1, undefined], ['out.number', 1, known]] as const) items.push(...p.number(id, [q`${x} + ${side * .4} * sin(${mid})`, q`${y} + .4 * cos(${mid})`], .075, of('angle'), 1, '°', when === undefined ? {} : { when })); }
   return { size: [2 * x, y + Math.max(.77, far * Math.cos(tools.least('angle') * Math.PI / 180) + .1)] as [number, number], items };

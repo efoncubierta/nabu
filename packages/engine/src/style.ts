@@ -103,6 +103,7 @@ export interface Nature {
   /** Light and fire. */ warm?: string;
   /** Water and a clear sky. */ cool?: string;
   /** What is hot enough to be red, such as the liquid of a thermometer, which children know so. Left out, warm. */ hot?: string;
+  /** What gives light itself, such as the Sun or a lamp: a yellow that nobody takes for anything else. Left out, warm. */ glow?: string;
 }
 export interface Style {
   /** Every part: its name, its colour role and when to use it. A role needs the tokens role, on-role and role-text. */

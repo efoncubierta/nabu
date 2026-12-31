@@ -100,7 +100,7 @@ export interface OwnKit {
   sections?: Record<string, Section>;
   /** Colours by role: new ones, or other values for the ones of the style. */
   colours?: Record<string, OwnColour>;
-  /** Which colours are for what in figures and other drawings that choose none. first is the one they are drawn with, and second goes with it, such as the long hand of a clock. warm, cool and hot are light, water and what is red with heat. What is left out stays as the style has it. */
+  /** Which colours are for what in figures and other drawings that choose none. first is the one they are drawn with, and second goes with it, such as the long hand of a clock. warm, cool, hot and glow are light, water, what is red with heat and what gives light itself. What is left out stays as the style has it. */
   nature?: Nature;
   /** Parts by id. One with the id of a part of the style takes its place. */
   parts?: Record<string, OwnPart>;

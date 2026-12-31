@@ -2,6 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nearest } from '../../../packages/engine/src/dials.ts';
+// @ts-ignore a pack is JavaScript
+import { kit as clean } from '../../../packs/clean/src/kit.js';
+import { connect } from '../../../packages/engine/src/index.ts';
+import { LANGS, speak } from '../../../packages/engine/src/words.ts';
 import { LEAN, hoursOfLight, sunAt } from '../src/day.ts';
 import { fills, heard, kit, live, maker, near, pencil, pieces, refused, sixTongues, slider, sound, told } from './bench.ts';
 
@@ -52,13 +56,34 @@ test('it can be turned by hand, and every month and place is sound', () => {
 test('it says that it is not to scale, and nothing about being near the Sun', () => {
   for (const seen of ['above', 'side']) for (const month of [1, 6, 12]) for (const k of [kit, pencil]) { const svg = live(board({ latitude: 40, month, seen }, { tells: 'value' }), {}, false, k); assert.match(told(svg), /Not to scale/); assert.match(svg, /Sizes and distances are not to scale\./); assert.doesNotMatch(told(svg), /nearer|further|closer|summer|winter/i); }
   // The Sun and the Earth stay where they are whatever the month is.
-  const at = (month: number) => { const p = pieces(live(board({ latitude: 40, month, seen: 'side' }))); return [p['f.sun.light'].right, p['f.earth.globe'].left, p['f.earth.globe'].wide]; }; assert.deepEqual(at(1), at(7));
+  const at = (month: number) => { const svg = live(board({ latitude: 40, month, seen: 'side' })), p = pieces(svg); return [svg.match(/data-id="f\.sun\.light".*?<circle[^>]*cx="([\d.]+)"/s)![1], p['f.earth.globe'].left, p['f.earth.globe'].wide]; }; assert.deepEqual(at(1), at(7));
+});
+
+test('the Sun is all there, in full colour, and the globe is still large', () => {
+  const two = (w: object) => { const one = board(w); return { ...one, items: [one.items[0], { ...one.items[0], id: 'g', with: { ...w, seen: 'side' } }] }; }, w = { latitude: 40, month: 12, hour: 15 };
+  const sunIn = (svg: string, id = 'f') => { const m = svg.match(new RegExp(`data-id="${id}\\.sun\\.light".*?<circle[^>]*cx="([\\d.]+)" cy="([\\d.]+)" r="([\\d.]+)" fill="var\\(--([\\w-]+)\\)"`, 's'))!; return { x: +m[1], y: +m[2], r: +m[3], colour: m[4] }; };
+  // How high the globe was when only an edge of the Sun was there: it has 85% of that at the least.
+  const was = { wide: { above: 469, side: 397, first: 339, second: 339 }, tall: { above: 392, side: 392, first: 237, second: 244 } };
+  for (const [k, colour] of [[kit, 'glow'], [pencil, 'heat']] as const) for (const tall of [false, true]) {
+    const old = was[tall ? 'tall' : 'wide'], drawn: [string, string, number][] = [[live(board({ ...w, seen: 'above' }), {}, tall, k), 'f', old.above], [live(board({ ...w, seen: 'side' }), {}, tall, k), 'f', old.side], [live(two(w), {}, tall, k), 'f', old.first], [live(two(w), {}, tall, k), 'g', old.second]];
+    for (const [svg, id, high] of drawn) {
+      const s = sunIn(svg, id), g = pieces(svg)[`${id}.earth.globe`]; assert.equal(s.colour, colour); assert.ok(s.x - s.r > 0 && s.x + s.r < g.left, 'whole, and beside the Earth'); near(s.y, g.y, 2); assert.ok(s.r > 20 && s.r < g.wide / 2, `${s.r}`);
+      assert.ok(g.tall >= .85 * high, `the globe is ${g.tall} high, and was ${high}`);
+    }
+  }
+  const s = kit.sceneFilm(board(w)); assert.doesNotMatch(told(s.frame(s.end, false)), /Sun Sun/);
+});
+
+test('the Sun has its name where things are written, once, and in any language it fits', () => {
+  const w = { latitude: 40, month: 12, hour: 15 }, pair = (more: object) => { const one = board({ ...w, ...more }); return { ...one, items: [one.items[0], { ...one.items[0], id: 'g', with: { ...w, ...more, seen: 'side' } }] }; }, names = (svg: string) => svg.match(/>(Sun|Sol|Soleil|Sole|Sonne)</g)?.length ?? 0;
+  for (const tall of [false, true]) { assert.equal(names(live(board(w), {}, tall)), 0); assert.equal(names(live(board({ ...w, write: true }), {}, tall)), 1); assert.equal(names(live(pair({ write: true }), {}, tall)), 1); }
+  for (const lang of LANGS) { const undo = speak((clean as any).style, lang); try { const k: any = connect({ ...clean as any, films: {} }, {}); assert.deepEqual(k.checkScene(pair({})), [], lang); for (const s of [board({ ...w, write: true }), board({ ...w, seen: 'side', write: true }), pair({ write: true })]) { assert.deepEqual(k.checkScene(s), [], lang); assert.equal(names(live(s, {}, true, k)), 1, lang); } } finally { undo(); } }
 });
 
 test('the globe is the largest thing, and the words are beside it on a wide page', () => {
   const words = (svg: string) => [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*font-size="([\d.]+)"[^>]*>([^<]+)/g)].map(m => ({ x: +m[1], y: +m[2], size: +m[3], text: m[4] }));
   for (const seen of ['above', 'side']) for (const write of [false, true]) {
-    const s = board({ latitude: 40, month: 9, hour: 9, seen, write }), svg = live(s), g = pieces(svg)['f.earth.globe']; assert.ok(g.tall > 340, `${seen} ${g.tall}`); assert.ok(words(svg).filter(t => t.text.length > 1 && t.y > 180).every(t => t.x > g.right)); assert.ok(fills(s) > .8 && fills(s, true) > .8);
+    const s = board({ latitude: 40, month: 9, hour: 9, seen, write }), svg = live(s), g = pieces(svg)['f.earth.globe']; assert.ok(g.tall > 340, `${seen} ${g.tall}`); assert.ok(words(svg).filter(t => t.text.length > 1 && t.y > 180 && t.text !== 'Sun').every(t => t.x > g.right)); assert.ok(fills(s) > .8 && fills(s, true) > .8);
     // What there is with write and without it is in the same place.
     const at = (w: boolean) => words(live(board({ latitude: 40, month: 9, hour: 9, seen, write: w }))).find(t => t.text === 'scale')!.y; assert.equal(at(true), at(false));
   }

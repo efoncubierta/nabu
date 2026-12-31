@@ -26,6 +26,11 @@
 - **`passed` in `heat` is a share of the heat, and not a time.** With a time it would have to say how fast, which depends on much that isn't there.
 - **A bulb needs a way**: a branch without one would be a short circuit, and is refused with the reason. A child could copy it.
 - **The liquid of a thermometer is red**, as children know it, and not the colour of its body. Both styles have a colour called `hot` for it, and say so in `nature`. A kit that gives its own `hot` changes it, and a style without one uses its warm colour. It has at least 4.5 to 1 with the page, since a thin tube is as hard to see as a word. Nobody needs the red: the numbers, the marks and the height say it.
+- **The Sun is all there**, looked at again on 31 December 2026. It was only an edge at the side, pale, because it is far larger than the rest. Nobody saw a Sun in it, and children look for that first. Now it is a whole disc in full yellow with beams, and has its name where `write` is asked. The globe has some 86% of its size for it, at the least.
+  - *It is smaller than the Earth in the picture, and that is wrong in any size that fits.* So the picture says that it is not to scale, as before, and the words too.
+  - *The light arrives in parallel*, in rays that start beside the Sun and not in it. Its own beams are short, and only say what it is.
+  - *Also tried*: thin dark beams, which look like a lamp, and a large piece of a Sun cut off at the side, which says better that it is huge, and could be anything yellow.
+- **What gives light itself has a strong yellow**: the Sun and the lamp of `light`, which was as pale. A style says which in `nature`, as `glow`. Clean has a new colour for it, because its own are pale on purpose, and Sketchbook uses `heat`. Rays, lit walls and hours of light keep the warm colour. A bulb does too, because how strong its colour is says how bright it is.
 
 **Changed in the engine for it**, each of use to any figure: a switch can be held in the picture; a style says which of its colours are warm and cool by nature; a figure hears what a step hides; a step can show a figure and hide a group of its pieces; a figure hears how much room it has, also while it says itself, can be as wide as the page, and leaves out what another one beside it says already; and a shadow is dark on the blackboard of Sketchbook.
 
