@@ -30,3 +30,11 @@
 - **`times` shows two things**: the same piece so many times, and what they make together. Only the second was there, as 8 of 3, and then nobody saw the four.
 - **`amounts` are checked against the parts.** 16 for 3 of 4 parts of 20 is refused. With `"?"` nothing is worked out, drawn or said, so an exercise can ask for it.
 - **`rows` cuts the square the other way**, and the colour of what is in both takes the place of the first one: two colours over each other are another one in each style.
+
+**The clock and the thermometer.**
+
+- **`"minutes": "left"`** counts to the next hour on the left half, for whoever says ten to eight. It takes the place of 35 to 55, so that nobody has to tell two rows apart.
+- **`"numbers": "roman"`**, as on many towers. What is heard still says 1 to 12: it says which hour a hand is at.
+- **`marks` of a thermometer** is a wish, as the numbers of a line are. On a phone there are fewer where they would be too close to count, and what is said counts the ones that are there.
+
+**What it costs if it is wrong.** Every value is new and can be left out, and what has none of them is drawn as before: 1,611 boards, 50,072 frames, were compared one by one. A value that nobody uses can stay without harm, and can't be taken away.

@@ -98,3 +98,9 @@ test('a clock never goes back by itself, and a viewer can still turn it back', (
   assert.deepEqual(kit.checkScene(b(run({}))), []); assert.match(kit.checkScene(b(run({ back: true }))).join(), /the time of c can't go back by itself.*a clock only goes forward/);
   assert.deepEqual(kit.checkScene(b({ dials: { t: { name: 'Time', with: 'c', grab: 'c', from: 0, to: 1440, step: 5, say: ['Turn it.'] } } })), []);
 });
+
+test('the left half can count down to the next hour, and the hours can be Roman', () => {
+  const s = board({ time: '7:50', minutes: 'left', numbers: 'roman' }); for (const k of [kit, pencil]) assert.deepEqual(k.checkScene(s), []);
+  const f = kit.sceneFilm(s), svg = f.frame(f.beats.at(-1).rest, false), has = (t: string) => svg.includes(`>${t}<`); for (const t of ['XII', 'VIII', '25', '10', '30']) assert.ok(has(t), t); for (const t of ['60', '35', '50', '8']) assert.ok(!has(t), t);
+  assert.match(kit.checkScene(board({ time: '7:50', numbers: 'roman', hours: 24 })).join(), /no room for both/);
+});

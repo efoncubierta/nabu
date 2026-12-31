@@ -121,8 +121,21 @@
      "type": "number"
     },
     "minutes": {
-     "description": "Writes the minutes, 5 to 60, round the outside.",
-     "type": "boolean"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "const": "left",
+       "type": "string"
+      }
+     ],
+     "description": "Writes the minutes, 5 to 60, round the outside. 'left' writes on the left half how many are left to the next hour, from 25 down to 5, for whoever says ten to eight."
+    },
+    "numbers": {
+     "const": "roman",
+     "description": "'roman' writes I to XII. With hours: 24 the numbers stay as they are.",
+     "type": "string"
     },
     "time": {
      "$ref": "#/definitions/Num",

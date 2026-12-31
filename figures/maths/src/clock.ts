@@ -10,13 +10,14 @@ export interface ClockValues {
    */ time?: Num;
   /** Two to six clocks, each with its time. It takes the place of time. */ compare?: Num[];
   /** 24 adds the hours from 13 to 24 inside the others. With this, or with the minutes, there is room for three clocks, and with both for one. */ hours?: 12 | 24;
-  /** Writes the minutes, 5 to 60, round the outside. */ minutes?: boolean;
+  /** Writes the minutes, 5 to 60, round the outside. 'left' writes on the left half how many are left to the next hour, from 25 down to 5, for whoever says ten to eight. */ minutes?: boolean | 'left';
+  /** 'roman' writes I to XII. With hours: 24 the numbers stay as they are. */ numbers?: 'roman';
   /** Writes the time below, as 7:25, or 19:25 with "hours": 24. It is the piece called value, so a step can show it later. */ write?: boolean;
   /** A colour for each hand. Left out, the short one has the colour of the clock, and the long one the second colour of the style. */ colours?: { long?: string; short?: string };
 }
 export interface ClockItem extends FigureBase { /** A clock face with two hands that go together. */ figure: 'clock'; with: ClockValues }
 
-const DAY = 1440, MOST = 6;
+const DAY = 1440, MOST = 6, ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 /** How many clocks there is room for, by how many rings of numbers each has besides the first. */
 const ROOM = [MOST, 3, 1];
 /** Letters of the numbers, of the hours from 13 and of the minutes, where the rim is 1 from the middle. */
@@ -26,7 +27,7 @@ function faceOf(w: ClockValues, n: number, room: Room) {
   let out = w.minutes ? .26 : 0, at = { cols: 1, unit: 0 };
   // The minutes outside make the clock smaller, which makes them larger.
   for (let k = 0; k < 6; k++) { at = columns(n, [2 + 2 * out, 2 + 2 * out + (w.write ? BELOW : 0)], GAP, room); if (w.minutes) out = .06 + 1.35 * letters(SIZE.minutes, at.unit); }
-  const day = w.hours === 24, size = { numbers: letters(day ? .175 : SIZE.numbers, at.unit), after: letters(SIZE.after, at.unit), minutes: letters(SIZE.minutes, at.unit) }, numbers = .905 - .66 * size.numbers, after = numbers - .75 * (size.numbers + size.after), long = (day ? after - .78 * size.after : numbers - .72 * size.numbers) - .02;
+  const day = w.hours === 24, size = { numbers: letters(day ? .175 : w.numbers === 'roman' ? .15 : SIZE.numbers, at.unit), after: letters(SIZE.after, at.unit), minutes: letters(SIZE.minutes, at.unit) }, numbers = (w.numbers === 'roman' ? .85 : .905) - .66 * size.numbers, after = numbers - .75 * (size.numbers + size.after), long = (day ? after - .78 * size.after : numbers - .72 * size.numbers) - .02;
   return { cols: at.cols, half: 1 + out, size, numbers, after, minutes: 1.03 + .7 * size.minutes, long, short: .6 * long };
 }
 
@@ -71,6 +72,7 @@ export const clock: Figure<ClockValues> = {
       if (!h || m.length !== 2) out.push(`has the time ${t}. Write the hour and two numbers for the minutes, such as "7:05"`);
       else if (+m > 59 || +h * 60 + +m > DAY) out.push(`has the time ${t}, and there is none like that: a day goes from 0:00 to 24:00, and an hour has 60 minutes`);
     }
+    if (w.numbers === 'roman' && w.hours === 24) out.push('has Roman numbers and 24 hours, and there is no room for both');
     if (w.hours !== undefined && w.hours !== 12 && w.hours !== 24) out.push('can have 12 hours or 24');
     return out;
   },
@@ -81,13 +83,13 @@ export const clock: Figure<ClockValues> = {
     all.forEach((time, r) => {
       const name = (id: string) => w.compare ? `clock${r + 1}.${id}` : id, title = (text: string) => w.compare ? `${put(t.both, r + 1)}: ${text}` : text, row = Math.floor(r / cols), left = (all.length - row * cols < cols ? (cols - all.length + row * cols) * (box[0] + GAP) / 2 : 0) + (r % cols) * (box[0] + GAP);
       const x = left + half, y = size[1] - row * (box[1] + GAP) - half, spot = (turn: number, far: number): [number, number] => [x + far * Math.sin(2 * Math.PI * turn), y + far * Math.cos(2 * Math.PI * turn)];
-      const number = (id: string, n: number, far: number, size: number): Piece => ({ id: name(id), kind: 'equation', at: spot(n / 12, far), size, is: String(n * (id.startsWith('minute') ? 5 : 1) + (id.startsWith('after') ? 12 : 0)), mute: true });
+      const number = (id: string, n: number, far: number, size: number): Piece => ({ id: name(id), kind: 'equation', at: spot(n / 12, far), size, is: id.startsWith('number') && w.numbers === 'roman' ? ROMAN[n - 1] : id.startsWith('minute') && w.minutes === 'left' && n > 6 ? String(60 - n * 5) : String(n * (id.startsWith('minute') ? 5 : 1) + (id.startsWith('after') ? 12 : 0)), mute: true });
       items.push({ id: name('rim'), kind: 'path', role: tools.role, thin: true, mute: true, at: [`${x} + sin(t)`, `${y} + cos(t)`], to: '2 * pi' });
       for (let k = 0; k < 60; k++) items.push({ id: name(`mark${k + 1}`), kind: 'line', role: tools.role, thin: true, mute: true, from: spot(k / 60, k % 5 ? .97 : .93), to: spot(k / 60, 1) });
       for (let n = 1; n <= 12; n++) {
         items.push(number(`number${n}`, n, face.numbers, face.size.numbers));
         if (w.hours === 24) items.push(number(`after${n}`, n, face.after, face.size.after));
-        if (w.minutes) items.push(number(`minute${n}`, n, face.minutes, face.size.minutes));
+        if (w.minutes && !(w.minutes === 'left' && n === 12)) items.push(number(`minute${n}`, n, face.minutes, face.size.minutes));
       }
       if (time === undefined) return;
       const now = tools.of(`time${r + 1}`), tip = (far: number, round: number): [Num, Num] => [sum(`${x} + ${far} * sin(2 * pi * ${now} / ${round})`), sum(`${y} + ${far} * cos(2 * pi * ${now} / ${round})`)], hands: [string, string, string, string, number, number, string | undefined][] = [['short', 'handle2', t.short, t.about[1], face.short, 720, w.colours?.short], ['long', 'handle', t.long, t.about[0], face.long, 60, w.colours?.long]];

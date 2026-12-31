@@ -356,6 +356,10 @@
      "description": "The lowest and the highest number of the scale. Left out, −10 to 50 °C for one thermometer, and 0 to 100 °C for two bodies.",
      "type": "number"
     },
+    "marks": {
+     "description": "Degrees from one small mark to the next, such as 1 or 0.1, for one thermometer. Left out, as many as are easy to count. Where they would be too close, such as on a phone, there are fewer, and it says what can be seen.",
+     "type": "number"
+    },
     "passed": {
      "$ref": "#/definitions/Num",
      "description": "How much of the heat that goes over has gone: from 0, when they begin to touch, to 1, when both have the same temperature. It is not a time."
