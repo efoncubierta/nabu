@@ -532,6 +532,30 @@
    },
    "type": "object"
   },
+  "Crop": {
+   "description": "From the left, from the bottom, how wide and how high.",
+   "items": [
+    {
+     "title": "left",
+     "type": "number"
+    },
+    {
+     "title": "bottom",
+     "type": "number"
+    },
+    {
+     "title": "width",
+     "type": "number"
+    },
+    {
+     "title": "height",
+     "type": "number"
+    }
+   ],
+   "maxItems": 4,
+   "minItems": 4,
+   "type": "array"
+  },
   "Curve": {
    "additionalProperties": false,
    "properties": {
@@ -1477,30 +1501,6 @@
     "string"
    ]
   },
-  "Part": {
-   "description": "From the left, from the bottom, how wide and how high.",
-   "items": [
-    {
-     "title": "left",
-     "type": "number"
-    },
-    {
-     "title": "bottom",
-     "type": "number"
-    },
-    {
-     "title": "width",
-     "type": "number"
-    },
-    {
-     "title": "height",
-     "type": "number"
-    }
-   ],
-   "maxItems": 4,
-   "minItems": 4,
-   "type": "array"
-  },
   "PartItem": {
    "additionalProperties": false,
    "description": "A part of a kit or of the style.",
@@ -1667,6 +1667,10 @@
      "description": "Whose it is, as its licence asks, such as 'Photo: NASA'. It is written below the picture.",
      "type": "string"
     },
+    "crop": {
+     "$ref": "#/definitions/Crop",
+     "description": "Which part of the picture is shown, if not all of it: from the left, from the bottom, how wide and how high, in the units of what stands on it, so a whole photo of 4 by 3 is [0, 0, 1, 0.75]. Its place then has the proportions of that part. What stands on it keeps its place on the picture. The tall version can show another part."
+    },
     "id": {
      "type": "string"
     },
@@ -1676,10 +1680,6 @@
     },
     "name": {
      "type": "string"
-    },
-    "part": {
-     "$ref": "#/definitions/Part",
-     "description": "Which part of the picture is shown, if not all of it: from the left, from the bottom, how wide and how high, in the units of what stands on it, so a whole photo of 4 by 3 is [0, 0, 1, 0.75]. Its place then has the proportions of that part. What stands on it keeps its place on the picture. The tall version can show another part."
     },
     "size": {
      "description": "Across and down, in pixels.",
@@ -1949,6 +1949,10 @@
     "base": {
      "$ref": "#/definitions/Num"
     },
+    "crop": {
+     "$ref": "#/definitions/Crop",
+     "description": "For a photo: which part of it is shown when tall. [0, 0, 1, …] is all of its width."
+    },
     "from": {
      "anyOf": [
       {
@@ -1984,10 +1988,6 @@
     "on": {
      "description": "For what stands on axes: the same axes again. Then the rest is in their units, and can use the values. Without it, what stands on axes keeps its place on them.",
      "type": "string"
-    },
-    "part": {
-     "$ref": "#/definitions/Part",
-     "description": "For a photo: which part of it is shown when tall. [0, 0, 1, …] is all of its width."
     },
     "size": {
      "anyOf": [

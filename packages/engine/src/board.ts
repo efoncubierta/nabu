@@ -93,7 +93,7 @@ export interface Equation extends Shown {
 /** A photograph, or any picture made of dots, below everything else on the board. Words, arrows, lines, circles and dots can stand on it, with its id as their `on`: from 0 to 1 across, and up in the same units, so up to 0.75 for a photo of 4 by 3. They get an edge in the colour of the page, so that they are seen on any picture. */
 export interface Photo extends Shown {
   kind: 'photo'; /** Top left corner and size, in pixels. Give it the proportions of the picture, or some of it is cut off. */ at: At; size: At;
-  /** Which part of the picture is shown, if not all of it: from the left, from the bottom, how wide and how high, in the units of what stands on it, so a whole photo of 4 by 3 is [0, 0, 1, 0.75]. Its place then has the proportions of that part. What stands on it keeps its place on the picture. The tall version can show another part. */ part?: Part;
+  /** Which part of the picture is shown, if not all of it: from the left, from the bottom, how wide and how high, in the units of what stands on it, so a whole photo of 4 by 3 is [0, 0, 1, 0.75]. Its place then has the proportions of that part. What stands on it keeps its place on the picture. The tall version can show another part. */ crop?: Crop;
   /** The picture itself, written out: data:image/jpeg;base64, and then its data. Also png and webp. Never an address, because a file of Nabu is whole by itself. Some 700 dots across are enough, and 600,000 letters are the most. */ source: string;
   /** Whose it is, as its licence asks, such as 'Photo: NASA'. It is written below the picture. */ credit: string;
 }
@@ -157,12 +157,12 @@ export interface Board {
   tall?: Record<string, Upright>;
 }
 /** From the left, from the bottom, how wide and how high. */
-export type Part = [left: number, bottom: number, width: number, height: number];
+export type Crop = [left: number, bottom: number, width: number, height: number];
 /** The place of something in the portrait version. What is left out is as in the wide one. */
 export interface Upright {
   /** For what stands on axes: the same axes again. Then the rest is in their units, and can use the values. Without it, what stands on axes keeps its place on them. */ on?: string;
   /** In pixels, or with `on` two sums in the units of the axes. */ at?: [Num, Num]; size?: At | number;
-  /** For a photo: which part of it is shown when tall. [0, 0, 1, …] is all of its width. */ part?: Part;
+  /** For a photo: which part of it is shown when tall. [0, 0, 1, …] is all of its width. */ crop?: Crop;
   /** Where a line or a vector on axes starts and ends, or where an area does. */ from?: [Num, Num] | Num; to?: [Num, Num] | Num;
   /** The other edges of an area on axes. */ y?: Num; base?: Num;
   /** Moves its label there, instead of the nudge of the wide version. */ nudge?: At;
@@ -198,7 +198,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
   const open = (s: Board, tall = false): Unfolded => { const both = opened.get(s) ?? []; opened.set(s, both); const u = both[+tall] ??= upright(tall, unfold(standing(s, tall), { tall, role: Object.values(style.parts)[0][1], roles: Object.values(style.parts).map(p => p[1]), nature: style.nature, lang: style.lang, parts: style.parts, figures: style.figures, elsewhere: style.elsewhere })); if (u.told.length || u.wrong.length) speaking.add(u.board); return u; };
   const made = (s: Board, tall = false): Plain => { const u = open(s, tall); if (u.wrong.length) throw new Error(`Scene ${s.id}: ${mistakes(s).join('; ')}`); return u.board; };
   /** What can't be drawn. The figures say what is wrong with them, and the rest is checked without them. */
-  const mistakes = (s: Board): string[] => { const u = open(s), wide = validate(u.board), t = u.board.tall && Object.values(u.board.tall).some(x => x.on !== undefined || x.part !== undefined) ? validate(open(s, true).board) : []; return [...wide, ...t.filter(x => !wide.includes(x)).map(x => `in the tall version ${x}`), ...u.wrong]; };
+  const mistakes = (s: Board): string[] => { const u = open(s), wide = validate(u.board), t = u.board.tall && Object.values(u.board.tall).some(x => x.on !== undefined || x.crop !== undefined) ? validate(open(s, true).board) : []; return [...wide, ...t.filter(x => !wide.includes(x)).map(x => `in the tall version ${x}`), ...u.wrong]; };
   /** What is said to whoever can't see it, at a moment, about the wide version or the tall one: what the author wrote, and then every figure on screen. */
   const heardOf = (s: Board, st: State, tall = false): string => { const all = open(s, tall).told.filter(f => st.on[f.with] > 0).map(f => f.says(st.raw, st.on)), own = s.alt?.trim() ?? ''; return !all.length ? s.alt ?? '' : [...(own ? [/[.!?…]$/.test(own) ? own : `${own}.`] : []), ...all].join(' '); };
 
@@ -265,8 +265,8 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       if (i.kind === 'photo') {
         if (i.source.length > HEAVY) out.push(`${i.id} is too heavy: it has ${i.source.length} letters, and ${HEAVY} are the most. Make the picture smaller`); else if (!PHOTO.test(i.source)) out.push(`${i.id} needs its picture written out, as data:image/jpeg;base64, or png or webp, and not an address`);
         if (!i.credit.trim()) out.push(`${i.id} doesn't say whose picture it is`);
-        const t = (s.tall[i.id]?.size ?? i.size) as At; if (![...i.size, ...[t].flat()].every(n => n > 0) || !Array.isArray(t)) out.push(`${i.id} has no size`); else if (!i.part && !s.tall[i.id]?.part && Math.abs(i.size[0] / i.size[1] / (t[0] / t[1]) - 1) > .02) out.push(`${i.id} has other proportions in the tall version, so one of them cuts it. Say with part which piece of it each one shows`);
-        if (i.part) { const [l, b, w, h] = i.part, dots = dotsOf(i.source); if (!dots) out.push(`${i.id} shows a part of its picture, and the picture doesn't say how many dots it has`); else if (i.part.length !== 4 || !(l >= 0 && b >= 0 && w > 0 && h > 0 && l + w <= 1.001 && b + h <= dots[1] / dots[0] + .001)) out.push(`${i.id} shows a part that is not in its picture, which goes from 0 to 1 across and from 0 to ${Math.round(dots[1] / dots[0] * 1000) / 1000} up`); }
+        const t = (s.tall[i.id]?.size ?? i.size) as At; if (![...i.size, ...[t].flat()].every(n => n > 0) || !Array.isArray(t)) out.push(`${i.id} has no size`); else if (!i.crop && !s.tall[i.id]?.crop && Math.abs(i.size[0] / i.size[1] / (t[0] / t[1]) - 1) > .02) out.push(`${i.id} has other proportions in the tall version, so one of them cuts it. Say with crop which piece of it each one shows`);
+        if (i.crop) { const [l, b, w, h] = i.crop, dots = dotsOf(i.source); if (!dots) out.push(`${i.id} shows a part of its picture, and the picture doesn't say how many dots it has`); else if (i.crop.length !== 4 || !(l >= 0 && b >= 0 && w > 0 && h > 0 && l + w <= 1.001 && b + h <= dots[1] / dots[0] + .001)) out.push(`${i.id} shows a part that is not in its picture, which goes from 0 to 1 across and from 0 to ${Math.round(dots[1] / dots[0] * 1000) / 1000} up`); }
       }
       if ((i.kind === 'axes' || i.kind === 'space' || i.kind === 'photo' || i.kind === 'equation' && i.on === undefined) && !s.tall[i.id]) out.push(`${i.id} has no place in the tall version`);
     }
@@ -548,8 +548,8 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
         if (late > 0) art += faded(late, 0)(marks);
       } else if (i.kind === 'photo') {
         const [x, y] = spot(i).at as At, [w, h] = spot(i).size as At, low = Z.label * .8;
-        const dots = i.part && dotsOf(i.source), k = i.part ? w / i.part[2] : 0;
-        art += soft(i.part && dots ? `<svg x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"><image x="${f1(-i.part[0] * k)}" y="${f1(h - (dots[1] / dots[0] - i.part[1]) * k)}" width="${f1(k)}" height="${f1(k * dots[1] / dots[0])}" preserveAspectRatio="none" href="${esc(i.source)}"/></svg>` : `<image x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" preserveAspectRatio="xMidYMid slice" href="${esc(i.source)}"/>`) + faded(late, 0)(words(`the credit of ${i.id}`, i.id, x, y + h + low * 1.15, i.credit, low, 'start'));
+        const dots = i.crop && dotsOf(i.source), k = i.crop ? w / i.crop[2] : 0;
+        art += soft(i.crop && dots ? `<svg x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"><image x="${f1(-i.crop[0] * k)}" y="${f1(h - (dots[1] / dots[0] - i.crop[1]) * k)}" width="${f1(k)}" height="${f1(k * dots[1] / dots[0])}" preserveAspectRatio="none" href="${esc(i.source)}"/></svg>` : `<image x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" preserveAspectRatio="xMidYMid slice" href="${esc(i.source)}"/>`) + faded(late, 0)(words(`the credit of ${i.id}`, i.id, x, y + h + low * 1.15, i.credit, low, 'start'));
         const rim: P[] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; boxes.push({ what: `the picture ${i.id}`, owner: i.id, kind: 'edge', points: rim }); area += block(rim);
       } else if (i.kind === 'part') {
         const { at, s: k, values } = partOf(s, i, v, tall), part = dataOf(i.part), made = part && artOf(part, values), to = ([x, y]: P): P => [at[0] + x * k, at[1] + y * k], half = made ? 0 : viewOf(s).foot(i.part, 0)[0];
@@ -785,7 +785,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
     const wrong = mistakes(board); if (wrong.length) return wrong.map(text => ({ code: 'meaning', text }));
     // The pieces of a figure are nowhere in the file, so what is found about them is at the figure.
     const s = made(board), found: Finding[] = [];
-    for (const tall of [false, true]) for (const i of made(board, tall).items) if (i.kind === 'photo') { const dots: P | undefined = i.part ? [i.part[2], i.part[3]] : dotsOf(i.source), at = (tall && s.tall[i.id]?.size || i.size) as At; if (dots && (i.part || !tall) && Math.abs(at[0] / at[1] / (dots[0] / dots[1]) - 1) > .02) found.push({ code: 'outside', text: `${i.id} is ${i.part ? `a part of ${dots[0]} by ${dots[1]}` : `a picture of ${dots[0]} by ${dots[1]} dots`} in a place of ${at[0]} by ${at[1]}${tall ? ' when tall' : ''}, so some of it is cut off. Give its place the same proportions`, owner: i.id }); }
+    for (const tall of [false, true]) for (const i of made(board, tall).items) if (i.kind === 'photo') { const dots: P | undefined = i.crop ? [i.crop[2], i.crop[3]] : dotsOf(i.source), at = (tall && s.tall[i.id]?.size || i.size) as At; if (dots && (i.crop || !tall) && Math.abs(at[0] / at[1] / (dots[0] / dots[1]) - 1) > .02) found.push({ code: 'outside', text: `${i.id} is ${i.crop ? `a part of ${dots[0]} by ${dots[1]}` : `a picture of ${dots[0]} by ${dots[1]} dots`} in a place of ${at[0]} by ${at[1]}${tall ? ' when tall' : ''}, so some of it is cut off. Give its place the same proportions`, owner: i.id }); }
     for (const [v, d] of Object.entries(s.dials ?? {})) if (!plan(s).beats.some(b => stateAt(s, b.rest).on[d.with] > 0)) found.push({ code: 'slider', text: `the slider for ${v} never works, because ${d.with} is never on screen` });
     for (const [v, d] of Object.entries(s.dials ?? {})) if (d.grab && !plan(s).beats.some(b => { const st = stateAt(s, b.rest); return st.on[d.with] > 0 && st.on[d.grab!] > 0; })) found.push({ code: 'slider', text: `the slider for ${v} has no handle to take hold of, because ${d.grab} is never on screen with ${d.with}` });
     for (const [v, d] of Object.entries(s.dials ?? {})) if (d.quiet) plan(s).beats.forEach((b, n) => { for (const i of told(s, b.rest, v, d)) found.push({ code: 'slider', text: `${i} writes ${v}, which its slider keeps quiet`, owner: i, step: n + 1 }); });

@@ -10,7 +10,7 @@
 - **What stands there gets an edge in the colour of the page**: a plate for words, a rim for lines and arrows. Nobody knows which colours a photo has under them, so it is always there and no choice.
 - **The checker reads how many dots a picture has** and says if its place has other proportions, because then some of it is cut off without a word. It is a finding and no refusal, so what is saved still opens.
 
-- **A photo can show a `part` of itself, and another one when tall.** A wide page and a tall one need other pieces of the same picture to be filled. The picture is in the file once, and what stands on it is placed on the whole picture, so it stays on its thing in both.
+- **A photo can show a `crop` of itself, and another one when tall.** A wide page and a tall one need other pieces of the same picture to be filled. The picture is in the file once, and what stands on it is placed on the whole picture, so it stays on its thing in both.
 
 **In a space.**
 
