@@ -6,9 +6,10 @@ export type Change = 'cut' | 'fade' | 'push' | 'zoom' | 'carry';
 export const CHANGES: Change[] = ['cut', 'fade', 'push', 'zoom', 'carry'];
 
 /** Something in a picture. With an id and a place it can be found again in another picture, where like says if it is the same thing: the same drawing, or the same words. */
-export interface Bit { id?: string; like?: string; place?: Place; /** How much of it is there, from 0 to 1, as its art already shows it. */ on?: number; /** It lies behind everything, and reaches the edges: in a larger frame it gets larger. */ whole?: true; art: string }
+export interface Bit { id?: string; like?: string; /** What it looks like in the words of another kind of picture, which says it in its own way. */ also?: string[]; place?: Place; /** How much of it is there, from 0 to 1, as its art already shows it. */ on?: number; /** It lies behind everything, and reaches the edges: in a larger frame it gets larger. */ whole?: true; art: string }
+const alike = (x: Bit, y: Bit) => y.like === x.like || !!x.also?.includes(y.like!) || !!y.also?.includes(x.like!);
 /** What two pictures have in common, each with where it was. */
-const common = (a: Bit[], b: Bit[]): Map<Bit, Bit> => { const was = new Map(a.filter(x => x.id).map(x => [x.id, x])); return new Map(b.flatMap(x => { const y = x.id === undefined ? undefined : was.get(x.id); return y && y.like === x.like ? [[x, y] as [Bit, Bit]] : []; })); };
+const common = (a: Bit[], b: Bit[]): Map<Bit, Bit> => { const was = new Map(a.filter(x => x.id).map(x => [x.id, x])); return new Map(b.flatMap(x => { const y = x.id === undefined ? undefined : was.get(x.id); return y && alike(x, y) ? [[x, y] as [Bit, Bit]] : []; })); };
 
 /** From how many times larger the lines of a thing would look wrong on its way. */
 const FAR = 1.5;

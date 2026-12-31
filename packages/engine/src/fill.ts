@@ -30,7 +30,7 @@ const linesOf = (say: string[], tall: boolean, face: Letters, played?: boolean):
   return (played ? evenly : within)(words, px, face, W - 96);
 };
 /** A background for a frame that is higher than it: larger, and cut at the sides. */
-const spread = (art: string, W: number, was: number, H: number) => { const k = H / was; return `<g transform="translate(${f1(W / 2 * (1 - k))} 0) scale(${Math.round(k * 1e4) / 1e4})">${art}</g>`; };
+export const spread = (art: string, W: number, was: number, H: number) => { const k = H / was; return `<g transform="translate(${f1(W / 2 * (1 - k))} 0) scale(${Math.round(k * 1e4) / 1e4})">${art}</g>`; };
 /** Where the drawing goes, and how much larger it gets: the same for every step that is shown, so nothing jumps. */
 function room(film: Film, tall: boolean, o: Around) {
   const { W, H } = frameOf(tall, o), { px, gap } = saying(tall, o.played), rows = Math.max(0, ...bareOf(film, o)!.sayings(o.from, o.to).map(s => linesOf(s, tall, o.say, o.played).length)), band = rows ? rows * gap + px * 1.1 : 0;
@@ -80,6 +80,7 @@ export function laid(film: Film, high: (tall: boolean) => number): Film {
   const lay = (bit: Bit, tall: boolean): Bit => {
     const { W, H: was } = size(tall), H = high(tall), k = Math.min(1, H / was), [dx, dy] = [(W - W * k) / 2, (H - was * k) / 2], put = (art: string, x: number, y: number, s: number) => art && `<g transform="translate(${f1(x)} ${f1(y)}) scale(${Math.round(s * 1e4) / 1e4})">${art}</g>`, plain = rect(0, 0, W, was, 'bg');
     if (bit.id === 'ground' && bit.art === plain) { const art = rect(0, 0, W, H, 'bg'); return { ...bit, like: art, art }; }
+    if (bit.id === 'background' || bit.id === 'under') return { ...bit, place: { x: 0, y: 0, w: W, h: H }, art: H > was ? spread(bit.art, W, was, H) : bit.art };
     if (bit.whole || bit.id === 'ground') { const s = Math.max(1, H / was), art = put(bit.art, W / 2 * (1 - s), (H - was * s) / 2, s); return { ...bit, like: art, art }; }
     const art = put(bit.art, dx, dy, k), p = bit.place; return p ? { ...bit, art, place: { x: p.x * k + dx, y: p.y * k + dy, w: p.w * k, h: p.h * k } } : { ...bit, like: art, art };
   };

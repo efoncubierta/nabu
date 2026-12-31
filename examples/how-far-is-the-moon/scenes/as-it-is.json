@@ -2,6 +2,7 @@
  "nabu": 1,
  "id": "as-it-is",
  "alt": "The Earth and the Moon as far from each other as they really are. Thirty Earths in a row reach from one to the other.",
+ "background": "sky",
  "values": {
   "n": 0
  },

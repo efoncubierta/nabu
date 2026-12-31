@@ -3,12 +3,14 @@
  "id": "talk",
  "title": "How far is the Moon?",
  "change": "carry",
+ "background": "sky",
  "slides": [
   {
    "layout": "title",
    "title": "How far is\nthe Moon?",
    "text": "Farther than you draw it.",
    "part": "moon",
+   "fill": true,
    "notes": "Take a pencil, and draw the Earth and the Moon. Nearly everybody puts them too close."
   },
   {
@@ -56,15 +58,17 @@
   },
   {
    "layout": "statement",
-   "title": "And it is leaving.",
+   "title": "And it\nis leaving.",
    "text": "3.8 cm farther every year: about as fast as your nails grow.",
    "part": "moon",
+   "fill": "corner",
    "notes": "Astronauts left mirrors up there, and we still time the light that comes back from them. So we know that every year the Moon is nearly four centimetres farther away."
   },
   {
    "layout": "close",
-   "title": "Leave room for thirty Earths.",
+   "title": "Leave room for\nthirty Earths.",
    "part": "earth",
+   "fill": "foot",
    "notes": "So next time you draw the Moon, take a very long sheet of paper."
   }
  ]

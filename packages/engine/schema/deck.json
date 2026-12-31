@@ -213,6 +213,9 @@
      "const": 1,
      "description": "The format this is written in. Without it, it is 1, the first one"
     },
+    "background": {
+     "type": "string"
+    },
     "change": {
      "$ref": "#/definitions/Change"
     },
@@ -272,6 +275,18 @@
   },
   "DeckFile": {
    "$ref": "#/definitions/Deck%3Cstring%3E"
+  },
+  "Fill": {
+   "description": "How a part fills a slide with words: at the side, or below when tall; from the foot, as a horizon; or going out by the corner.",
+   "enum": [
+    true,
+    "foot",
+    "corner"
+   ],
+   "type": [
+    "boolean",
+    "string"
+   ]
   },
   "Frame": {
    "description": "What a picture is shown in: the window of a program, a phone, or nothing.",
@@ -571,6 +586,10 @@
    "properties": {
     "change": {
      "$ref": "#/definitions/Change"
+    },
+    "fill": {
+     "$ref": "#/definitions/Fill",
+     "description": "For a few words, and not for points: they get as large as they can, and the part goes off the edge. With true it is beside the words, or below them on a phone. foot is a horizon that rises from below, and corner is something that leaves by the top."
     },
     "layout": {
      "enum": [

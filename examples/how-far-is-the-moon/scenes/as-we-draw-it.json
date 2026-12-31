@@ -2,6 +2,7 @@
  "nabu": 1,
  "id": "as-we-draw-it",
  "alt": "The Earth, and close to it the Moon, a little more than a quarter as wide.",
+ "background": "sky",
  "items": [
   {
    "id": "earth",

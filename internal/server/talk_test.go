@@ -170,3 +170,29 @@ func TestSubtitlesNeedNotes(t *testing.T) {
 		}
 	}
 }
+
+// A film of an hour would never be finished. Its length is known before the first frame, so it is refused at once.
+func TestAVeryLongTalkIsRefusedAtOnce(t *testing.T) {
+	if _, err := chrome.Find(""); err != nil {
+		t.Skip("needs Google Chrome")
+	}
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("needs ffmpeg")
+	}
+	_, c := start(t)
+	// Fifteen letters are a second.
+	long := `{"id": "long", "title": "Long", "slides": [{"layout": "title", "title": "Long", "notes": "` + strings.Repeat("Fourteen more. ", 31*60) + `"}, {"layout": "close", "title": "The end"}]}`
+	try := func(steps ...int) (api.Export, error) {
+		e, err := c.Make(t.Context(), api.FilesRequest{ExportRequest: api.ExportRequest{Kind: "video", Documents: []string{"long"}, Theme: "light", FPS: 1, Size: 360, Steps: steps}, Style: "clean", Contents: []json.RawMessage{json.RawMessage(long)}})
+		for err == nil && (e.Status == "waiting" || e.Status == "working") {
+			e, err = c.Export(t.Context(), e.ID)
+		}
+		return e, err
+	}
+	if e, err := try(); err != nil || e.Error == nil || e.Error.Code != "bad-option" || !strings.Contains(e.Error.Message, "it lasts 32 minutes, and 30 are the most") || e.Done > 0 {
+		t.Errorf("a talk of more than half an hour: %v, %+v", err, e)
+	}
+	if e, err := try(2, 2); err != nil || e.Error != nil || len(e.Files) != 1 {
+		t.Errorf("a part of it can be made: %v, %+v", err, e.Error)
+	}
+}

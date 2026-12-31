@@ -1,11 +1,11 @@
 import { dPath, dist, even, f1, normal, v } from 'nabu/engine/draw.ts';
-import { art } from 'nabu/engine/kits.ts';
+import { art, close } from 'nabu/engine/kits.ts';
 
 /* ---------- the pen: one even line, and flat colour ---------- */
-export const line = (pts, w = 'line-main', colour = 'ink', more = '') => `<path d="${dPath(pts)}" fill="none" stroke="${v(colour)}" stroke-width="${typeof w === 'number' ? f1(w) : v(w)}" stroke-linecap="round" stroke-linejoin="round"${more}/>`;
+export const line = (pts, w = 'line-main', colour = 'ink', more = '') => `<path d="${dPath(pts)}" fill="none" stroke="${v(colour)}" stroke-width="${typeof w === 'number' ? Math.round(w * 100) / 100 : v(w)}" stroke-linecap="round" stroke-linejoin="round"${more}/>`;
 const pen = on => on ? `on-${on}` : 'outline';
-const shape = (pts, role, more = '', on) => role === 'ink' ? `<path d="${dPath(pts, null, true)}" fill="${v(pen(on))}"${more}/>`
-  : `<path d="${dPath(pts, null, true)}" fill="${role ? v(role) : 'none'}" stroke="${v(pen(on))}" stroke-width="${v('line-main')}" stroke-linejoin="round"${more}/>`;
+const shape = (pts, role, more = '', on, w = 'line-main') => role === 'ink' ? `<path d="${dPath(pts, null, true)}" fill="${v(pen(on))}"${more}/>`
+  : `<path d="${dPath(pts, null, true)}" fill="${role ? v(role) : 'none'}" stroke="${v(pen(on))}" stroke-width="${typeof w === 'number' ? w : v(w)}" stroke-linejoin="round"${more}/>`;
 
 /* ---------- the parts. They are data, like the ones of a kit, so one pen draws all ---------- */
 const DRAW = {
@@ -38,8 +38,9 @@ export function draw(kind, x, y, scale = 1, here = 1, motion = 'rise', side = 1)
   return `<g transform="translate(${f1(x - (motion === 'slide' ? side * away * 90 * scale : 0))} ${f1(y + up)}) scale(${Math.round(scale * size * 1000) / 1000})"${seen < 1 ? ` opacity="${Math.round(seen * 100) / 100}"` : ''}>${find(kind).strokes.map(({ points, closed, fill, thin, on }) => closed ? shape(points, fill, drawn + colour, on) : line(points, thin ? 'line-edge' : 'line-main', pen(on), drawn)).join('')}</g>`;
 }
 
-/** A part on a board, s times as large. The shapes grow and the pen doesn't, so its lines are like the ones around it. */
-export const placed = (kind, [x, y], s, art = find(kind)) => art.strokes.map(({ points, closed, fill, thin, on }) => { const p = points.map(q => [x + q[0] * s, y + q[1] * s]); return closed ? shape(p, fill, '', on) : line(p, thin ? 'line-edge' : 'line-main', pen(on)); }).join('');
+const width = s => w => s < .6 ? Math.max(.25, Math.round((w === 'line-edge' ? 2.6 : 4) * s * 100) / 100) : w;
+/** A part on a board, s times as large. The shapes grow and the pen doesn't, so its lines are like the ones around it. In a very small one they would hide the drawing, so there they are a small share of it. */
+export const placed = (kind, [x, y], s, art = find(kind)) => { const w = width(s); return art.strokes.map(q => { const { closed, fill, thin, on } = q, p = close(q, s).map(q => [x + q[0] * s, y + q[1] * s]); return closed ? shape(p, fill, '', on, w('line-main')) : line(p, w(thin ? 'line-edge' : 'line-main'), pen(on)); }).join(''); };
 
 /* ---------- arrows: the type is in the line and in the head ---------- */
 export function arrow(kind, pts) {

@@ -38,6 +38,51 @@
    "use": "Light, and fire."
   }
  },
+ "backgrounds": {
+  "sky": {
+   "use": "The sky at night, with a few quiet stars.",
+   "tile": {
+    "size": [400, 360],
+    "shapes": [
+     {
+      "kind": "circle",
+      "at": [60, 50],
+      "r": 1
+     },
+     {
+      "kind": "circle",
+      "at": [212, 128],
+      "r": 0.5
+     },
+     {
+      "kind": "circle",
+      "at": [330, 34],
+      "r": 0.6
+     },
+     {
+      "kind": "circle",
+      "at": [128, 236],
+      "r": 0.6
+     },
+     {
+      "kind": "circle",
+      "at": [292, 296],
+      "r": 1.2
+     },
+     {
+      "kind": "circle",
+      "at": [24, 322],
+      "r": 0.5
+     },
+     {
+      "kind": "circle",
+      "at": [372, 196],
+      "r": 0.5
+     }
+    ]
+   }
+  }
+ },
  "parts": {
   "earth": {
    "name": "Earth",

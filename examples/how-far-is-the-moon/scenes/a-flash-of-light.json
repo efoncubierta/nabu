@@ -2,6 +2,7 @@
  "nabu": 1,
  "id": "a-flash-of-light",
  "alt": "The Earth and the Moon, thirty Earths apart. A flash of light goes from one to the other and back, as fast as it really does: 1.3 seconds each way.",
+ "background": "sky",
  "values": {
   "l": 0.5
  },

@@ -89,7 +89,7 @@ export type DrawCompare = (o: { sides: { parts: string[]; verdict?: 'yes' | 'no'
 /** A part that is data, ready to be drawn: see kits.ts. */
 export interface Art {
   /** From back to front, inside x -74 to 74 and y -52 to 50. fill is a colour token. */
-  strokes: { points: P[]; closed: boolean; fill?: string; thin: boolean; /** The role of what it lies on. Its line, and ink, take the colour called on- and that role. */ on?: string; /** Which line of the part it is, whatever its values are. A pen that shakes goes by it, so that nothing jumps when there is one counter more. */ n: number }[];
+  strokes: { points: P[]; closed: boolean; fill?: string; thin: boolean; /** Its points lie on a curve, so where it is drawn very large there can be more of them: see `close` in kits.ts. */ round?: true; /** The role of what it lies on. Its line, and ink, take the colour called on- and that role. */ on?: string; /** Which line of the part it is, whatever its values are. A pen that shakes goes by it, so that nothing jumps when there is one counter more. */ n: number }[];
   /** For a solid view, in any order: the middle of its floor, how high it starts, and its size. With r it is a cylinder. */
   blocks?: { at: P; up: number; w: number; d: number; h: number; r?: number; role: string }[];
   /** How far it reaches to the side, and where it starts and ends. */

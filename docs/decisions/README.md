@@ -43,3 +43,4 @@ A decision is never rewritten when it changes. The new one says which it replace
 | [0035](0035-a-drawing-of-its-own-when-tall.md) | When tall, what stands on axes can have another place | Accepted |
 | [0036](0036-richer-figures.md) | More that figures of maths can show | Accepted |
 | [0037](0037-a-talk-is-a-video.md) | A deck becomes a video, and its notes are the clock | Accepted |
+| [0039](0039-slides-that-fill.md) | A few words and one drawing can fill a slide | Accepted |

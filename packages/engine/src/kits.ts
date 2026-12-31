@@ -159,11 +159,13 @@ function outline(s: Shape): P[] {
   return p.map(([x, y]) => [s.at[0] + x * cos - y * sin, s.at[1] + x * sin + y * cos]);
 }
 
+/** The points of a line of a part that is drawn s times as large. A curve that is good for its usual size has corners when it fills a slide. */
+export const close = ({ points, closed, round }: Art['strokes'][number], s: number): P[] => round && s > 2.5 && points.length > 2 ? curve(points, closed) : points;
 /** What a style needs to draw a part: lines with all their points, from back to front, and the room they take. given are the values it takes, as they are now. */
 export function art(part: Of & Pick<OwnPart, 'blocks'>, given?: Values): Art {
   const v = held(part, given), most = (s: Shape) => (s.repeat ? Math.round(value(s.repeat.times, held(part), 0)) : 1) * (s.mirror ? 2 : 1); let before = 0;
   const strokes = part.shapes.flatMap(shape => { const first = before; before += most(shape); return plain(shape, v).flatMap((s, i) => {
-    const one = { points: outline(s), closed: s.kind !== 'line', fill: 'fill' in s && s.fill ? s.fill === 'page' ? 'bg' : s.fill : undefined, thin: s.kind === 'line' && !!s.thin, on: s.on, n: first + i * (s.mirror ? 2 : 1) };
+    const one = { ...((s.kind === 'circle' || 'smooth' in s && s.smooth) && { round: true as const }), points: outline(s), closed: s.kind !== 'line', fill: 'fill' in s && s.fill ? s.fill === 'page' ? 'bg' : s.fill : undefined, thin: s.kind === 'line' && !!s.thin, on: s.on, n: first + i * (s.mirror ? 2 : 1) };
     return s.mirror ? [one, { ...one, points: one.points.map(([x, y]): P => [-x, y]), n: one.n + 1 }] : [one];
   }); });
   const all = strokes.flatMap(s => s.points), xs = all.map(p => p[0]), ys = all.map(p => p[1]);

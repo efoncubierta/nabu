@@ -19,7 +19,7 @@
 - **Solids in a space**, side by side, that fold and turn with a value. [Why](decisions/0023-flat-sides.md).
 - **Photos on a board**, written out in the file, with whose they are below. Lines and circles can point at them. [Why](decisions/0024-photos.md).
 - **Choosing on a board**: items can be marked `choosable`, so that a page can ask which of some of them a viewer picks.
-- **Decks for a room**: scenes that fill the slide, slides for a number, a quote, cards and a picture with marks, and four ways to go from one slide to the next. See `projects/why-caches-lie`. [Why](decisions/0027-better-decks.md).
+- **Decks for a room**: scenes that fill the slide, slides for a number, a quote, cards and a picture with marks, a few words and a part that [fill the slide](decisions/0039-slides-that-fill.md), and four ways to go from one slide to the next. See `projects/why-caches-lie`. [Why](decisions/0027-better-decks.md).
 - **A talk as a video**, with one command: `nabu make video talk.json`. Its notes say how long each stop lasts, or its sounds do, and the notes can be its subtitles. Wide and tall. See `examples/how-far-is-the-moon`. [Why and how](decisions/0037-a-talk-is-a-video.md).
 - **The player**, to show materials in any web page.
 - **Two styles**: Clean, which the kits and the examples start from, and Sketchbook, a pencil.

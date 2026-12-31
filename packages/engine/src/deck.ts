@@ -1,8 +1,8 @@
 import { size, letters, wide } from './boxes.ts';
 import { type Bit, CHANGES, type Change } from './change.ts';
 import { T, clamp, ease, esc, rect, svg } from './draw.ts';
-import { type Around, filled, laid, small } from './fill.ts';
-import { counted, fitted, layouts, lone } from './layouts.ts';
+import { type Around, filled, laid, small, spread } from './fill.ts';
+import { FILLS, type Fill, counted, fitted, large, layouts, lone } from './layouts.ts';
 import { FRAMES, type Frame, type Picture, QUIET, amiss, behind, chip, cover, framed, inside, placed, pointed, rim } from './photos.ts';
 import type { Film } from './player.ts';
 import type { Block, Motion, Place, Style } from './style.ts';
@@ -26,6 +26,8 @@ export interface WordSlide<Part extends string = string> extends Notes, Arriving
   part?: Part;
   /** One of the pictures of the deck, behind the words. Not with points, and not with a part. */
   picture?: string;
+  /** For a few words, and not for points: they get as large as they can, and the part goes off the edge. With true it is beside the words, or below them on a phone. foot is a horizon that rises from below, and corner is something that leaves by the top. */
+  fill?: Fill;
 }
 /** Code, and what to say about it: first all of it, then one mark at a time. */
 export interface CodeSlide extends Notes, Arriving {
@@ -55,7 +57,7 @@ export interface PictureSlide extends Notes, Arriving {
   marks?: { at: [x: number, y: number, w: number, h: number]; say: string }[];
 }
 type Told<Part extends string = string> = WordSlide<Part> | CodeSlide | CompareSlide<Part> | NumberSlide | QuoteSlide | CardsSlide<Part> | PictureSlide;
-export interface Deck<Part extends string = string> { id: string; title: string; /** A short line at the foot of slides with words. */ sign?: string; /** How one slide takes the place of another: cut, which is what it does without this; fade; push, from the side; zoom, into it; or carry, where what both slides have moves to its new place. */ change?: Change; /** Photos and screenshots, by the name that slides use. */ pictures?: Record<string, Picture>; slides: (SceneSlide | Told<Part>)[] }
+export interface Deck<Part extends string = string> { id: string; title: string; /** A short line at the foot of slides with words. */ sign?: string; /** How one slide takes the place of another: cut, which is what it does without this; fade; push, from the side; zoom, into it; or carry, where what both slides have moves to its new place. */ change?: Change; /** What is behind the slides with words: one of the backgrounds of the style or of a kit. A scene says its own. */ background?: string; /** Photos and screenshots, by the name that slides use. */ pictures?: Record<string, Picture>; slides: (SceneSlide | Told<Part>)[] }
 
 /** A deck ready to play. A stop is a moment where the talk waits for the speaker. */
 export interface Slide { name: string; film: Film; /** The steps of the film to stop at. */ stops: number[]; notes: string[]; /** How it comes after the one before it, and in how many seconds. Without it, at once. */ change?: { how: Change; time: number } }
@@ -69,6 +71,8 @@ export function decks(style: Style, films: Record<string, Film>) {
     return out;
   };
   const more = layouts(style), OWN = ['number', 'quote', 'cards', 'picture'];
+  /** The first view of the style that has a background. */
+  const behindOf = (id: string) => Object.values(style.views).find(v => v.backgrounds.includes(id));
   type Book = Record<string, Picture>;
   const flat = (s: string) => s.replace(/\s+/g, ' ');
   const LAST = 60;
@@ -80,13 +84,19 @@ export function decks(style: Style, films: Record<string, Film>) {
   const linesOf = (m: { lines: number | [number, number] }): [number, number] => typeof m.lines === 'number' ? [m.lines, m.lines] : m.lines;
 
   /** Something on a slide: a block of words, or a drawing. It is there from one stop to another. */
-  type Piece = { what: string; from?: number; to?: number; art?: string; b?: Block; rows?: string[]; y?: number; colour?: string; /** Where its art is. */ place?: Place; /** It belongs where it is, so it never moves. */ still?: boolean; /** It reaches the edges, behind everything. */ whole?: true };
+  type Piece = { what: string; from?: number; to?: number; art?: string; b?: Block; rows?: string[]; y?: number; colour?: string; /** Where its art is. */ place?: Place; /** It belongs where it is, so it never moves. */ still?: boolean; /** It reaches the edges, behind everything. */ whole?: true; /** What it is on other slides too. */ known?: Partial<Bit> };
   const stopsOf = (s: Told): number => s.layout === 'code' || s.layout === 'picture' ? 1 + (s.marks?.length ?? 0) : s.layout === 'compare' ? s.sides.length : s.layout === 'cards' ? s.cards.length : s.layout === 'number' || s.layout === 'quote' ? 1 : Math.max(1, s.points?.length ?? 0);
   /** What a slide is called. */
   const called = (s: Told, book: Book): string => flat(s.layout === 'number' ? `${s.number} ${s.title}` : s.title ?? book[(s as PictureSlide).picture]?.alt ?? '');
 
+  /** What a style has under all its slides, if it has one. */
+  const sheet = (tall: boolean) => sheets[tall ? 1 : 0] ??= style.slides.points({ count: 1, tall, plain: true }).art, sheets: string[] = [];
+  /** What makes use of a frame of any height by itself. */
+  const grows = (s: Told): boolean => s.layout === 'cards' && s.cards.some(c => c.part) || 'fill' in s && !!s.fill;
   /** Everything on a slide, in the order it is drawn. here is how far a number has counted, and come how far each mark on a picture has. */
-  function pieces(s: Told, tall: boolean, book: Book, { count = 1, sign, here = 1, come = [] }: { count?: number; sign?: string; here?: number; come?: number[] } = {}): Piece[] {
+  function pieces(s: Told, tall: boolean, book: Book, { count = 1, sign, here = 1, come = [], H = size(tall).H }: { count?: number; sign?: string; here?: number; come?: number[]; /** How high the frame is, for what can fill it. */ H?: number } = {}): Piece[] {
+    /** What the style has at the foot stays there when the frame has another height. */
+    const foot = (art: string) => { const rest = sheet(tall) ? art.replace(sheet(tall), '') : art; return (rest === art ? '' : sheet(tall)) + (rest && H !== size(tall).H ? `<g transform="translate(0 ${H - size(tall).H})">${rest}</g>` : rest); };
     const title = (b: Block): Piece => ({ what: 'the title', b, rows: (tall ? [s.title!] : s.title!.split('\n')).flatMap(r => wrap(r, b)), y: b.at[1] });
     if (s.layout === 'code') {
       const rows = rowsOf(s.code), l = style.slides.code({ lines: rows.length, aside: !!s.marks?.length, tall, sign }), { at: [, y0], gap, size: px } = l.text;
@@ -126,14 +136,26 @@ export function decks(style: Style, films: Record<string, Film>) {
       return [{ what: 'the art', art: l.art }, { what: 'the title', b, rows, y, art: l.line(y - b.size * .75, y + (rows.length - 1) * b.gap + b.size * .2) }, { what: 'who said it', b: l.by, rows: by, y: under }];
     }
     if (s.layout === 'cards') {
-      const o = { cards: s.cards.map(c => c.part), tall, sign }, first = more.cards(o), names = s.cards.map((c, i) => wrap(c.name, first.cards[i]!.name)), lines = tall ? 0 : Math.max(...names.map(r => r.length));
+      const boxes = (o: { cards: (string | undefined)[]; tall: boolean; sign?: string; room?: number }): { all: Piece[]; fits: boolean } => {
+      const first = more.cards(o), names = s.cards.map((c, i) => wrap(c.name, first.cards[i]!.name)), lines = tall ? 0 : Math.max(...names.map(r => r.length));
       const start = (card: typeof first.cards[number], i: number) => card.name.at[1] + ((lines || names[i]!.length) - 1) * card.name.gap + card.text.size * 1.65;
       // The boxes are as high as the longest of them needs.
       const l = more.cards({ ...o, high: Math.max(...first.cards.map((card, i) => { const c = s.cards[i]!; return (c.text ? start(card, i) + (wrap(c.text, card.text).length - 1) * card.text.gap : card.name.at[1] + (names[i]!.length - 1) * card.name.gap) - card.place.y + 34; })) });
-      return [{ what: 'the art', art: l.art }, title(l.title), ...l.cards.flatMap((card, i): Piece[] => {
+      const down = l.cards.map((card, i) => { const c = s.cards[i]!, n = card.name, end = c.text ? start(card, i) + (wrap(c.text, card.text).length - 1) * card.text.gap : n.at[1] + (names[i]!.length - 1) * n.gap; return o.room ? Math.max(0, (card.place.h - (end - n.at[1] + n.size)) / 2 - (n.at[1] - n.size * .8 - card.place.y)) : 0; });
+      const all = [{ what: 'the art', art: foot(l.art) }, title(l.title), ...l.cards.flatMap((card, i): Piece[] => {
         const c = s.cards[i]!, n = card.name;
-        return [{ what: 'the box', from: i, art: card.art, place: card.place }, { what: `the name of card ${i + 1}`, from: i, b: n, rows: names[i]!, y: n.at[1] }, ...(c.text ? [{ what: `the text of card ${i + 1}`, from: i, b: card.text, rows: wrap(c.text, card.text), y: start(card, i) }] : [])];
+        return [{ what: 'the box', from: i, art: card.art, place: card.place }, { what: `the name of card ${i + 1}`, from: i, b: n, rows: names[i]!, y: n.at[1] + down[i]! }, ...(c.text ? [{ what: `the text of card ${i + 1}`, from: i, b: card.text, rows: wrap(c.text, card.text), y: start(card, i) + down[i]! }] : [])];
       })];
+      return { all, fits: all.every(({ b, rows = [], y = 0 }) => !b || y + (rows.length - 1) * b.gap <= b.floor && rows.every(r => wide(r, b.size, b.letters) <= b.room)) };
+      };
+      // Tall there is room for larger drawings, if the words still have theirs. They stand in the middle of their box.
+      const o = { cards: s.cards.map(c => c.part), tall, sign }, roomy = tall ? boxes({ ...o, room: H }) : undefined;
+      return roomy?.fits ? roomy.all : boxes(o).all;
+    }
+    if (grows(s) && 'fill' in s) {
+      const l = large(style, { title: s.title, text: s.text, part: s.part, fill: s.fill!, tall, H, count: s.layout === 'section' ? count : undefined }, wrap), kind = s.part!;
+      const known: Partial<Bit> | undefined = l.part && { id: `part:${kind}`, like: `${kind}  {}`, also: Object.keys({ '': 0, ...style.views }).map(v => `${v} ${kind} 0`), place: l.part.place };
+      return [{ what: 'the art', art: foot(style.slides.points({ count, tall, sign: s.fill === true && !(tall && s.part) ? sign : undefined, plain: true }).art) }, ...(l.part ? [{ what: 'the part', art: l.part.art, place: l.part.place, known }] : []), { what: 'the title', art: l.count, b: l.title, rows: l.rows, y: l.title.at[1] }, ...(l.said.length ? [{ what: 'the text', b: l.text, rows: l.said, y: l.text.at[1] }] : [])];
     }
     const seen = s.picture ? book[s.picture] : undefined, look = style.slides[s.layout]({ part: s.part, count, tall, sign });
     // Words over a picture stay where it was made quiet for them, in the colour that can be read there.
@@ -158,28 +180,31 @@ export function decks(style: Style, films: Record<string, Film>) {
   /** What is new at each stop, in words. The first also has the title. */
   const told = (s: Told): string[] => s.layout === 'picture' ? ['', ...(s.marks ?? []).map(m => m.say)] : s.layout === 'code' ? ['', ...(s.marks ?? []).map(m => m.say)] : s.layout === 'compare' ? s.sides.map(o => `${o.name}: ${o.text}`) : s.layout === 'cards' ? s.cards.map(c => [c.name, c.text].filter(Boolean).join(': ')) : s.layout === 'quote' ? [s.by] : s.layout === 'number' ? [''] : s.points ?? [s.text ?? ''];
 
-  function wordFilm(s: Told, count: number, book: Book, sign?: string): Film {
+  /** high is for a slide that fills a frame of another height by itself. */
+  function wordFilm(s: Told, count: number, book: Book, sign?: string, background?: string, high?: (tall: boolean) => number): Film {
     const beat = style.motion.grow + .4, title = called(s, book), say = told(s), shown = 'picture' in s && s.picture ? book[s.picture]!.alt : '';
     const beats = say.map((w, i) => ({ from: i * beat, rest: (i + 1) * beat - .01, name: w || title, say: (i ? [w] : [title, w]).filter(Boolean) }));
     const alt = esc([title, shown === title ? '' : shown, ...(s.layout === 'code' ? rowsOf(s.code) : []), ...say].filter(Boolean).join(s.layout === 'code' ? '\n' : '. '));
     /** All that is on the slide at a moment, each with how much of it is there. */
     const bits = (t: number, tall: boolean): Bit[] => {
       // What stays only for one stop waits until the last one has left, so their words never mix.
-      const { W, H } = size(tall), part = (n: number) => clamp((t - n * beat) / style.motion.grow), come = (n: number) => ease(part(n)), after = (n: number) => ease((part(n) - .45) / .55), gone = (n: number) => ease(part(n) / .45);
-      const { motion } = s, arrive = motion && style.arrive, all = pieces(s, tall, book, { count, sign, here: ease(t / (beat - .01)), come: s.layout === 'picture' ? (s.marks ?? []).map((_, i) => come(i + 1)) : [] }), some = !all.some(p => p.from !== undefined);
+      const { W, H: usual } = size(tall), H = high?.(tall) ?? usual, part = (n: number) => clamp((t - n * beat) / style.motion.grow), come = (n: number) => ease(part(n)), after = (n: number) => ease((part(n) - .45) / .55), gone = (n: number) => ease(part(n) / .45);
+      const { motion } = s, arrive = motion && style.arrive, all = pieces(s, tall, book, { count, sign, H, here: ease(t / (beat - .01)), come: s.layout === 'picture' ? (s.marks ?? []).map((_, i) => come(i + 1)) : [] }), some = !all.some(p => p.from !== undefined);
       // On a slide where nothing arrives, its words do.
       if (arrive && some) for (const p of all) if (p.b) p.from = 0;
-      const ground = rect(0, 0, W, H, 'bg');
-      return [{ id: 'ground', like: ground, art: ground }, ...all.map((piece): Bit => {
-        const { what, from, to, art = '', b, rows = [], y = 0, colour, still, whole } = piece, known: Partial<Bit> = whole ? { ...(what === 'the art' && { id: 'art', like: art }), whole } : what === 'the title' ? { id: 'title', like: rows.join('\n'), place: around([piece]) } : what === 'the art' ? { id: 'art', like: art } : {};
+      // The same as behind a scene, to the letter, so that it stays where it is when slides change.
+      const ground = rect(0, 0, W, H, 'bg'), below = background && background !== 'plain' ? rect(0, 0, W, usual, 'bg') + behindOf(background)!.ground(background, { x: 0, y: 0, s: 1 }, W, usual) : '';
+      return [{ id: 'ground', like: ground, art: ground }, ...(below ? [{ id: 'background', like: below, place: { x: 0, y: 0, w: W, h: H }, art: H > usual ? spread(below, W, usual, H) : below }] : []), ...all.flatMap((piece): Bit[] => { const below = sheet(tall); return piece.what === 'the art' && !piece.whole && below && piece.art?.startsWith(below) ? [{ id: 'under', like: below, whole: true, art: H > usual ? spread(below, W, usual, H) : below }, bit({ ...piece, art: piece.art.slice(below.length) })] : [bit(piece)]; })];
+      function bit(piece: Piece): Bit {
+        const { what, from, to, art = '', b, rows = [], y = 0, colour, still, whole } = piece, known: Partial<Bit> = piece.known ?? (whole ? { ...(what === 'the art' && { id: 'art', like: art }), whole } : what === 'the title' ? { id: 'title', like: rows.join('\n'), place: around([piece]) } : what === 'the art' ? { id: 'art', like: art } : {});
         const on = (from === undefined ? 1 : to === undefined ? come(from) : after(from)) * (to === undefined ? 1 : 1 - gone(to + 1)); if (on <= 0) return { art: '' };
         const made = art + (b ? rows.map((r, i) => T(b.at[0], y + i * b.gap, esc(r), { f: b.letters.font, s: b.size, w: b.letters.weight, c: colour ?? b.colour })).join('') : '');
         // What comes at one stop comes as one thing, and the words of a slide each where they are.
         if (arrive && from !== undefined) return { ...known, art: arrive(made, around(still || some ? [piece] : all.filter(p => p.from === from && !p.still)), on, still && motion !== 'draw' ? 'fade' : motion) };
         return { ...known, art: on < 1 ? `<g opacity="${Math.round(on * 100) / 100}">${made}</g>` : made };
-      })];
+      }
     };
-    return { end: say.length * beat, beats, bits, frame: (t, tall) => { const { W, H } = size(tall); return svg(W, H, alt, bits(t, tall).map(b => b.art).join('')); } };
+    return { end: say.length * beat, beats, bits, frame: (t, tall) => { const { W, H } = size(tall); return svg(W, high?.(tall) ?? H, alt, bits(t, tall).map(b => b.art).join('')); } };
   }
 
   /** What would go wrong in front of people. Empty means clean. */
@@ -189,6 +214,7 @@ export function decks(style: Style, films: Record<string, Film>) {
     if (!d.slides.length) out.push({ message: 'the deck has no slides', fits: false });
     if (d.slides.length > LAST) out.push({ message: `${d.slides.length} slides is a hostage situation`, fits: true });
     if (d.change !== undefined && !CHANGES.includes(d.change)) out.push({ message: `there is no change called ${d.change}: there is ${CHANGES.join(', ')}`, fits: false });
+    if (d.background !== undefined && d.background !== 'plain' && !behindOf(d.background)) out.push({ message: `there is no background called ${d.background}`, fits: false });
     const book = d.pictures ?? {}, bad = amiss(book); out.push(...bad); const broken = bad.some(x => !x.fits);
     d.slides.forEach((s, i) => {
       const say = (m: string, fits = false) => out.push({ message: `slide ${i + 1}: ${m}`, fits }); let stops = 1;
@@ -209,6 +235,13 @@ export function decks(style: Style, films: Record<string, Film>) {
         if (unknown) return say(`there is no part called ${unknown}`);
         const named = 'picture' in s ? s.picture : undefined; if (named !== undefined && !Object.hasOwn(book, named)) return say(`there is no picture called ${named} in the deck`);
         if (named !== undefined && broken) return;
+        const fill = (s as WordSlide).fill;
+        if (fill) {
+          if (!['title', 'section', 'statement', 'close'].includes(s.layout)) return say('fill is for a few words: a title, a section, a statement or a close');
+          if (!FILLS.includes(fill)) return say(`there is no fill called ${fill}: there is ${FILLS.join(', ')}`);
+          if (named !== undefined) return say('a picture behind the words fills the slide already: leave out fill');
+          if (drawn.length && !lone(style)) return say('this style draws no parts among words: leave out fill');
+        }
         if (s.layout === 'picture') {
           if (s.frame !== undefined && !FRAMES.includes(s.frame)) return say(`there is no frame called ${s.frame}: there is ${FRAMES.join(', ')}`);
           const off = (s.marks ?? []).findIndex(({ at }) => !(Array.isArray(at) && at.length === 4 && at.every(Number.isFinite) && at[0] >= 0 && at[1] >= 0 && at[2] > 0 && at[3] > 0 && at[0] + at[2] <= 1.0001 && at[1] + at[3] <= 1.0001));
@@ -250,7 +283,7 @@ export function decks(style: Style, films: Record<string, Film>) {
     const wrong = findings(d).filter(f => !anyway || !f.fits).map(f => f.message); if (wrong.length) throw new Error(`Deck ${d.id}: ${wrong.join('; ')}`);
     const seen: Record<string, number> = {};
     return { id: d.id, title: d.title, slides: d.slides.map((s, n): Slide => {
-      const own = 'scene' in s ? films[s.scene] : wordFilm(s, seen[s.layout] = (seen[s.layout] ?? 0) + 1, d.pictures ?? {}, d.sign), film = 'scene' in s && s.fill ? filled(own, { ...outside(s, s.from ?? 1, s.to ?? own.beats.length), high }) : high ? laid(own, high) : own;
+      const own = 'scene' in s ? films[s.scene] : wordFilm(s, seen[s.layout] = (seen[s.layout] ?? 0) + 1, d.pictures ?? {}, d.sign, d.background, high && grows(s) ? high : undefined), film = 'scene' in s && s.fill ? filled(own, { ...outside(s, s.from ?? 1, s.to ?? own.beats.length), high }) : high && ('scene' in s || !grows(s)) ? laid(own, high) : own;
       const from = 'scene' in s ? s.from ?? 1 : 1, to = 'scene' in s ? s.to ?? film.beats.length : film.beats.length, stops = Array.from({ length: to - from + 1 }, (_, i) => from - 1 + i);
       const how = s.change ?? d.change ?? 'cut';
       return { film, stops, ...(n && how !== 'cut' ? { change: { how, time: style.motion.change } } : {}), name: 'scene' in s ? s.fill && s.title || (film.beats[from - 1].say ?? []).join(' ') || film.beats[from - 1].name || s.scene : called(s, d.pictures ?? {}), notes: stops.map((_, i) => (Array.isArray(s.notes) ? s.notes[i] : s.notes) ?? '') };

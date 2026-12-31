@@ -1,5 +1,5 @@
 import { wide } from './boxes.ts';
-import type { P } from './draw.ts';
+import { type P, T } from './draw.ts';
 import type { Block, Place, Style } from './style.ts';
 
 /** The layouts that no style has to draw: they are made of what every style says already, its letters, its titles, its boxes and its lines. A style that wants its own puts it in more. */
@@ -9,7 +9,7 @@ export interface CardLook { art: string; place: Place; name: Block; text: Block 
 export interface More {
   number?(o: { tall: boolean; sign?: string }): NumberLook;
   quote?(o: { tall: boolean; sign?: string }): QuoteLook;
-  cards?(o: { cards: (string | undefined)[]; tall: boolean; sign?: string; /** How high a box has to be for its words. Without it, as high as there is room for. */ high?: number }): { art: string; title: Block; cards: CardLook[] };
+  cards?(o: { cards: (string | undefined)[]; tall: boolean; sign?: string; /** How high a box has to be for its words. Without it, as high as there is room for. */ high?: number; /** Tall: as large as this height allows, with larger drawings. */ room?: number }): { art: string; title: Block; cards: CardLook[] };
 }
 
 /** How a style draws one part among words: as on a board, or else as in a flat scene. Some styles have neither. */
@@ -36,13 +36,36 @@ export function layouts(style: Style): Required<More> {
     cards: o => {
       const { art, title, text } = base(o.tall, o.sign), n = o.cards.length, x0 = title.at[0], some = o.cards.some(Boolean), gap = o.tall ? 20 : 24;
       return { art, title, cards: o.cards.map((part, i): CardLook => {
-        const w = o.tall ? title.room : (1280 - 2 * x0 - (n - 1) * gap) / n, most = o.tall ? (690 - (n - 1) * gap) / n : some ? 450 : 380, h = Math.min(most, Math.max(o.high ?? most, o.tall && some ? 130 : 0)), x = o.tall ? x0 : x0 + i * (w + gap), y = o.tall ? 200 + i * (h + gap) : 406 - h / 2, s = o.tall ? .95 : Math.min(1.7, (w - 40) / 150);
-        const box: P[] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], left = o.tall && some ? x + 176 : x + 26, top = o.tall ? y + 50 : some ? y + 250 : y + 62, size = o.tall ? 30 : n === 4 ? 28 : 32, note = o.tall ? 25 : n === 4 ? 24 : 27, room = x + w - 22 - left;
-        return { art: style.boundary(box, 0) + (part && drawn ? drawn(part, o.tall ? [x + 92, y + h / 2] : [x + w / 2, y + 116], s) : ''), place: { x, y, w, h }, name: { at: [left, top], size, gap: size * 1.2, room, floor: y + h - 24, letters: title.letters }, text: { ...text, at: [left, top], size: note, gap: note * 1.32, room, floor: y + h - 22 } };
+        const large = o.tall && some && o.room, w = o.tall ? title.room : (1280 - 2 * x0 - (n - 1) * gap) / n, most = o.tall ? ((o.room ?? 960) - 270 - (n - 1) * gap) / n : some ? 450 : 380, h = Math.min(most, Math.max(o.high ?? most, large ? 330 : o.tall && some ? 130 : 0)), x = o.tall ? x0 : x0 + i * (w + gap), y = o.tall ? 200 + i * (h + gap) : 406 - h / 2, s = large ? Math.min(1.7, Math.max(.95, (h - 44) / 104)) : o.tall ? .95 : Math.min(1.7, (w - 40) / 150);
+        const box: P[] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], half = 74 * s + 22, left = o.tall && some ? large ? x + 2 * half : x + 176 : x + 26, top = o.tall ? y + 50 : some ? y + 250 : y + 62, size = large && s > 1.3 ? 36 : o.tall ? 30 : n === 4 ? 28 : 32, note = large && s > 1.3 ? 28 : o.tall ? 25 : n === 4 ? 24 : 27, room = x + w - 22 - left;
+        return { art: style.boundary(box, 0) + (part && drawn ? drawn(part, o.tall ? [large ? x + half : x + 92, y + h / 2] : [x + w / 2, y + 116], s) : ''), place: { x, y, w, h }, name: { at: [left, top], size, gap: size * 1.2, room, floor: y + h - 24, letters: title.letters }, text: { ...text, at: [left, top], size: note, gap: note * 1.32, room, floor: y + h - 22 } };
       }) };
     },
     ...style.more,
   };
+}
+
+/** How a part fills a slide with words: at the side, or below when tall; from the foot, as a horizon; or going out by the corner. */
+export type Fill = true | 'foot' | 'corner';
+export const FILLS: Fill[] = [true, 'foot', 'corner'];
+/** Titles of a slide that is filled, from the largest. The first one that fits in few lines is taken. */
+const TITLES = { wide: [112, 100, 88, 76, 64, 54], tall: [100, 88, 76, 66, 56, 48] };
+export interface Large { title: Block; rows: string[]; text: Block; said: string[]; /** Where the part goes, and how large. Without a part, the words have all the slide. */ part?: { art: string; place: Place }; /** What a section says above its title. */ count: string }
+/** A few words, as large as they can be, and a part that goes off the edge. It is the engine's, so every style has it, at any height. */
+export function large(style: Style, { title: words, text, part, fill, tall, H, count }: { title: string; text?: string; part?: string; fill: Fill; tall: boolean; H: number; count?: number }, wrap: (text: string, b: Block) => string[]): Large {
+  const W = tall ? 720 : 1280, look = style.slides.points({ count: 1, tall, plain: true }), x = tall ? 48 : 72, side = fill === true && !tall, room = side && part ? 560 : W - 2 * x, colour = Object.values(style.parts)[0]?.[1], over = count === undefined ? 0 : 52;
+  const half = Math.max(30, part ? (Object.values(style.views).find(v => !v.solid) ?? Object.values(style.views)[0]!).foot(part, 0)[0] : 0), px = tall ? 34 : 34, body: Block = { ...look.text, at: [x, 0], size: px, gap: px * 1.4, room: Math.min(room, 760), floor: H - 40, colour: 'muted' }, said = text ? wrap(text, body) : [];
+  // The part needs its share of the height wherever it isn't beside the words.
+  const share = !part || side ? H - 150 : H * (tall ? .5 : fill === 'corner' ? .5 : .46), sizes = TITLES[tall ? 'tall' : 'wide'].map(size => { const b: Block = { ...look.title, at: [x, 0], size, gap: size * 1.08, room, floor: H - 40, colour: undefined }, rows = (tall ? [words.replace(/\n/g, ' ')] : words.split('\n')).flatMap(r => wrap(r, b)), high = over + size * .75 + (rows.length - 1) * b.gap + (said.length ? size * .25 + px * 1.5 + (said.length - 1) * body.gap : 0); return { b, rows, high }; });
+  // Lines that somebody broke by hand stay as they are, if they can.
+  const lines = tall ? 0 : words.split('\n').length, good = (own: boolean) => sizes.find(({ b, rows, high }) => high <= share && rows.length <= (tall ? 4 : 3) && rows.every(r => wide(r, b.size, b.letters) <= room) && (!own || rows.length === lines)), it = (lines > 1 ? good(true) : undefined) ?? good(false) ?? sizes.at(-1)!, { b, rows, high } = it;
+  // Beside the words they stand in the middle; over a horizon they hang from the top, and under a corner they stand on the foot.
+  const top = !part || side ? (H - high) / 2 : fill === 'corner' ? H - high - (tall ? H * .13 : 84) : tall ? H * .1 : 78, first = top + over + b.size * .75, under = first + (rows.length - 1) * b.gap + b.size * .25 + px * 1.5;
+  const look1 = { title: { ...b, at: [x, first] as P }, rows, text: { ...body, at: [x, under] as P }, said, count: over ? T(x, top + 20, String(count).padStart(2, '0'), { f: b.letters.font, s: 26, w: b.letters.weight, c: colour ? `${colour}-text` : 'muted' }) : '' }, drawn = part && lone(style);
+  if (!part || !drawn) return look1;
+  const end = top + high, s = side ? Math.min(8.4, 520 / half) : fill === 'corner' ? Math.min(tall ? 6.4 : 6, (tall ? 330 : 420) / half, Math.max(1.5, (top - 30) / (tall ? 62 : 62))) : Math.min(tall ? 8.8 : 11.5, (tall ? 520 : 760) / half);
+  const at: P = side ? [x + room + 40 + half * s, H * .54] : fill === 'corner' ? [W - half * s * (tall ? .55 : .62), top - 30 - 50 * s] : [tall ? W * .6 : W * .62, Math.max(end + 56, tall ? H * .44 : 0) + 52 * s];
+  return { ...look1, part: { art: drawn(part, at, s), place: { x: at[0] - half * s, y: at[1] - 52 * s, w: 2 * half * s, h: 102 * s } } };
 }
 
 /** The size at which a line has its room, never above the one it asks for. */
