@@ -10,6 +10,8 @@
 - **What stands there gets an edge in the colour of the page**: a plate for words, a rim for lines and arrows. Nobody knows which colours a photo has under them, so it is always there and no choice.
 - **The checker reads how many dots a picture has** and says if its place has other proportions, because then some of it is cut off without a word. It is a finding and no refusal, so what is saved still opens.
 
+- **A photo can show a `part` of itself, and another one when tall.** A wide page and a tall one need other pieces of the same picture to be filled. The picture is in the file once, and what stands on it is placed on the whole picture, so it stays on its thing in both.
+
 **In a space.**
 
 - **A `ball` is drawn as a circle, and not as many faces.** What lies on it are `mark`s by longitude and latitude, and the engine works out what is in front. A style has one new function, `globe`, for the ball, a shape on it and its night. Styles without it say so.
@@ -20,6 +22,8 @@
 
 - **The land is written by hand**, in a few straight pieces, because Nabu has no maps in it and takes none from others without need. The tests compare each continent's area with the true one. It is for telling them apart and comparing sizes.
 - **`seasons` never says near or far.** It has two circles as far north as south, whose days differ in the same month. The hours are those of `day`, from one place in the code.
+
+**Two lines without their colours.** `tone` makes a line light with a dark edge or dark with a light one, the same in both themes, and `dashed` cuts it in pieces. The two ways of a globe have them always: the first light and whole, the second dark and in pieces. Two colours of a style were too near each other for some eyes, and the same grey on paper.
 
 **What it leaves out.** Turning in two directions with one finger: a slider has one value, and the keys have to do all that a finger does. Clouds, mountains and countries. Balls that go through each other or through a side: they are drawn by their middles.
 

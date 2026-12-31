@@ -18,6 +18,11 @@ test('ways are as long as on the Earth, and the shortest is never the level one'
   const s = globe({ tilt: 50, places: [{ at: [-60, 55], name: 'P' }, { at: [60, 55], name: 'Q' }], ways: [{ from: [-60, 55], to: [60, 55], level: true }, { from: [-60, 55], to: [60, 55] }], write: true }); sound(s); assert.match(heard(s), /from P to Q that stays at the same latitude, 7,700 km\. The shortest way from P to Q, 6,600 km/);
   const hides = { ...s, steps: [{ name: 'One', say: ['Look.'], hide: ['f.way2', 'f.length2'] }] }; assert.doesNotMatch(told(live(hides)), /6,600|shortest/, 'nothing is heard before it is seen');
 });
+test('two ways are told apart without their colours, and so are their lengths below', () => {
+  const s = globe({ tilt: 50, places: [{ at: [-60, 55], name: 'P' }, { at: [60, 55], name: 'Q' }], ways: [{ from: [-60, 55], to: [60, 55], level: true }, { from: [-60, 55], to: [60, 55] }], write: true }, { choosable: true }), svg = live(s), one = (id: string) => svg.split(`data-id="f.${id}"`)[1]!.split('data-id=')[0]!, cores = (x: string) => [...x.matchAll(/stroke="color-mix\(in srgb,[^"]*?(#[0-9a-f]{6})\)"/g)].map(m => m[1]);
+  assert.deepEqual([...new Set(cores(one('way1')))], ['#ffffff']); assert.deepEqual([...new Set(cores(one('way2')))], ['#1a1030']); assert.equal(cores(one('way1')).length, 1); assert.ok(cores(one('way2')).length > 3, 'in pieces');
+  assert.deepEqual([...new Set(cores(svg))].sort(), ['#1a1030', '#ffffff']); assert.match(one('place1'), /r="15"/);
+});
 test('a globe is fine wherever it is turned, and what is behind is not there', () => {
   for (const w of [{ turn: 't' }, { turn: 't', lines: true, tilt: -40 }, { turn: 't', land: false, patches: [{ at: [0, 0], wide: 10 }, { at: [0, 70], wide: 10 }] }, { turn: 't', land: ['africa', 'greenland'] }]) sound(globe(w, {}, turning));
   const s = globe({ turn: 't', tilt: 0, places: [{ at: [0, 0], name: 'Here' }] }, {}, turning), there = (t: number) => />Here</.test(live(s, { t })); assert.ok(there(0) && there(60) && there(-60)); assert.ok(!there(120) && !there(180));

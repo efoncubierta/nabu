@@ -1056,6 +1056,9 @@
      "description": "For a page that asks which of these: true marks what a viewer may choose, with a click, a tap, Enter or Space, and it reports with the same choose event as a part of a scene. Once any item says it, only those items can be chosen. If none does, all of them can.",
      "type": "boolean"
     },
+    "dashed": {
+     "type": "boolean"
+    },
     "from": {
      "$ref": "#/definitions/Spot"
     },
@@ -1102,6 +1105,13 @@
     },
     "to": {
      "$ref": "#/definitions/Spot"
+    },
+    "tone": {
+     "enum": [
+      "light",
+      "dark"
+     ],
+     "type": "string"
     }
    },
    "required": [
@@ -1194,8 +1204,14 @@
      "minItems": 2,
      "type": "array"
     },
+    "big": {
+     "type": "boolean"
+    },
     "choosable": {
      "description": "For a page that asks which of these: true marks what a viewer may choose, with a click, a tap, Enter or Space, and it reports with the same choose event as a part of a scene. Once any item says it, only those items can be chosen. If none does, all of them can.",
+     "type": "boolean"
+    },
+    "dashed": {
      "type": "boolean"
     },
     "id": {
@@ -1280,6 +1296,14 @@
     "thin": {
      "description": "One dark, narrow line, without its colour. With way.",
      "type": "boolean"
+    },
+    "tone": {
+     "description": "With way, and as for a line.",
+     "enum": [
+      "light",
+      "dark"
+     ],
+     "type": "string"
     },
     "way": {
      "description": "A line from each place to the next, by the shortest way over the ball.",
@@ -1452,6 +1476,30 @@
     "number",
     "string"
    ]
+  },
+  "Part": {
+   "description": "From the left, from the bottom, how wide and how high.",
+   "items": [
+    {
+     "title": "left",
+     "type": "number"
+    },
+    {
+     "title": "bottom",
+     "type": "number"
+    },
+    {
+     "title": "width",
+     "type": "number"
+    },
+    {
+     "title": "height",
+     "type": "number"
+    }
+   ],
+   "maxItems": 4,
+   "minItems": 4,
+   "type": "array"
   },
   "PartItem": {
    "additionalProperties": false,
@@ -1628,6 +1676,10 @@
     },
     "name": {
      "type": "string"
+    },
+    "part": {
+     "$ref": "#/definitions/Part",
+     "description": "Which part of the picture is shown, if not all of it: from the left, from the bottom, how wide and how high, in the units of what stands on it, so a whole photo of 4 by 3 is [0, 0, 1, 0.75]. Its place then has the proportions of that part. What stands on it keeps its place on the picture. The tall version can show another part."
     },
     "size": {
      "description": "Across and down, in pixels.",
@@ -1932,6 +1984,10 @@
     "on": {
      "description": "For what stands on axes: the same axes again. Then the rest is in their units, and can use the values. Without it, what stands on axes keeps its place on them.",
      "type": "string"
+    },
+    "part": {
+     "$ref": "#/definitions/Part",
+     "description": "For a photo: which part of it is shown when tall. [0, 0, 1, …] is all of its width."
     },
     "size": {
      "anyOf": [

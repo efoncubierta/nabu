@@ -31,6 +31,8 @@ const paper = {
 };
 
 const crayon = (pts, seed, colour, w, size) => `<path d="${dPath(hand(pts, seed, size))}" fill="none" stroke="${v(colour)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+// Two lines that differ in light and not only in colour, so they are told apart on any ground, on paper, and by whoever sees colours in another way.
+const toned = (pts, role, w, tone) => { const d = dPath(hand(pts, 'curve')); return [[w + 6, tone === 'light' ? '#1a1f2b' : '#ffffff'], [w, tone === 'light' ? `color-mix(in srgb,${v(role)} 30%,#ffffff)` : `color-mix(in srgb,${v(role)} 25%,#1a1030)`]].map(([wide, c]) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round"/>`).join(''); };
 const chevron = (a, b, long, wide, colour, w) => {
   const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d], at = (k, s) => [b[0] - u[0] * k - u[1] * s, b[1] - u[1] * k + u[0] * s];
   return `<path d="${dPath([at(long, wide), b, at(long, -wide)])}" fill="none" stroke="${v(colour)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -40,7 +42,7 @@ const board = {
   axis: (a, b) => crayon([a, b], 'axis', 'ink', v('line-main')) + chevron(a, b, 13, 8, 'ink', v('line-main')),
   tick: ([x, y], upright) => crayon(upright ? [[x, y - 6], [x + 1, y + 7]] : [[x - 7, y], [x + 6, y + 1]], 'tick', 'ink', v('line-main')),
   rule: (points, main) => crayon(points, 'rule', main ? 'muted' : 'line', v('line-edge'), .8),
-  curve: (points, role, thick, thin) => (thin ? '' : crayon(points, 'curve', `line_${role}`, thick ? 24 : 11)) + crayon(points, 'curve', 'outline', v(thin ? 'line-main' : 'line-edge')),
+  curve: (points, role, thick, thin, tone) => tone ? toned(points, role, thick ? 14 : 8, tone) : (thin ? '' : crayon(points, 'curve', `line_${role}`, thick ? 24 : 11)) + crayon(points, 'curve', 'outline', v(thin ? 'line-main' : 'line-edge')),
   vector: (a, b, role) => crayon([a, b], 'vector', `line_${role}`, 12) + crayon([a, b], 'vector', 'outline', v('line-main')) + chevron(a, b, 20, 13, 'outline', v('line-main')),
   dot: ([x, y], role, r = 11, paint = 1) => { const o = Array.from({ length: 25 }, (_, i) => [x + r * Math.cos(i * Math.PI / 12), y + r * Math.sin(i * Math.PI / 12)]); return `<circle cx="${f1(x + 1.5)}" cy="${f1(y + 1)}" r="${f1(r)}" fill="${v(role)}"${paint < 1 ? ` fill-opacity="${Math.round(paint * 100) / 100}"` : ''}/>` + crayon(o, 'dot', 'outline', v('line-main'), 1); },
   part: placed,

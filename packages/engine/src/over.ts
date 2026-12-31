@@ -8,13 +8,15 @@ const placeOf = (p: Photo) => `${p.id}.place`;
  * Gives each photo that something stands on a pair of axes of its own, which nobody sees: from 0 to 1 across, and up in the same units, so that a circle is round.
  * What stands there is marked, so that it gets an edge in the colour of the page. Without any, the board comes back as it was.
  */
-export function standing(s: Board): Board {
+export function standing(s: Board, wantsTall = false): Board {
+  // Each version can show its own part of a photo.
+  if (wantsTall && s.items.some(i => i.kind === 'photo' && s.tall?.[i.id]?.part)) s = { ...s, items: s.items.map(i => i.kind === 'photo' && s.tall?.[i.id]?.part ? { ...i, part: s.tall[i.id].part } : i) };
   const photos = s.items.filter((i): i is Photo => i.kind === 'photo' && s.items.some(x => 'on' in x && x.on === i.id)); if (!photos.length) return s;
   const under = new Map(photos.map(p => [p.id, placeOf(p)])), tall = { ...s.tall };
   for (const [id, own] of Object.entries(tall)) if (own.on !== undefined && under.has(own.on)) tall[id] = { ...own, on: under.get(own.on)! };
   for (const p of photos) { const own = tall[p.id]; if (own) tall[placeOf(p)] = { ...(own.at ? { at: own.at } : {}), ...(own.size !== undefined ? { size: own.size } : {}) }; }
   return { ...s, tall, items: s.items.flatMap((i): Item[] => {
-    if (i.kind === 'photo' && under.has(i.id)) return [i, { id: placeOf(i), kind: 'axes', name: i.name, about: i.about, at: i.at, size: i.size, x: [0, 1], y: [0, i.size[1] / i.size[0]], ticks: [0, 0], when: 0, mute: true } as Axes & Partial<Made>];
+    if (i.kind === 'photo' && under.has(i.id)) return [i, { id: placeOf(i), kind: 'axes', name: i.name, about: i.about, at: i.at, size: i.size, x: i.part ? [i.part[0], i.part[0] + i.part[2]] : [0, 1], y: i.part ? [i.part[1], i.part[1] + i.part[3]] : [0, i.size[1] / i.size[0]], ticks: [0, 0], when: 0, mute: true } as Axes & Partial<Made>];
     return 'on' in i && i.on !== undefined && under.has(i.on) ? [{ ...i, on: under.get(i.on)!, over: true } as unknown as Item] : [i];
   }) };
 }

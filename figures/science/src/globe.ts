@@ -31,6 +31,8 @@ const apart = ([a, b]: Place, [c, d]: Place) => Math.acos(Math.max(-1, Math.min(
 type Way = NonNullable<GlobeValues['ways']>[number];
 /** The turn from one longitude to the next, the shorter way round. */
 const across = (a: number, b: number) => ((b - a + 540) % 360 + 360) % 360 - 180;
+/** The first way is light and whole, and the second dark and in pieces, so that nobody needs their colours. */
+const LOOK = [{ tone: 'light' as const }, { tone: 'dark' as const, dashed: true }];
 /** How many kilometres a way is. */
 export const lengthOf = (w: Way): number => RADIUS * (w.level ? Math.abs(across(w.from[0], w.to[0])) * RAD * Math.cos(w.from[1] * RAD) : apart(w.from, w.to));
 /** A length for reading, to the nearest hundred. */
@@ -51,8 +53,8 @@ export const globe: Figure<GlobeValues> = {
   odd: () => undefined,
   draw(w, tools) {
     const { of, sea: cool, land, warm, second, role, room, lang } = tools, t = WORDS[lang], ways = w.ways ?? [], lines = w.write ? ways.length : 0, loud = [role, second, warm].find(r => r !== cool && r !== land) ?? role, p = pen(tools), items: Piece[] = [];
-    // The globe is 2 across. What is written goes below it, in letters that can be read.
-    const px = room.h > 0 ? 2.1 / Math.max(80, Math.min(room.w, room.h - lines * 46)) : .01, letter = 34 * px, foot = lines ? lines * letter * 1.35 + letter * .5 : 0, size: [number, number] = [Math.max(2.1, lines ? 9.5 * letter : 0), 2.1 + foot], middle: [number, number] = [size[0] / 2, foot + 1.05], name = (text: string, n = 0) => ({ name: put(text, { n }), about: t.about });
+    // The globe is 2 across. What is written goes below it, or beside it if there is room, in letters that can be read.
+    const beside = lines > 0 && room.w > room.h * 1.3 + 340, px = room.h > 0 ? 2.1 / Math.max(80, Math.min(room.w, room.h - (beside ? 0 : lines * 46))) : .01, letter = 34 * px, foot = lines && !beside ? lines * letter * 1.35 + letter * .5 : 0, size: [number, number] = beside ? [2.1 + 10 * letter, 2.1] : [Math.max(2.1, lines ? 9.5 * letter : 0), 2.1 + foot], middle: [number, number] = [beside ? 1.05 : size[0] / 2, foot + 1.05], list = beside ? [2.1 + 5.4 * letter, 1.05 + lines * letter * .8] : [middle[0], foot], name = (text: string, n = 0) => ({ name: put(text, { n }), about: t.about });
     items.push({ id: 'room', kind: 'space', at: [middle[0] - 1.55, middle[1] - 1.55], size: [3.1, 3.1], x: [-1, 1], y: [-1, 1], z: [-1, 1], turn: 0, tilt: of('tilt'), lens: 0, open: true, when: 0, mute: true });
     // Longitude 0 looks at the viewer when it has not turned.
     items.push({ id: 'earth', kind: 'ball', in: 'room', role: cool, at: [0, 0, 0], size: 1, spin: q`${of('turn')} - 90`, ...name(t.names.globe) } as Piece);
@@ -62,9 +64,9 @@ export const globe: Figure<GlobeValues> = {
     if (w.lines) { for (const y of [-60, -30, 30, 60]) items.push(mark(`lines.level${y + 90}`, { role: cool, way: level(y), level: true, thin: true })); for (const k of range(12)) items.push(mark(`lines.up${k}`, { role: cool, way: [[k * 30 - 180, -90], [k * 30 - 180, 0], [k * 30 - 180, 90]], level: true, thin: true })); }
     (w.patches ?? []).forEach((a, k) => items.push(mark(`patch${k + 1}`, { role: loud, round: [...a.at, a.wide], ...name(t.names.patch, k + 1) })));
     const colours = [loud, [warm, second].find(r => r !== loud && r !== land && r !== cool) ?? second];
-    ways.forEach((y, k) => { const to: Place = [y.from[0] + across(y.from[0], y.to[0]), y.to[1]]; items.push(mark(`way${k + 1}`, { role: colours[k % 2], way: [y.from, y.level ? to : y.to], ...(y.level ? { level: true } : {}), ...name(t.names.way, k + 1) })); });
-    (w.places ?? []).forEach((a, k) => items.push(mark(`place${k + 1}`, { role: tools.role, at: a.at, label: [a.name], name: a.name, about: t.about })));
-    if (w.write) ways.forEach((y, k) => { const at = foot - letter * (1.1 + 1.35 * k); items.push(p.ray(`length${k + 1}.line`, [middle[0] - 3.9 * letter, at], [middle[0] - 2.5 * letter, at], colours[k % 2]), p.words(`length${k + 1}.km`, [middle[0] + 1 * letter, at], letter, `${written(lengthOf(y), lang)} km`)); });
+    ways.forEach((y, k) => { const to: Place = [y.from[0] + across(y.from[0], y.to[0]), y.to[1]]; items.push(mark(`way${k + 1}`, { role: colours[k % 2], ...LOOK[k % 2], way: [y.from, y.level ? to : y.to], ...(y.level ? { level: true } : {}), ...name(t.names.way, k + 1) })); });
+    (w.places ?? []).forEach((a, k) => items.push(mark(`place${k + 1}`, { role: tools.role, at: a.at, big: true, label: [a.name], name: a.name, about: t.about })));
+    if (w.write) ways.forEach((y, k) => { const at = list[1] - letter * (1.1 + (beside ? 1.8 : 1.35) * k); items.push(p.ray(`length${k + 1}.line`, [list[0] - 4.6 * letter, at], [list[0] - 2.2 * letter, at], colours[k % 2], LOOK[k % 2]), p.words(`length${k + 1}.km`, [list[0] + 1 * letter, at], letter, `${written(lengthOf(y), lang)} km`)); });
     return { size, items };
   },
   says(now, w, { lang, hushed, there }) {
