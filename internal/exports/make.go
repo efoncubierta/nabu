@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -298,6 +299,9 @@ func (x *Exports) slides(ctx context.Context, j *job, w Work) error {
 	return j.write(filepath.Base(deck.ID)+".html", page.Bytes())
 }
 
+// longestVideo is in seconds. A longer one would not be finished in the time that an export has.
+const longestVideo = 1800
+
 func (x *Exports) video(ctx context.Context, j *job, w Work) error {
 	if err := x.check(ctx, w); err != nil {
 		return err
@@ -311,7 +315,11 @@ func (x *Exports) video(ctx context.Context, j *job, w Work) error {
 	if err != nil {
 		return err
 	}
-	how := filming{Said: voice.lasts()}
+	deck := d.Kind == "deck"
+	if w.Subtitles != "" && !deck {
+		return &api.Error{Code: "bad-option", Message: "subtitles are made of the notes of a deck. A video of a scene has its words in the picture already"}
+	}
+	how := filming{Said: voice.lasts(), Tall: w.Tall, Written: w.Subtitles == "picture"}
 	if len(w.Steps) == 2 {
 		how.From, how.To = w.Steps[0], w.Steps[1]
 	}
@@ -323,7 +331,7 @@ func (x *Exports) video(ctx context.Context, j *job, w Work) error {
 	}
 	for _, t := range tabs {
 		defer t.Stop()
-		js, err := engine.Call("film", d.Content, w.Theme, how)
+		js, err := engine.Call("film", d.Content, w.Theme, how, w.scenes())
 		if err != nil {
 			return err
 		}
@@ -339,6 +347,17 @@ func (x *Exports) video(ctx context.Context, j *job, w Work) error {
 	if w.To > 0 {
 		to = min(length.From+w.To, to)
 	}
+	if to-from > longestVideo {
+		return &api.Error{Code: "bad-option", Message: fmt.Sprintf("it lasts %.0f minutes, and %d are the most: make it in parts, with steps", math.Ceil((to-from)/60), longestVideo/60)}
+	}
+	if w.Subtitles != "" {
+		if len(length.Subtitles) == 0 {
+			return &api.Error{Code: "bad-option", Message: "the deck has no notes, and its subtitles are made of them"}
+		}
+		if err := j.write(filepath.Base(d.ID)+".vtt", subtitles(length.Subtitles, from, to)); err != nil {
+			return err
+		}
+	}
 	times, err := video.Times(from, to, w.FPS)
 	if err != nil {
 		return &api.Error{Code: "bad-option", Message: err.Error()}
@@ -350,8 +369,8 @@ func (x *Exports) video(ctx context.Context, j *job, w Work) error {
 			return err
 		}
 	}
-	x.change(j, func(e *api.Export) { e.All = len(times) })
-	_, err = video.Write(ctx, times, painters, video.Options{Out: filepath.Join(j.folder, "files", filepath.Base(d.ID)+".mp4"), Width: int(float64(size.Width)*scale + .5), Height: int(float64(size.Height)*scale + .5), FPS: w.FPS, CRF: 18, Sound: track,
+	x.change(j, func(e *api.Export) { e.All, e.Silent = len(times), voice.silent(length) })
+	_, err = video.Write(ctx, times, painters, video.Options{Out: filepath.Join(j.folder, "files", filepath.Base(d.ID)+".mp4"), Width: int(float64(size.Width)*scale + .5), Height: int(float64(size.Height)*scale + .5), FPS: w.FPS, CRF: 18, Sound: track, Still: length.Still,
 		Done: func(n, _ int) { x.change(j, func(e *api.Export) { e.Done = n }) }})
 	if errors.Is(err, video.ErrNoEncoder) {
 		return &api.Error{Code: "no-ffmpeg", Message: "ffmpeg is not installed on the server, and video needs it"}

@@ -88,7 +88,7 @@ func New() *Set {
 		Wait:  10 * time.Second,
 		Kinds: []Kind{{ID: "scene", Title: "Scene", Drawn: true}, {ID: "board", Title: "Board", Drawn: true}, {ID: "deck", Title: "Deck", Uses: []string{"/slides/*/scene"}}},
 		Exports: []Export{
-			{ID: "material", Title: "Material", Of: []string{"scene", "board", "deck"}, Many: true}, {ID: "slides", Title: "Slides", Of: []string{"deck"}}, {ID: "video", Title: "Video", Of: []string{"scene", "board"}},
+			{ID: "material", Title: "Material", Of: []string{"scene", "board", "deck"}, Many: true}, {ID: "slides", Title: "Slides", Of: []string{"deck"}}, {ID: "video", Title: "Video", Of: []string{"scene", "board", "deck"}},
 		},
 	}
 }

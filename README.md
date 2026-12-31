@@ -36,6 +36,18 @@ A video can be heard: give a sound for each step, or for some, in MP3, WAV or Og
 nabu make video scene.json -style clean -sound 1=first.mp3 -sound 2=second.mp3 -tall
 ```
 
+**A talk is a video too.** Write a deck with its notes, as you would for a room, and one command makes an MP4 of it. Each stop lasts as long as it takes to say its notes, or as long as its sound, and one slide takes the place of the next as it does live:
+
+```bash
+cd examples/how-far-is-the-moon                       # a talk of a minute and a half
+nabu make video decks/talk.json                       # silent, with time to read
+nabu make video decks/talk.json -theme dark -tall -subtitles picture
+nabu render decks/talk.json -format outline           # its stops, with what to say at each one
+nabu make video decks/talk.json -sounds voice/        # 1.mp3, 2.mp3 and so on, by stop
+```
+
+Without `-subtitles` nobody can read the notes. `-subtitles file` writes them in a `.vtt` beside the video. [Why it is so](docs/decisions/0037-a-talk-is-a-video.md).
+
 Or save scenes in a project, and make files from it:
 
 ```bash
@@ -135,7 +147,7 @@ A deck is a file in a project's `decks/` folder. Start from `projects/how-it-wor
 - **`code`** shows all the code first. Then each of its `marks`, such as `{ lines: [3, 4], say: 'Make room first.' }`, lights up some lines and says something about them. Nine lines of 42 letters fit, so that it also works on a phone.
 - **`compare`** has two `sides`, each with a `name`, a `text` and up to three `parts`. The second arrives with a click. Add `verdict: 'yes'` and `'no'` if you have an opinion, or leave them out and let people vote.
 - **Sliders** come with the scene. If a scene has `dials`, its slide gets the same slider, and so does the speaker's window: drag in either one and the other follows. The next click brings the scene's own values back.
-- **`notes`** are what you read: one text for the slide, or one for each stop.
+- **`notes`** are what you read: one text for the slide, or one for each stop. They are also the clock of its [video](#for-agents-and-for-people-in-a-terminal).
 - The tests check that the words fit, wide and tall, and that every scene and part exists.
 - Open it from the catalogue, or open `dist/<project>/site/slides/<deck>.html` after a build. That one file can be sent to someone. It holds only that deck and its scenes, but **the notes are inside it too**. Fonts come from the web; offline, it uses the system's.
 

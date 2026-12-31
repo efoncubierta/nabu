@@ -84,13 +84,14 @@ type exportInput struct {
 	Style     string           `json:"style,omitempty" jsonschema:"for contents, instead of a project"`
 	Contents  []map[string]any `json:"contents,omitempty" jsonschema:"whole documents that are not saved, with those they use, instead of a project"`
 	Kits      []map[string]any `json:"kits,omitempty" jsonschema:"whole kits that the style names and that are not saved"`
-	Kind      string           `json:"kind,omitempty" jsonschema:"material (files that any web page can show), slides (a deck in one file) or video (MP4), or one that an extension brings"`
+	Kind      string           `json:"kind,omitempty" jsonschema:"material (files that any web page can show), slides (a deck in one file) or video (MP4, of a scene, a board or a whole deck), or one that an extension brings"`
 	Documents []string         `json:"documents,omitempty" jsonschema:"a material without them has everything; the others need one"`
 	Notes     bool             `json:"notes,omitempty" jsonschema:"keep the speaker's notes"`
 	Tall      bool             `json:"tall,omitempty" jsonschema:"video for phones"`
 	Dark      bool             `json:"dark,omitempty" jsonschema:"video in the dark theme"`
-	Steps     []int            `json:"steps,omitempty" jsonschema:"video of some steps only: the first and the last, counting from 1"`
-	Sounds    []soundInput     `json:"sounds,omitempty" jsonschema:"video that is heard: a file for each step, or for some. The step lasts what it takes to hear it"`
+	Steps     []int            `json:"steps,omitempty" jsonschema:"video of some steps only, or stops of a deck: the first and the last, counting from 1"`
+	Sounds    []soundInput     `json:"sounds,omitempty" jsonschema:"video that is heard: a file for each step or each stop of a deck, or for some. It lasts what it takes to hear it. A stop without one lasts what it takes to say its notes"`
+	Subtitles string           `json:"subtitles,omitempty" jsonschema:"of the video of a deck, made of its notes, which anybody can then read: file, a .vtt beside the video, or picture, written below the slides as well"`
 }
 type soundInput struct {
 	Step int    `json:"step" jsonschema:"counting from 1"`
@@ -296,7 +297,7 @@ func New(connect Connect, version, folder string) *mcp.Server {
 				if in.Export != "" {
 					return c.Export(ctx, in.Export)
 				}
-				q := api.ExportRequest{Kind: in.Kind, Documents: in.Documents, Notes: in.Notes, Tall: in.Tall, Theme: "light", FPS: 30, Size: 1080, Steps: in.Steps}
+				q := api.ExportRequest{Kind: in.Kind, Documents: in.Documents, Notes: in.Notes, Tall: in.Tall, Theme: "light", FPS: 30, Size: 1080, Steps: in.Steps, Subtitles: in.Subtitles}
 				var err error
 				if q.Sounds, err = hear(folder, in.Sounds); err != nil {
 					return nil, err

@@ -14,6 +14,7 @@ A deck is a talk: slides that play a scene of the project one step at a time, or
   - `picture` on `title`, `section`, `statement` or `close` lies behind the words, and the colour of the page over it keeps them readable. Pick one that is calm on the left, where the words are.
 - `code` shows code, and then one mark at a time with what to say about it. `compare` puts two options side by side.
 - A stop is a moment where the talk waits: every step of a scene, every point, every mark, every option. `notes` is one text for the slide, or a list with one for each stop.
+- **The same deck is a video**: export it as `video`. Each stop lasts as long as it takes to say its notes, or as its sound if there is one, so nothing has to be timed. Write the notes as somebody would say them aloud, in short sentences and without instructions such as "click here", and give each stop its own: one text for several stops is shared out by its sentences. `subtitles` writes them, as a file or below the slides, and only then can anybody read them. A slider stays where its step says, so show what it does with steps that `set` the value, or with `runs`.
 - Let the scenes explain and the words frame them. One idea for each slide, and few words: the speaker says the rest.
 - `title` is needed. `sign` is a short line at the foot of slides with words.
 - Titles are short: about 25 letters a line. If one doesn't fit, `check` says how many do.

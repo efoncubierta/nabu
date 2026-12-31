@@ -57,7 +57,7 @@ const help = `nabu: explain things with pictures, step by step, from a scene in 
 
 <file> can be - for standard input. check and render also take a saved document: -in <project> <id>, or the name of a kit. The style is -style, or "pack" in the nearest project.json.
 A style can have kits on it: clean,software,business. A kit alone uses the style it was made with. Sets of figures go there too: clean,maths.
-style, check, render and make take kits that are not installed with -kit <file>. check and render take what a deck shows with -use <file>.
+style, check, render and make take kits that are not installed with -kit <file>. A deck finds its scenes in the files beside it, or in a folder called scenes; -use <file> gives check and render another.
 Every command takes -json for the answer of the API as it is, and -h for its options.
 Without NABU_URL, a server for this folder starts by itself, and stops after ten minutes without work.
 NABU_WORKSPACE says in which workspace of the server to work. Without it, the default one.
@@ -448,6 +448,13 @@ func (c *command) check(args []string) (int, error) {
 		return 0, err
 	}
 	which.Kits, which.Uses = with.Kits, with.Uses
+	if which.Scene != nil && in == "" {
+		more, err := c.scenesBeside(rest[0], which.Scene, which.Uses...)
+		if err != nil {
+			return 0, err
+		}
+		which.Uses = append(which.Uses, more...)
+	}
 	if fix && which.Document != "" {
 		return 0, usage{errors.New("-fix changes a file. For a saved document, use the fix that -json shows with nabu patch")}
 	}
@@ -562,6 +569,13 @@ func (c *command) render(args []string) (int, error) {
 		return 0, err
 	}
 	q.Lang, q.Kits, q.Uses = lang, with.Kits, with.Uses
+	if q.Scene != nil && in == "" {
+		more, err := c.scenesBeside(rest[0], q.Scene, q.Uses...)
+		if err != nil {
+			return 0, err
+		}
+		q.Uses = append(q.Uses, more...)
+	}
 	ask, err := local.Connect(c.ctx)
 	if err != nil {
 		return 0, err

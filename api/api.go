@@ -203,11 +203,12 @@ type ExportRequest struct {
 	To        float64  `json:"to,omitempty"`   // 0 is the end
 	FPS       int      `json:"fps,omitempty"`
 	Size      int      `json:"size,omitempty"`  // pixels on the short side
-	Steps     []int    `json:"steps,omitempty"` // the first and the last to show, counting from 1, in place of from and to
+	Steps     []int    `json:"steps,omitempty"` // the first and the last to show, counting from 1, in place of from and to; of a deck, its stops
 	Sounds    []Sound  `json:"sounds,omitempty"`
+	Subtitles string   `json:"subtitles,omitempty"` // of a deck, made of its notes: file, beside the video, or picture, written below the slide as well
 }
 
-// Sound is what is heard in one step of a video. The step lasts what it takes to hear it.
+// Sound is what is heard in one step of a video, or at one stop of a deck. The step lasts what it takes to hear it.
 type Sound struct {
 	Step int    `json:"step"` // counting from 1
 	Data []byte `json:"data"` // the whole file, MP3, WAV or Ogg; in JSON as base64
@@ -250,6 +251,7 @@ type Export struct {
 	Done    int    `json:"done"`   // of All: pictures or frames
 	All     int    `json:"all"`
 	Files   []File `json:"files,omitempty"`
+	Silent  []int  `json:"silent,omitempty"` // steps of a video without a sound, when others have one
 	Error   *Error `json:"error,omitempty"`
 	Until   string `json:"until,omitempty"` // when the files go
 }

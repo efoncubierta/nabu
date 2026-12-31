@@ -488,7 +488,7 @@ func making(f *flag.FlagSet, q *api.ExportRequest) {
 	f.Float64Var(&q.To, "to", 0, "last second of a video; 0 is the end")
 	f.IntVar(&q.FPS, "fps", 30, "frames for each second of a video")
 	f.IntVar(&q.Size, "size", 1080, "pixels on the short side of a video")
-	f.Func("steps", "steps to show in a video, such as 2-5; left out, all of them", func(both string) error {
+	f.Func("steps", "steps to show in a video, or stops of a deck, such as 2-5; left out, all of them", func(both string) error {
 		from, to, ok := strings.Cut(both, "-")
 		if !ok {
 			to = from
@@ -508,6 +508,12 @@ func making(f *flag.FlagSet, q *api.ExportRequest) {
 		q.Sounds = append(q.Sounds, api.Sound{Step: n, Data: b})
 		return err
 	})
+	f.Func("sounds", "folder with what is heard in a video: 1.mp3, 2.mp3 and so on, by step, or by stop of a deck", func(folder string) error {
+		all, err := soundsIn(folder)
+		q.Sounds = append(q.Sounds, all...)
+		return err
+	})
+	f.StringVar(&q.Subtitles, "subtitles", "", "of the video of a deck, made of its notes: file, beside the video, or picture, written below the slides as well")
 }
 
 func (c *command) export(args []string) (int, error) {
@@ -553,10 +559,15 @@ func (c *command) make(args []string) (int, error) {
 		}
 		q.Contents, q.Style = append(q.Contents, b), style
 	}
-	if q.Documents == nil && len(q.Contents) == 1 {
-		var about struct{ ID string }
-		json.Unmarshal(q.Contents[0], &about)
-		q.Documents = []string{about.ID}
+	if q.Documents == nil && (len(q.Contents) == 1 || q.Kind == "video" || q.Kind == "slides") {
+		q.Documents = []string{idOf(q.Contents[0])} // the others are what it uses
+	}
+	for i, path := range rest[1:] {
+		more, err := c.scenesBeside(path, q.Contents[i], q.Contents...)
+		if err != nil {
+			return 0, err
+		}
+		q.Contents = append(q.Contents, more...)
 	}
 	ask, err := local.Connect(c.ctx)
 	if err != nil {
@@ -619,6 +630,9 @@ func (c *command) fetch(ask *api.Client, e api.Export, to string) (int, error) {
 		name = filepath.Join(to, e.Files[0].Path)
 	}
 	fmt.Fprintf(c.out, "%s  %d files, %.1f MB\n", name, len(e.Files), float64(size)/1e6)
+	if len(e.Silent) > 0 {
+		fmt.Fprintf(c.out, "without a sound: %s\n", strings.Trim(strings.ReplaceAll(fmt.Sprint(e.Silent), " ", ", "), "[]"))
+	}
 	if e.Kind == "material" {
 		fmt.Fprintf(c.out, "nabu view %s shows it\n", to)
 	}

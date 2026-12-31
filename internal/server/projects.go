@@ -398,6 +398,10 @@ func (s *Server) begin(ctx context.Context, q api.ExportRequest, p api.Project, 
 		return nil, bad("bad-option", "from and to are seconds, and here it goes by steps: use steps to choose them")
 	case (len(q.Steps) > 0 || len(q.Sounds) > 0) && (q.Kind != "video" || x.By != nil):
 		return nil, bad("bad-option", "only the video that Nabu makes takes steps and sounds")
+	case !slices.Contains([]string{"", "file", "picture"}, q.Subtitles):
+		return nil, bad("bad-option", "subtitles are a file, or picture, which writes them below the slides as well")
+	case q.Subtitles != "" && (q.Kind != "video" || x.By != nil):
+		return nil, bad("bad-option", "only the video that Nabu makes takes subtitles")
 	}
 	if err := exports.CheckSounds(q.Sounds); err != nil {
 		return nil, err

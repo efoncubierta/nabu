@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -20,7 +21,8 @@ type Options struct {
 	Width, Height int // in pixels; both even
 	FPS, CRF      int // CRF is the quality: lower is better and bigger
 	Done          func(frames, all int)
-	Sound         string // a WAV that is as long as the film, or nothing
+	Sound         string       // a WAV that is as long as the film, or nothing
+	Still         [][2]float64 // from when to when nothing changes, in order: one picture is drawn for all of it
 }
 
 // ErrNoEncoder means ffmpeg is missing.
@@ -32,21 +34,38 @@ func Write(ctx context.Context, times []float64, painters []Painter, o Options) 
 	if err != nil {
 		return nil, err
 	}
-	all := sha256.New()
-	err = Render(ctx, times, painters, func(i int, png []byte) error {
+	all, drawn, many, n := sha256.New(), []float64{}, []int{}, 0
+	for i, t := range times {
+		if i > 0 && still(o.Still, times[i-1], t) {
+			many[len(many)-1]++
+		} else {
+			drawn, many = append(drawn, t), append(many, 1)
+		}
+	}
+	err = Render(ctx, drawn, painters, func(i int, png []byte) error {
 		if i == 0 {
 			if w, h := pngSize(png); w != o.Width || h != o.Height {
 				return fmt.Errorf("Chrome drew %d by %d, wanted %d by %d", w, h, o.Width, o.Height)
 			}
 		}
-		all.Write(png)
-		if o.Done != nil {
-			o.Done(i+1, len(times))
+		for range many[i] {
+			all.Write(png)
+			if _, err := enc.in.Write(png); err != nil {
+				return err
+			}
+			if n++; o.Done != nil {
+				o.Done(n, len(times))
+			}
 		}
-		_, err := enc.in.Write(png)
-		return err
+		return nil
 	})
 	return all.Sum(nil), enc.finish(err)
+}
+
+// still says whether nothing changes between two moments.
+func still(all [][2]float64, a, b float64) bool {
+	i := sort.Search(len(all), func(i int) bool { return all[i][1] > b })
+	return i < len(all) && a >= all[i][0]
 }
 
 func pngSize(b []byte) (w, h int) {

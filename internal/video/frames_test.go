@@ -74,3 +74,12 @@ func TestRenderStopsOnError(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestWhatStandsStillIsTheSamePicture(t *testing.T) {
+	all := [][2]float64{{.5, 1}, {1, 2}, {3, 9}}
+	for at, want := range map[[2]float64]bool{{.4, .5}: false, {.5, .6}: true, {.9, 1}: false, {1, 1.1}: true, {2, 2.1}: false, {2.9, 3}: false, {3, 3.1}: true, {8.9, 9}: false} {
+		if still(all, at[0], at[1]) != want {
+			t.Errorf("from %g to %g: %v", at[0], at[1], !want)
+		}
+	}
+}

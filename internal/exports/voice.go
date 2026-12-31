@@ -15,16 +15,30 @@ import (
 
 // filming is what the page is told of a video. Said has the seconds of the sound of each step.
 type filming struct {
-	From int       `json:"from,omitempty"`
-	To   int       `json:"to,omitempty"`
-	Said []float64 `json:"said,omitempty"`
+	From    int       `json:"from,omitempty"`
+	To      int       `json:"to,omitempty"`
+	Said    []float64 `json:"said,omitempty"`
+	Tall    bool      `json:"tall,omitempty"`
+	Written bool      `json:"written,omitempty"` // the notes, below the slide
 }
 
-// filmed is what the page answers: the seconds of the scene that are filmed, and when each of its steps begins.
+// filmed is what the page answers: the seconds that are filmed, and when each step or stop begins.
 type filmed struct {
-	Wrong    string
-	From, To float64
-	Steps    []float64
+	Wrong     string
+	From, To  float64
+	Steps     []float64
+	Still     [][2]float64 // from when to when nothing changes
+	Subtitles []subtitle
+}
+
+// silent has the steps of the video without a sound, if others have one. It is usually a file that was forgotten.
+func (v spoken) silent(f filmed) (out []int) {
+	for i, at := range f.Steps {
+		if _, ok := v[i+1]; !ok && len(v) > 0 && at >= f.From && at < f.To {
+			out = append(out, i+1)
+		}
+	}
+	return out
 }
 
 // lead is how long after its step a sound begins, as LEAD in packages/engine/src/filming.ts. A test compares them.

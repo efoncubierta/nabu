@@ -15,6 +15,8 @@ export function spoken<S extends AnyScene>(s: S, said: readonly (number | null |
   if (!said.some(x => x)) return s; const goes = (n: number) => Object.values(('runs' in s && s.runs) || {}).some(r => !r.steps || r.steps.includes(n + 1));
   return { ...s, steps: (s.steps?.length ? s.steps : [{}]).map((q, n) => { const x = said[n]; if (!x) return q; const all = LEAD + x + BREATH; return { ...q, hold: Math.max(all, goes(n) ? q.hold ?? 0 : 0), [SAID]: all }; }) } as S;
 }
+/** A scene whose steps last at least some seconds, for whoever knows how long a picture is looked at. Nothing in it moves more slowly. */
+export const held = <S extends AnyScene>(s: S, least: readonly (number | undefined)[]): S => ({ ...s, steps: (s.steps?.length ? s.steps : [{}]).map((q, n) => least[n] ? { ...q, hold: least[n] } : q) }) as S;
 /** How long a movement takes that begins `after` seconds into a step: what is usual, or as long as what is said, so that the eyes and the ears are at the same thing. many is how many go one after the other. */
 export const paced = (step: object, after: number, usual: number, many = 1): number => { const all = (step as { [SAID]?: number })[SAID]; return all === undefined ? usual : Math.min(MOST * usual, Math.max(usual, (all - after - REST) / many)); };
 

@@ -4,6 +4,7 @@ import { type Loose, loose } from '../../../packages/engine/src/arrange.ts';
 import type { FigureSet } from '../../../packages/engine/src/figures/figure.ts';
 import { strangers, withFigures } from '../../../packages/engine/src/figures/index.ts';
 import { framed, spoken } from '../../../packages/engine/src/filming.ts';
+import { sharedNotes, talk as filmed } from '../../../packages/engine/src/talk.ts';
 import type { Film } from '../../../packages/engine/src/player.ts';
 import { size } from '../../../packages/engine/src/boxes.ts';
 import { type Change, type Problem } from '../../../packages/engine/src/problems.ts';
@@ -125,7 +126,7 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   function outline(d: Doc, scenes?: Scenes) {
     if (kindOf(d) === 'kit' && d.sections) return { id: d.id, title: d.title, steps: Object.entries((d as OwnKit).sections!).map(([id, s], i) => ({ step: i + 1, name: s.title, says: s.about, shows: Object.entries((d as OwnKit).parts ?? {}).filter(([, p]) => p.section === id).map(([part, p]) => `${part} (${p.name})`) })) };
     if (kindOf(d) === 'kit') return { id: d.id, title: d.title, steps: Object.entries((d as OwnKit).parts ?? {}).map(([id, p], i) => ({ step: i + 1, name: p.name, says: p.use, shows: [id] })) };
-    if (kindOf(d) === 'deck') { let step = 0; const show = talk(scenes).show(strip(d) as any as Deck, true), { id, title } = show; return { id, title, steps: show.slides.flatMap((s, i) => s.stops.map((stop, j) => ({ step: ++step, slide: i + 1, name: s.film.beats[stop].name ?? s.name, says: s.film.beats[stop].say, notes: s.notes[j] || undefined }))) }; }
+    if (kindOf(d) === 'deck') { let step = 0; const show = talk(scenes).show(strip(d) as any as Deck, true), { id, title } = show; return { id, title, steps: show.slides.flatMap((s, i) => { const notes = sharedNotes((d as any as Deck).slides[i].notes, s.stops.length); return s.stops.map((stop, j) => ({ step: ++step, slide: i + 1, name: s.film.beats[stop].name ?? s.name, says: s.film.beats[stop].say, notes: notes[j] || undefined })); }) }; }
     const s = strip(d) as any, film = kit.sceneFilm(s), list = [...(s.nodes ?? []), ...(s.edges ?? []), ...(s.groups ?? []), ...(s.items ?? [])], ids = list.map((x: Doc) => x.id ?? `${x.from}->${x.to}`) as string[];
     let before: string[] = [];
     return { id: s.id, alt: film.heard?.(film.beats.at(-1).rest).alt ?? s.alt, seconds: Math.round(film.end * 10) / 10, steps: film.beats.map((b: any, i: number) => {
@@ -199,11 +200,17 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
     layouts: Object.keys(style.slides), guide,
   });
 
-  /** Gets a scene ready to be filmed, from one of its steps to another, and says when it begins and ends and when each of those steps does. said has the seconds of the sound of each step, from the first of the scene. */
-  async function film(d: Doc, theme: string, { from = 1, to, said = [] }: { from?: number; to?: number; said?: (number | null)[] } = {}) {
+  /**
+   * Gets a scene or a deck ready to be filmed, from one of its steps to another, and says when it begins and ends and when each of those steps does.
+   * said has the seconds of the sound of each step, from the first one. The steps of a deck are its stops, and its notes can be written below.
+   */
+  async function film(d: Doc, theme: string, { from = 1, to, said = [], tall = false, written = false }: { from?: number; to?: number; said?: (number | null)[]; tall?: boolean; written?: boolean } = {}, scenes?: Scenes) {
     document.getElementById('stage')!.className = 'film'; await prepare(theme);
-    const s = spoken(strip(d) as any, said), whole = kit.sceneFilm(s) as Film, all = whole.beats.length, last = to ?? all, wrong = from > last || last > all ? `it has ${all} steps, not ${Math.max(from, last)}` : said.length > all ? `it has ${all} steps, and there is a sound for step ${said.length}` : undefined; if (wrong) return { wrong, steps: [] };
-    page.put(s, framed(whole, style.letters.say, from, last)); return { from: whole.beats[from - 1].from, to: whole.beats[last]?.from ?? whole.end, steps: whole.beats.map(b => b.from) };
+    const s = strip(d) as any, deck = kindOf(d) === 'deck', told = deck ? filmed(s, { style, tall, written, said, scene: (id, change = x => x) => scenes?.[id] && kit.sceneFilm(change(strip(scenes[id]) as any)) }) : undefined;
+    const slow = deck ? s : spoken(s, said), whole = told?.film ?? kit.sceneFilm(slow) as Film, all = whole.beats.length, last = to ?? all, what = deck ? 'stops' : 'steps', wrong = from > last || last > all ? `it has ${all} ${what}, not ${Math.max(from, last)}` : said.length > all ? `it has ${all} ${what}, and there is a sound for ${deck ? 'stop' : 'step'} ${said.length}` : undefined; if (wrong) return { wrong, steps: [] };
+    // Photographs are ready before the first frame, or it would be made without them.
+    await Promise.all(Object.values((s.pictures ?? {}) as Record<string, { data?: string }>).map(async ({ data }) => { if (data) { const i = new Image(); i.src = data; await i.decode(); } }));
+    page.put(slow, told ? whole : framed(whole, style.letters.say, from, last)); return { from: whole.beats[from - 1].from, to: whole.beats[last]?.from ?? whole.end, steps: whole.beats.map(b => b.from), still: told?.still, subtitles: told?.subtitles };
   }
 
   /** What to keep when a scene is saved. One that breaks the format stays as it is, and its check says why. */

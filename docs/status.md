@@ -20,6 +20,7 @@
 - **Photos on a board**, written out in the file, with whose they are below. Lines and circles can point at them. [Why](decisions/0024-photos.md).
 - **Choosing on a board**: items can be marked `choosable`, so that a page can ask which of some of them a viewer picks.
 - **Decks for a room**: scenes that fill the slide, slides for a number, a quote, cards and a picture with marks, and four ways to go from one slide to the next. See `projects/why-caches-lie`. [Why](decisions/0027-better-decks.md).
+- **A talk as a video**, with one command: `nabu make video talk.json`. Its notes say how long each stop lasts, or its sounds do, and the notes can be its subtitles. Wide and tall. See `examples/how-far-is-the-moon`. [Why and how](decisions/0037-a-talk-is-a-video.md).
 - **The player**, to show materials in any web page.
 - **Two styles**: Clean, which the kits and the examples start from, and Sketchbook, a pencil.
 - **Kits to install**: `nabu install` takes one from a file or an address, and a project can put several on a style. Everyday, Software, Business, Home energy and Euros come with Nabu, 81 drawings in six languages. A clock face and money have [numbers inside](decisions/0025-numbers-in-a-part.md), as lines. A kit can also bring [backgrounds](decisions/0016-backgrounds.md).
@@ -30,9 +31,9 @@
 
 ## Next
 
-[The plan](plan.md) has five steps. The first, better decks, is built. Then come a talk as a video, one idea taken all the way, the first release, and a website.
+[The plan](plan.md) has five steps. The first two, better decks and a talk as a video, are built. Then come one idea taken all the way, the first release, and a website.
 
-1. **A talk as a video**, from the same deck. Sounds for each stop are ready for it: see [0033](decisions/0033-a-video-that-is-heard.md). What is missing is the film of a deck, with its changes from slide to slide.
+1. **One idea, taken all the way**: an article, its slides, its video and its interactive version, from the same files.
 2. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
 
 ## Known, and not done
@@ -50,6 +51,7 @@
 - A part that takes a value follows it on boards only. In a scene and on a slide it stays as it is at the end of its range.
 - The design system doesn't show boards of maths or the layouts of a slide.
 - What is drawn beside the words of a slide is there from the start.
+- The video of a talk was tried with the voice of a computer, and not with that of a person. Nobody has yet seen one with a talk of their own.
 - A video with sound was played in Chrome and in the player of macOS, and not on a phone. The sound is one channel, so music would lose its two sides.
 - The format is still at 1, so bringing something up to date was only tried with a format 2 made up in the tests.
 - An agent made a good kit from the design system alone. What it stumbled on is [put right](../evals/README.md), and has not been tried again.
