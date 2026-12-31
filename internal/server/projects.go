@@ -392,6 +392,15 @@ func (s *Server) begin(ctx context.Context, q api.ExportRequest, p api.Project, 
 		return nil, bad("bad-option", "fps is 1 to 60, and size is 360 to 2160 in steps of 36, such as 720, 1080 or 2160")
 	case q.From < 0 || q.To < 0:
 		return nil, bad("bad-option", "from and to are seconds")
+	case len(q.Steps) > 0 && (len(q.Steps) != 2 || q.Steps[0] < 1 || q.Steps[1] < q.Steps[0]):
+		return nil, bad("bad-option", "steps has the first and the last to show, counting from 1, such as [2, 5]")
+	case (len(q.Steps) > 0 || len(q.Sounds) > 0) && (q.From > 0 || q.To > 0):
+		return nil, bad("bad-option", "from and to are seconds, and here it goes by steps: use steps to choose them")
+	case (len(q.Steps) > 0 || len(q.Sounds) > 0) && (q.Kind != "video" || x.By != nil):
+		return nil, bad("bad-option", "only the video that Nabu makes takes steps and sounds")
+	}
+	if err := exports.CheckSounds(q.Sounds); err != nil {
+		return nil, err
 	}
 	if len(q.Documents) == 0 {
 		for _, d := range all {

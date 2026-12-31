@@ -49,4 +49,4 @@ Until then: scenes stay pure data, and nothing about a brand or a post goes into
 
 - **The commands without the TypeScript source.** `npm run library` makes the engine, the styles and the kits into a package that can be installed. `bin/nabu.js` still needs a checkout, because Node doesn't run TypeScript inside `node_modules`.
 - **Fonts without the web, in the old catalogue.** The server and materials use the ones in the style. The catalogue pages and the older commands still load them from Google.
-- **Pages** that mix text and scenes, and video with sound.
+- **Pages** that mix text and scenes.

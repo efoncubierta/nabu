@@ -202,7 +202,15 @@ type ExportRequest struct {
 	From      float64  `json:"from,omitempty"` // seconds
 	To        float64  `json:"to,omitempty"`   // 0 is the end
 	FPS       int      `json:"fps,omitempty"`
-	Size      int      `json:"size,omitempty"` // pixels on the short side
+	Size      int      `json:"size,omitempty"`  // pixels on the short side
+	Steps     []int    `json:"steps,omitempty"` // the first and the last to show, counting from 1, in place of from and to
+	Sounds    []Sound  `json:"sounds,omitempty"`
+}
+
+// Sound is what is heard in one step of a video. The step lasts what it takes to hear it.
+type Sound struct {
+	Step int    `json:"step"` // counting from 1
+	Data []byte `json:"data"` // the whole file, MP3, WAV or Ogg; in JSON as base64
 }
 
 // FilesRequest asks for files of documents that are not saved. Documents names those to make, of the ones in Contents.

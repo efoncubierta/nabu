@@ -19,6 +19,7 @@ type Options struct {
 	Width, Height int // in pixels; both even
 	FPS, CRF      int // CRF is the quality: lower is better and bigger
 	Done          func(frames, all int)
+	Sound         string // a WAV that is as long as the film, or nothing
 }
 
 // ErrNoEncoder means ffmpeg is missing.
@@ -26,7 +27,7 @@ var ErrNoEncoder = errors.New("ffmpeg is not installed")
 
 // Write films the times with the painters. The sum is of every frame in order, so two films can be compared.
 func Write(ctx context.Context, times []float64, painters []Painter, o Options) (sum []byte, err error) {
-	enc, err := startEncoder(ctx, o.Out, o.FPS, o.CRF)
+	enc, err := startEncoder(ctx, o)
 	if err != nil {
 		return nil, err
 	}
@@ -62,15 +63,20 @@ type encoder struct {
 	part, dest string
 }
 
-func startEncoder(ctx context.Context, dest string, fps, crf int) (*encoder, error) {
-	e := &encoder{dest: dest, part: strings.TrimSuffix(dest, ".mp4") + ".part.mp4"}
-	e.cmd = exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-		"-f", "image2pipe", "-c:v", "png", "-framerate", strconv.Itoa(fps), "-i", "-",
+func startEncoder(ctx context.Context, o Options) (*encoder, error) {
+	e := &encoder{dest: o.Out, part: strings.TrimSuffix(o.Out, ".mp4") + ".part.mp4"}
+	args := []string{"-hide_banner", "-loglevel", "error", "-y",
+		"-f", "image2pipe", "-c:v", "png", "-framerate", strconv.Itoa(o.FPS), "-i", "-"}
+	if o.Sound != "" { // AAC in one channel, which every browser and phone plays
+		args = append(args, "-f", "wav", "-i", o.Sound, "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "96k")
+	}
+	args = append(args,
 		// Screens are sRGB; say so and convert with the HD matrix, or players shift the colours.
 		"-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
 		"-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
-		"-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", strconv.Itoa(crf),
+		"-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", strconv.Itoa(o.CRF),
 		"-movflags", "+faststart", e.part)
+	e.cmd = exec.CommandContext(ctx, "ffmpeg", args...)
 	e.cmd.Stderr = &e.log
 	var err error
 	if e.in, err = e.cmd.StdinPipe(); err != nil {

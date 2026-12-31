@@ -30,6 +30,12 @@ Make files from it without saving anything, with kits of your own if you like:
 nabu make video scene.json -style clean,garden -kit garden.json
 ```
 
+A video can be heard: give a sound for each step, or for some, in MP3, WAV or Ogg. Each step lasts what it takes to say it, and what moves in it goes with the words. The voice is yours, or that of any program: Nabu makes none. [How it does it](docs/decisions/0033-a-video-that-is-heard.md).
+
+```bash
+nabu make video scene.json -style clean -sound 1=first.mp3 -sound 2=second.mp3 -tall
+```
+
 Or save scenes in a project, and make files from it:
 
 ```bash

@@ -1,10 +1,11 @@
 # Where things stand
 
-**28 December 2026.** Short on purpose. Change it when it stops being true, and leave the reasons to `decisions`.
+**31 December 2026.** Short on purpose. Change it when it stops being true, and leave the reasons to `decisions`.
 
 ## Built
 
 - **The engine**: scenes, maths boards, 3D, slides, video; wide and tall, light and dark; a checker, and places found automatically.
+- **Videos that are heard**: a sound for each step, which then lasts as long, and what moves goes with the words. [Why and how](decisions/0033-a-video-that-is-heard.md). In every video the drawing [fills the frame](decisions/0034-a-video-fills-its-frame.md), with its words above it.
 - **Motions**: a step of a scene or a board, and a slide, can have things fade, slide, grow or be drawn, and each style does it in its own way. [Why](decisions/0018-motions.md), and [how boards and slides do it](decisions/0020-motions-on-boards-and-slides.md).
 - **One API**, with a command and an MCP server on top. A request can bring everything it needs, so nothing has to be saved.
 - **Workspaces**: projects and kits with their versions, in SQLite or PostgreSQL. Each one is a closed room, and all of them can be turned off. [How](runbooks/run-a-server.md#for-a-program-around-nabu).
@@ -31,7 +32,7 @@
 
 [The plan](plan.md) has five steps. The first, better decks, is built. Then come a talk as a video, one idea taken all the way, the first release, and a website.
 
-1. **A talk as a video**, from the same deck.
+1. **A talk as a video**, from the same deck. Sounds for each stop are ready for it: see [0033](decisions/0033-a-video-that-is-heard.md). What is missing is the film of a deck, with its changes from slide to slide.
 2. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
 
 ## Known, and not done
@@ -49,7 +50,7 @@
 - A part that takes a value follows it on boards only. In a scene and on a slide it stays as it is at the end of its range.
 - The design system doesn't show boards of maths or the layouts of a slide.
 - What is drawn beside the words of a slide is there from the start.
-- In a tall film, a background with a pattern or a tint ends where the drawing does, and plain paper goes on above and below.
+- A video with sound was played in Chrome and in the player of macOS, and not on a phone. The sound is one channel, so music would lose its two sides.
 - The format is still at 1, so bringing something up to date was only tried with a format 2 made up in the tests.
 - An agent made a good kit from the design system alone. What it stumbled on is [put right](../evals/README.md), and has not been tried again.
 - Your own pictures in a scene: not started.

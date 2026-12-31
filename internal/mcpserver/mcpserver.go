@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -88,6 +89,45 @@ type exportInput struct {
 	Notes     bool             `json:"notes,omitempty" jsonschema:"keep the speaker's notes"`
 	Tall      bool             `json:"tall,omitempty" jsonschema:"video for phones"`
 	Dark      bool             `json:"dark,omitempty" jsonschema:"video in the dark theme"`
+	Steps     []int            `json:"steps,omitempty" jsonschema:"video of some steps only: the first and the last, counting from 1"`
+	Sounds    []soundInput     `json:"sounds,omitempty" jsonschema:"video that is heard: a file for each step, or for some. The step lasts what it takes to hear it"`
+}
+type soundInput struct {
+	Step int    `json:"step" jsonschema:"counting from 1"`
+	File string `json:"file" jsonschema:"MP3, WAV or Ogg, in the folder of this server"`
+}
+
+// hear reads the sounds of a video from the folder, and from nowhere else.
+func hear(folder string, all []soundInput) (out []api.Sound, err error) {
+	if len(all) == 0 {
+		return nil, nil
+	}
+	if folder == "" {
+		return nil, &api.Error{Status: 400, Code: "bad-sound", Message: "a sound is a file, and over this connection there is no folder to read it from: use nabu mcp on the computer that has it, or the command"}
+	}
+	root, err := os.OpenRoot(folder) // it doesn't follow a link that leads out of it
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	for _, s := range all {
+		no := func(why string) error {
+			return &api.Error{Status: 400, Code: "bad-sound", Message: fmt.Sprintf("the sound of step %d: %s %s", s.Step, s.File, why)}
+		}
+		about, err := root.Stat(filepath.FromSlash(s.File))
+		if err != nil || !about.Mode().IsRegular() {
+			return nil, no("is not a file in the folder")
+		}
+		if about.Size() > 10<<20 {
+			return nil, no("has more than 10 MB")
+		}
+		b, err := root.ReadFile(filepath.FromSlash(s.File))
+		if err != nil {
+			return nil, no("can't be read")
+		}
+		out = append(out, api.Sound{Step: s.Step, Data: b})
+	}
+	return out, nil
 }
 
 func (w whichInput) which(d docs) (q api.Which, err error) {
@@ -256,7 +296,11 @@ func New(connect Connect, version, folder string) *mcp.Server {
 				if in.Export != "" {
 					return c.Export(ctx, in.Export)
 				}
-				q := api.ExportRequest{Kind: in.Kind, Documents: in.Documents, Notes: in.Notes, Tall: in.Tall, Theme: "light", FPS: 30, Size: 1080}
+				q := api.ExportRequest{Kind: in.Kind, Documents: in.Documents, Notes: in.Notes, Tall: in.Tall, Theme: "light", FPS: 30, Size: 1080, Steps: in.Steps}
+				var err error
+				if q.Sounds, err = hear(folder, in.Sounds); err != nil {
+					return nil, err
+				}
 				if in.Dark {
 					q.Theme = "dark"
 				}

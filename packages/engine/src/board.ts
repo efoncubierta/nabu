@@ -1,3 +1,4 @@
+import { paced } from './filming.ts';
 import { type Box, type Track, faded, caption as lines, inside, letters, size, spread, track, wide } from './boxes.ts';
 import type { Bit } from './change.ts';
 import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg } from './draw.ts';
@@ -270,9 +271,10 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       const figure = (id: string | undefined) => id === undefined ? undefined : s.items.find(x => x.id === id)?.figure; let wait = 0;
       fresh.forEach((id, k) => { vis[id] = true; how(id); p.on[id].keys.push({ t: at, dur: long(id), to: 1 }); wait = Math.max(wait, long(id) * .8); if (figure(id) === undefined || figure(id) !== figure(fresh[k + 1])) { at += wait; wait = 0; } });
       const old = scope(s.functions, now), set = Object.entries(q.set ?? {}).map(([k, n]) => [k, num(n, old)] as const).filter(([k, n]) => now[k] !== n), write = Object.entries(q.write ?? {});
-      for (const [k, n] of set) { now[k] = n; p.values[k].keys.push({ t: at, dur: M.change, to: n }); }
+      const slow = set.length ? paced(q, at - from, M.change) : M.change; // equations take what they always do
+      for (const [k, n] of set) { now[k] = n; p.values[k].keys.push({ t: at, dur: slow, to: n }); }
       for (const [id, to] of write) p.writes.push({ id, t: at, to });
-      if (set.length || write.length) at += M.change;
+      if (set.length || write.length) at += slow;
       const focus = new Set(q.highlight ?? []), back = new Set(focus.size ? s.items.map(x => x.id).filter(id => !focus.has(id)) : []);
       for (const { id } of s.items) if (back.has(id) !== dimmed.has(id)) p.dim[id].keys.push({ t: from + .2, dur: M.grow, to: back.has(id) ? 1 : 0 });
       dimmed = back;
@@ -762,11 +764,12 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
   }
   const checkScene = (s: Board): string[] => [...new Set(findings(s).map(said))];
   /** The room that the board takes in some steps, without its caption, and wherever a viewer can move it. */
-  function extent(s: Plain, tall: boolean, from: number, to: number): Place {
-    const moved = Object.entries(s.dials ?? {}).flatMap(([v, d]) => Array.from({ length: 5 }, (_, k) => { const r = range(d); return { [v]: r.from + Math.round((r.to - r.from) * k / 4 / r.step) * r.step }; })), gone = Object.entries(s.runs ?? {}).flatMap(([v, r]) => Array.from({ length: 13 }, (_, k) => ({ [v]: mixed(r.from, r.to, k / 12) })));
-    const pts = plan(s).beats.slice(from - 1, to).flatMap((b, n) => [[], ...moved.map(v => [v]), ...gone.filter(g => goesOn(s, Object.keys(g)[0], from - 1 + n)).map(g => [undefined, g])].flatMap(([v, g]) => place(s, stateAt(s, b.rest, v, g), tall, undefined, true).boxes.flatMap(x => x.points))), { W, H } = size(tall); if (!pts.length) return { x: 0, y: 0, w: W, h: H };
+  function extent(s: Plain, tall: boolean, from: number, to: number, played = false): Place {
+    const moved = Object.entries(played ? {} : s.dials ?? {}).flatMap(([v, d]) => Array.from({ length: 5 }, (_, k) => { const r = range(d); return { [v]: r.from + Math.round((r.to - r.from) * k / 4 / r.step) * r.step }; })), gone = Object.entries(s.runs ?? {}).flatMap(([v, r]) => Array.from({ length: 13 }, (_, k) => ({ [v]: mixed(r.from, r.to, k / 12) })));
+    const between = !played ? [] : plan(s).beats.slice(from - 1, to).flatMap((b, n) => s.steps[from - 1 + n].set ? Array.from({ length: 11 }, (_, k) => place(s, stateAt(s, mixed(b.from, b.rest, (k + 1) / 12)), tall, undefined, true).boxes.flatMap(x => x.points)) : []).flat();
+    const pts = plan(s).beats.slice(from - 1, to).flatMap((b, n) => [[], ...moved.map(v => [v]), ...gone.filter(g => goesOn(s, Object.keys(g)[0], from - 1 + n)).map(g => [undefined, g])].flatMap(([v, g]) => place(s, stateAt(s, b.rest, v, g), tall, undefined, true).boxes.flatMap(x => x.points))).concat(between), { W, H } = size(tall); if (!pts.length) return { x: 0, y: 0, w: W, h: H };
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x = Math.min(...xs) - 8, y = Math.min(...ys) - 8; return { x, y, w: Math.max(...xs) + 8 - x, h: Math.max(...ys) + 8 - y };
   }
-  const sceneFilm = (b: Board): Film => { const s = made(b), p = plan(s); return { bits: (t, tall, viewer) => picture(b, t, { tall, viewer }).bits, bare: { bits: (t, tall, viewer) => picture(b, t, { tall, viewer, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(b, t, { tall, viewer, caption: false }), words: (t, viewer) => sayAt(s, t, viewer), sayings: (from, to) => [...p.beats.slice(from - 1, to).map(b => b.say), ...Object.values(s.dials ?? {}).map(d => d.say), ...Object.values(s.runs ?? {}).flatMap(r => r.say ? [r.say] : [])], extent: (tall, from, to) => extent(made(b, tall), tall, from, to) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(b, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, t, id), ...(s.dials ? { dials: (t: number, viewer?: Viewer, tall?: boolean) => dials(made(b, tall), t, viewer, tall) } : {}), ...(Object.keys(s.runs ?? {}).length ? { runs: (t: number, viewer?: Viewer) => runsAt(s, t, viewer) } : {}), ...(open(b).told.length ? { heard: (t: number) => { const st = stateAt(s, t); return { alt: heardOf(b, st), figures: Object.fromEntries(open(b).told.filter(f => st.on[f.with] > 0).map(f => [f.id, f.says(st.raw, st.on)])) }; } } : {}) }; };
+  const sceneFilm = (b: Board): Film => { const s = made(b), p = plan(s), said = (from: number, to: number) => [...p.beats.slice(from - 1, to).map(b => b.say), ...Object.values(s.runs ?? {}).flatMap(r => r.say ? [r.say] : [])]; return { bits: (t, tall, viewer) => picture(b, t, { tall, viewer }).bits, bare: { bits: (t, tall, viewer) => picture(b, t, { tall, viewer, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(b, t, { tall, viewer, caption: false }), words: (t, viewer) => sayAt(s, t, viewer), sayings: (from, to) => [...said(from, to), ...Object.values(s.dials ?? {}).map(d => d.say)], extent: (tall, from, to) => extent(made(b, tall), tall, from, to), played: { sayings: said, extent: (tall, from, to) => extent(made(b, tall), tall, from, to, true) } }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(b, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, t, id), ...(s.dials ? { dials: (t: number, viewer?: Viewer, tall?: boolean) => dials(made(b, tall), t, viewer, tall) } : {}), ...(Object.keys(s.runs ?? {}).length ? { runs: (t: number, viewer?: Viewer) => runsAt(s, t, viewer) } : {}), ...(open(b).told.length ? { heard: (t: number) => { const st = stateAt(s, t); return { alt: heardOf(b, st), figures: Object.fromEntries(open(b).told.filter(f => st.on[f.with] > 0).map(f => [f.id, f.says(st.raw, st.on)])) }; } } : {}) }; };
   return { sceneFrame, sceneStill, sceneFilm, checkScene, findings };
 }
