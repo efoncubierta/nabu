@@ -36,6 +36,7 @@ type Picture struct {
 }
 type SceneEntry struct {
 	File    string  `json:"file"`
+	Kind    string  `json:"kind"` // scene or board, so that a page only loads what it needs
 	Alt     string  `json:"alt"`
 	Steps   int     `json:"steps"`
 	Picture Picture `json:"picture"`
@@ -197,7 +198,7 @@ func (x *Exports) material(ctx context.Context, j *job, w Work) error {
 		if err := x.Engine.Ask(ctx, w.Look, "outline", &about, nil, content); err != nil {
 			return err
 		}
-		e := SceneEntry{File: "scenes/" + d.ID + ".json", Alt: about.Alt, Steps: len(about.Steps), Picture: Picture{"pictures/" + d.ID + ".light.png", "pictures/" + d.ID + ".dark.png"}}
+		e := SceneEntry{File: "scenes/" + d.ID + ".json", Kind: d.Kind, Alt: about.Alt, Steps: len(about.Steps), Picture: Picture{"pictures/" + d.ID + ".light.png", "pictures/" + d.ID + ".dark.png"}}
 		for theme, to := range map[string]string{"light": e.Picture.Light, "dark": e.Picture.Dark} {
 			var shown struct{ Width, Height int }
 			err := x.Engine.Ask(ctx, w.Look, "show", &shown, func(ctx context.Context, tab *chrome.Tab) error {

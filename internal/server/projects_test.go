@@ -117,6 +117,10 @@ func TestAProject(t *testing.T) {
 		if strings.Contains(string(b), "a secret") {
 			t.Errorf("%s has the speaker's notes", f.Path)
 		}
+		// So that a page without boards needn't load what draws them.
+		if f.Path == "material.json" && !strings.Contains(string(b), `"kind": "scene"`) && !strings.Contains(string(b), `"kind":"scene"`) {
+			t.Errorf("the material doesn't say which are scenes and which are boards: %s", b)
+		}
 	}
 	// A path can't leave the export.
 	r, _ := http.NewRequest("GET", h.URL+"/v1/exports/"+e.ID+"/files/..%2Fexport.json", nil)

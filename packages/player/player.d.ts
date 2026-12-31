@@ -4,7 +4,7 @@ export declare const FORMAT: number;
 export interface Picture { light: string; dark: string }
 export interface About {
   format: number; name: string; title: string; lang: string;
-  scenes: Record<string, { file: string; alt: string; steps: number; picture: Picture }>;
+  scenes: Record<string, { file: string; /** Left out in older ones. */ kind?: 'scene' | 'board'; alt: string; steps: number; picture: Picture }>;
   decks: Record<string, { file: string; title: string; slides: number }>;
 }
 /** What a page can do with a scene. Steps count from 1. */

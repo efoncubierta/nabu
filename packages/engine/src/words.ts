@@ -1,5 +1,5 @@
 import { WORDS, type Words } from './player.ts';
-import { SLIDE_WORDS, type SlideWords } from './slides.ts';
+import { SLIDE_WORDS, type SlideWords } from './slide-words.ts';
 import type { Style } from './style.ts';
 
 /** The languages Nabu speaks. A project can be in any other one, with words of its own. */

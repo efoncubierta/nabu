@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type Deck } from '../packages/engine/src/deck.ts';
-import { type SlideWords } from '../packages/engine/src/slides.ts';
+import { type SlideWords } from '../packages/engine/src/slide-words.ts';
 import { type Words } from '../packages/engine/src/player.ts';
 import { type OwnKit, dye, join as together } from '../packages/engine/src/kits.ts';
 import { type AnyScene } from '../packages/engine/src/index.ts';

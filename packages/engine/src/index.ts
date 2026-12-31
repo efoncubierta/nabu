@@ -1,11 +1,13 @@
-import { type Board, board } from './board.ts';
+import { board } from './board.ts';
 import { type Deck, decks } from './deck.ts';
 import { type Film, type Words, player } from './player.ts';
-import { type FrameOptions, type Scene, engine } from './scene.ts';
-import { type Action, type SlideWords, sheets, slides, sliding, speaker } from './slides.ts';
-import { type Problem, gather, repair } from './problems.ts';
+import { type AnyScene, draws } from './draws.ts';
+import type { SlideWords } from './slide-words.ts';
+import { type Action, sheets, slides, sliding, speaker } from './slides.ts';
 import type { Style } from './style.ts';
 import { wordsIn } from './words.ts';
+
+export type { AnyScene } from './draws.ts';
 
 /** What a pack exports as `kit`. It may add drawings of its own, as films or pieces. */
 export interface Kit {
@@ -19,22 +21,9 @@ export interface Kit {
 /** The name a scene has in the catalogue: a/one-gateway is OneGateway. */
 export const pieceName = (id: string): string => id.split('/').at(-1)!.replace(/(^|-)(.)/g, (_, __, c) => c.toUpperCase());
 
-/** What a project's file can hold: a diagram of parts, or a board of maths. */
-export type AnyScene = Scene | Board;
-
 /** Joins a pack and a project's scenes. The result is everything a page or the exporter needs. Without pieces, the scenes are not in the catalogue. */
 export function connect(kit: Kit, scenes: Record<string, AnyScene>, words: Partial<Words & SlideWords> = {}, talks: Record<string, Deck> = {}, pieces = true): Kit {
-  const diagrams = engine(kit.style), said = { ...wordsIn(kit.style.lang), ...words }, boards = board(kit.style, said), by = (s: AnyScene): any => 'items' in s ? boards : diagrams;
-  const made = {
-    sceneFrame: (s: AnyScene, t: number, o?: FrameOptions): string => by(s).sceneFrame(s, t, o), sceneStill: (s: AnyScene, step?: number, o?: FrameOptions): string => by(s).sceneStill(s, step, o),
-    checkScene: (s: AnyScene): string[] => by(s).checkScene(s),
-    /** A place for every part that has none. A board has its own way. */
-    placed: (s: AnyScene): AnyScene => 'items' in s ? s : diagrams.placed(s),
-    /** The same as data. */
-    problems: (s: AnyScene): Problem[] => gather(s, by(s).findings(s)),
-    /** The same, with small changes that clear as many as they can. */
-    repair: (s: AnyScene) => repair(s, d => gather(d, by(d).findings(d))), sceneFilm: (s: AnyScene): Film => by(s).sceneFilm(s),
-  };
+  const said = { ...wordsIn(kit.style.lang), ...words }, made = draws(kit.style, said, board);
   Object.assign(kit, made, { scenes, words: said });
   for (const [id, scene] of Object.entries(scenes)) {
     kit.films[id] = made.sceneFilm(scene); if (!pieces) continue;

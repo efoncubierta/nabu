@@ -14,7 +14,8 @@ export type { FrameOptions } from './scene.ts';
 
 /** Playing. */
 export { type Control, type Film, type Viewer, type Words, WORDS, clip, player } from './player.ts';
-export { type Run, type SlideWords, slides, speaker } from './slides.ts';
+export { type Run, slides, speaker } from './slides.ts';
+export type { SlideWords } from './slide-words.ts';
 export { type Deck, type Show, type Slide, decks } from './deck.ts';
 
 /** Drawing a slide of one's own. size gives the measures of a frame, and wide how long some words are. */

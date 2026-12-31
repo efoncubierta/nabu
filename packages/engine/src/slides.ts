@@ -2,10 +2,8 @@ import { type Bit, type Change, between } from './change.ts';
 import type { Show } from './deck.ts';
 import { drags, keyed, sliders } from './dials.ts';
 import { heard, mover, repaint } from './loops.ts';
+import { SLIDE_WORDS, type SlideWords } from './slide-words.ts';
 import { type DialState, type Thing, type Viewer, redraw } from './player.ts';
-
-export const SLIDE_WORDS = { back: 'Back', forward: 'Next', slide: 'Slide', full: 'Full screen', notes: 'Notes', none: 'No notes here.', coming: 'Next', last: 'That was the last one.', clock: 'Time', reset: 'Restart the clock', speaker: 'Speaker view', theme: 'Light or dark', halt: 'Stop the movement', move: 'Start the movement' };
-export type SlideWords = typeof SLIDE_WORDS;
 
 /** Where a talk is. Both count from 0. values are the ones somebody has moved there, if any. */
 export interface Place { slide: number; stop: number; values?: Record<string, number> }
