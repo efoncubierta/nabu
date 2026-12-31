@@ -1,4 +1,4 @@
-import { type P, f1, v } from './draw.ts';
+import { FAR, type P, f1, v } from './draw.ts';
 import type { FigureSet } from './figures/figure.ts';
 import type { Values } from './maths.ts';
 import type { Problem } from './problems.ts';
@@ -188,7 +188,9 @@ export function ground(b: OwnBackground): (W: number, H: number) => string {
   const made = new Map<string, string>(), shapes = (b.tile?.shapes ?? []).flatMap(s => plain(s, {})).map(s => {
     const lines = [strand(s), ...s.mirror ? [strand(s, -1)] : []];
     const fill = 'fill' in s && s.fill ? `fill="${v(tint(s.fill))}"` : `fill="none" stroke="${v('line')}" stroke-width="${s.kind === 'line' && s.thin ? 1 : 1.5}" stroke-linecap="round" stroke-linejoin="round"`;
-    return { fill, lines };
+    // Small things that are far from each other are left out where there are words. A pattern stays whole.
+    const all = outline(s), wide = (n: 0 | 1) => Math.max(...all.map(p => p[n])) - Math.min(...all.map(p => p[n])), [w, h] = b.tile!.size;
+    return { fill: s.kind !== 'line' && !s.mirror && wide(0) < w / 20 && wide(1) < h / 20 ? `${fill} ${FAR}` : fill, lines };
   });
   return (W, H) => {
     const key = `${W} ${H}`; let out = made.get(key); if (out !== undefined) return out;

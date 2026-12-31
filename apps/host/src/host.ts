@@ -10,7 +10,7 @@ import { size } from '../../../packages/engine/src/boxes.ts';
 import { type Change, type Problem } from '../../../packages/engine/src/problems.ts';
 import { type Schema, shape } from '../../../packages/engine/src/shape.ts';
 import { type OwnKit, dress, dye, join, kitProblems, lookalikes, misfit, told } from '../../../packages/engine/src/kits.ts';
-import { T, esc, rect, svg } from '../../../packages/engine/src/draw.ts';
+import { T, clear, esc, rect, svg } from '../../../packages/engine/src/draw.ts';
 import type { View } from '../../../packages/engine/src/style.ts';
 import { tokens } from '../../../packages/engine/src/tokens.ts';
 import { type Kind, bare, kindOf } from '../../../packages/engine/src/version.ts';
@@ -222,7 +222,7 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
   /** The drawing of the first slide without its words, for the head of a page that writes them itself. Nothing if that slide isn't filled by a drawing. */
   function cover(d: Doc): { wide: string; tall: string } | null {
     const deck = strip(d) as any as Deck, first = deck.slides[0] as any; if (!first?.fill || !first.part) return null;
-    const { film } = decks(style, {}).show({ ...deck, slides: [{ ...first, title: ' ', text: undefined }] }, true, tall => tall ? 720 : 600).slides[0]; const cut = (svg: string, how: string) => svg.replace('<svg ', `<svg preserveAspectRatio="${how} slice" `); return { wide: cut(film.frame(film.end, false), 'xMaxYMid'), tall: cut(film.frame(film.end, true), 'xMidYMax') };
+    const { film } = decks(style, {}).show({ ...deck, slides: [{ ...first, title: ' ', text: undefined }] }, true, tall => tall ? 720 : 600).slides[0]; const cut = (svg: string, how: string) => svg.replace('<svg ', `<svg preserveAspectRatio="${how} slice" `); /* The page writes over the left half. */ const words = [{ x: -9999, y: -9999, w: 9999 + 640, h: 19999 }]; return { wide: cut(clear(film.frame(film.end, false), words), 'xMaxYMid'), tall: cut(film.frame(film.end, true), 'xMidYMax') };
   }
 
   /** What to keep when a scene is saved. One that breaks the format stays as it is, and its check says why. */

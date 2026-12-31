@@ -8,6 +8,8 @@ import { placed as sketched } from '../../../packs/sketchbook/src/art.js';
 import { size, wide } from '../src/boxes.ts';
 import { between } from '../src/change.ts';
 import { decks } from '../src/deck.ts';
+import { T, apart, svg } from '../src/draw.ts';
+import { ground } from '../src/kits.ts';
 import { connect } from '../src/index.ts';
 import type { Style } from '../src/style.ts';
 
@@ -68,9 +70,27 @@ test('what leaves goes little by little over a background that stays, and the sc
     for (const [n, m, a, b] of [[0, 1, 'Before', 'After'], [2, 3, 'Before', 'Last']] as const) {
       if (!name && m === 1) continue; // without anything in common it is a plain fade
       const early = go(n, m, .15), over = early.slice(early.indexOf(`>${a}<`)); assert.ok(loud(early, a) > .3 && loud(early, a) < 1, `${name}: ${a} went at once: ${loud(early, a)}`); if (name) assert.ok(!over.includes(all[m].bits.find(x => x.id === 'background')!.art), 'the background is over what leaves');
-      if (m === 1) for (const k of [.4, .5, .6]) assert.ok(loud(go(n, m, k), a) + loud(go(n, m, k), b) > .8, `${name}: nothing is seen at ${k}`);
+      if (m === 1) for (let k = .05; k < 1; k += .05) assert.ok(loud(go(n, m, k), a) * loud(go(n, m, k), b) === 0, `${name}: two titles in one place at ${k}`);
     }
+    // Without titles in one place, one comes as the other goes.
+    if (name) for (const k of [.4, .5, .6]) { const strip = (x: { bits: any[] }) => x.bits.map(b => b.id === 'title' ? { ...b, place: { ...b.place, y: b === x.bits.find(z => z.id === 'title') && x === all[0] ? 0 : 600, h: 10 } } : b), art = between(all[0].svg, all[1].svg, 'carry', k, false, { from: strip(all[0]), to: strip(all[1]) }); assert.ok(loud(art, 'Before') + loud(art, 'After') > .8, `${name}: nothing is seen at ${k}`); }
     // The ground is behind too.
     const early = go(2, 3, .15); assert.ok(early.lastIndexOf(all[3].bits.find(x => x.id === 'ground')!.art) < early.indexOf('>Before<'), 'the ground is over what leaves');
+  }
+});
+
+test('no star lies on a word or touches one, wherever the words are, and a pattern stays whole', () => {
+  const star = (more: object) => ground({ use: 'x', tile: { size: [40, 40], shapes: [{ kind: 'circle', at: [0, 0], r: .8, ...more }] } } as any)(1280, 720), count = (s: string) => s.match(/M/g)?.length ?? 0, sky = star({}), word = T(300, 200, 'A word', { s: 50 });
+  const alone = apart(svg(1280, 720, '', sky)).body, with_ = (body: string) => count(alone) - count(apart(svg(1280, 720, '', sky + body)).body);
+  assert.equal(count(alone), count(sky)); const near = with_(word); assert.ok(near >= 10 && near < 40, `${near} left`);
+  assert.ok(Math.abs(with_(`<g transform="translate(100 0) scale(2)">${T(100, 100, 'A word', { s: 25 })}</g>`) - near) < 1, 'where it is after it moved'); assert.equal(with_(`<svg x="0" y="0" width="640" height="360" viewBox="0 0 1280 720">${T(600, 400, 'A word', { s: 100 })}</svg>`), near);
+  assert.ok(with_(T(600, 200, 'A word', { s: 50, a: 'middle' })) >= 10); const dots = star({ r: 4 }); assert.equal(count(svg(1280, 720, '', dots + word)), count(dots), 'a pattern stays whole');
+});
+
+test('under subtitles the words of a scene are where slides have their title, and in front of a room at the foot, without a strip', () => {
+  const [style] = STYLES[0], scene = { id: 's', alt: 'x', nodes: [{ id: 'a', kind: 'result', label: 'A', at: [0, 0] }, { id: 'b', kind: 'result', label: 'B', at: [1, 0] }], edges: [], tall: { at: { a: [0, 0], b: [0, 1] } }, steps: [{ say: ['What it says'] }] } as any, film = { s: connect(clean as any, {}).sceneFilm(scene) };
+  for (const title of [undefined, 'A title']) for (const tall of [false, true]) {
+    const at = (played: boolean) => { const d = deck([{ scene: 's', fill: true, title }]), art = decks(style, film).show(d, false, undefined, played).slides[0].film.frame(9, tall), of = (w: string) => { const m = new RegExp(`<text x="([\\d.]+)" y="([\\d.]+)"[^>]*font-size="([\\d.]+)"[^>]*>${w}<`).exec(art)!; return m.slice(1).map(Number) as [number, number, number]; }; assert.doesNotMatch(art, /<rect[^>]*fill="var\(--(ink|raised)\)"/); return { said: of('What it says'), title: title && of(title) }; };
+    const live = at(false), film_ = at(true), [H, head] = [tall ? 960 : 720, style.slides.points({ count: 1, tall }).title.at]; assert.ok(live.said[1] > H * .85); assert.ok(film_.said[1] < H * .4); assert.equal(film_.said[0], head[0]); if (title) assert.ok(film_.said[1] - film_.said[2] > (film_.title as number[])[1]!, 'below the title');
   }
 });

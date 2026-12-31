@@ -168,7 +168,10 @@ export function decks(style: Style, films: Record<string, Film>) {
   }
 
   /** What goes around a scene that fills its slide. Its title has the place that titles have in the style. */
-  const outside = (s: SceneSlide, from: number, to: number): Around => ({ from, to, say: style.letters.say, ...(s.title ? { title: (tall: boolean) => { const { title: block } = style.slides.points({ count: 1, tall }); return { block, rows: wrap(s.title!, block) }; } } : {}) });
+  const outside = (s: SceneSlide, from: number, to: number, told = false): Around => ({ from, to, say: style.letters.say, ...(told ? { lead: (tall: boolean): Block => {
+    const { title: b } = style.slides.points({ count: 1, tall }), title = s.title ? wrap(s.title, b).length : 0, k = title ? .6 : .85, one = { ...b, size: Math.round(b.size * k), gap: Math.round(b.gap * k) };
+    return title ? { ...one, at: [b.at[0], b.at[1] + (title - 1) * b.gap + one.gap * 1.15] } : one;
+  } } : {}), ...(s.title ? { title: (tall: boolean) => { const { title: block } = style.slides.points({ count: 1, tall }); return { block, rows: wrap(s.title!, block) }; } } : {}) });
   /** The least room that holds some pieces. */
   function around(all: Piece[]): Place {
     const each = all.flatMap(({ b, rows = [], y = 0, place }): Place[] => [...(place ? [place] : []), ...(b && rows.length ? [{ x: b.at[0], y: y - b.size, w: Math.max(...rows.map(r => wide(r, b.size, b.letters))), h: (rows.length - 1) * b.gap + b.size * 1.3 }] : [])]);
@@ -278,12 +281,12 @@ export function decks(style: Style, films: Record<string, Film>) {
   }
 
   const checkDeck = (d: Deck): string[] => findings(d).map(f => f.message);
-  /** With anyway, a slide can have too many words. It never can show something that doesn't exist. high is for frames that aren't as high as a slide, such as those of a video. */
-  function show(d: Deck, anyway = false, high?: (tall: boolean) => number): Show {
+  /** With anyway, a slide can have too many words. It never can show something that doesn't exist. high is for frames that aren't as high as a slide, such as those of a video, and played for one with subtitles below, where the words of a scene go above it. */
+  function show(d: Deck, anyway = false, high?: (tall: boolean) => number, played = false): Show {
     const wrong = findings(d).filter(f => !anyway || !f.fits).map(f => f.message); if (wrong.length) throw new Error(`Deck ${d.id}: ${wrong.join('; ')}`);
     const seen: Record<string, number> = {};
     return { id: d.id, title: d.title, slides: d.slides.map((s, n): Slide => {
-      const own = 'scene' in s ? films[s.scene] : wordFilm(s, seen[s.layout] = (seen[s.layout] ?? 0) + 1, d.pictures ?? {}, d.sign, d.background, high && grows(s) ? high : undefined), film = 'scene' in s && s.fill ? filled(own, { ...outside(s, s.from ?? 1, s.to ?? own.beats.length), high }) : high && ('scene' in s || !grows(s)) ? laid(own, high) : own;
+      const own = 'scene' in s ? films[s.scene] : wordFilm(s, seen[s.layout] = (seen[s.layout] ?? 0) + 1, d.pictures ?? {}, d.sign, d.background, high && grows(s) ? high : undefined), film = 'scene' in s && s.fill ? filled(own, { ...outside(s, s.from ?? 1, s.to ?? own.beats.length, played), high }) : high && ('scene' in s || !grows(s)) ? laid(own, high) : own;
       const from = 'scene' in s ? s.from ?? 1 : 1, to = 'scene' in s ? s.to ?? film.beats.length : film.beats.length, stops = Array.from({ length: to - from + 1 }, (_, i) => from - 1 + i);
       const how = s.change ?? d.change ?? 'cut';
       return { film, stops, ...(n && how !== 'cut' ? { change: { how, time: style.motion.change } } : {}), name: 'scene' in s ? s.fill && s.title || (film.beats[from - 1].say ?? []).join(' ') || film.beats[from - 1].name || s.scene : called(s, d.pictures ?? {}), notes: stops.map((_, i) => (Array.isArray(s.notes) ? s.notes[i] : s.notes) ?? '') };

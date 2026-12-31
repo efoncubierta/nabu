@@ -91,7 +91,7 @@ export function talk(d: Deck, { style, scene, tall = false, said = [], written =
 
   const area = (t: boolean): number => (t ? HIGH : size(false).H) - strip, face = style.letters.say, px = tall ? 36 : 32, gap = tall ? 46 : 40, room = size(tall).W - (tall ? 60 : 96);
   const cues = all.map(q => pieces(q.note)), rows = (text: string) => evenly(text.split(' '), px, face, room), strip = written ? Math.round(Math.max(1, ...cues.flat().map(c => rows(c).length)) * gap + px * .8) : 0;
-  const show = decks(style, own).show(again, true, tall || written ? area : undefined);
+  const show = decks(style, own).show(again, true, tall || written ? area : undefined, written);
 
   let t = 0; const still: Filmed['still'] = [], subtitles: Subtitle[] = [];
   const stops = all.map((q, k) => {

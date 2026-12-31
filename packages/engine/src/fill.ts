@@ -5,7 +5,7 @@ import type { Film, Viewer } from './player.ts';
 import type { Block, Letters, Place } from './style.ts';
 
 /** What fills a slide besides the drawing: a title above it, and the words of each step in a band at the foot. */
-export interface Around { from: number; to: number; title?(tall: boolean): { rows: string[]; block: Block }; say: Letters; /** For a video: its frame is higher if it is tall, its words are larger and above the drawing, and nobody moves anything in it. */ played?: boolean; /** How high the frame is, if it isn't as high as a slide. */ high?(tall: boolean): number }
+export interface Around { from: number; to: number; title?(tall: boolean): { rows: string[]; block: Block }; say: Letters; /** For a video: its frame is higher if it is tall, its words are larger and above the drawing, and nobody moves anything in it. */ played?: boolean; /** For a film with subtitles, which have the foot: the words of a step are where slides have their title, or below the title if there is one. */ lead?(tall: boolean): Block; /** How high the frame is, if it isn't as high as a slide. */ high?(tall: boolean): number }
 /** A video for a phone is higher than the tall version of a scene. */
 export const HIGH = 1280;
 /** The smallest letters of a drawing, and what they have to measure to be read from the back of a room. */
@@ -25,16 +25,17 @@ export function evenly(words: string[], px: number, face: Letters, room: number)
   return out;
 }
 
-const linesOf = (say: string[], tall: boolean, face: Letters, played?: boolean): string[] => {
+const linesOf = (say: string[], tall: boolean, face: Letters, played?: boolean, lead?: Block): string[] => {
   const { W } = size(tall), { px } = saying(tall, played), words = say.join(' ').split(/\s+/).filter(Boolean);
+  if (lead) return within(words, lead.size, lead.letters, lead.room);
   return (played ? evenly : within)(words, px, face, W - 96);
 };
 /** A background for a frame that is higher than it: larger, and cut at the sides. */
 export const spread = (art: string, W: number, was: number, H: number) => { const k = H / was; return `<g transform="translate(${f1(W / 2 * (1 - k))} 0) scale(${Math.round(k * 1e4) / 1e4})">${art}</g>`; };
 /** Where the drawing goes, and how much larger it gets: the same for every step that is shown, so nothing jumps. */
 function room(film: Film, tall: boolean, o: Around) {
-  const { W, H } = frameOf(tall, o), { px, gap } = saying(tall, o.played), rows = Math.max(0, ...bareOf(film, o)!.sayings(o.from, o.to).map(s => linesOf(s, tall, o.say, o.played).length)), band = rows ? rows * gap + px * 1.1 : 0;
-  const t = o.title?.(tall), b = t?.block, over = o.played ? band : 0, /* A phone has no room to give away at its sides. */ side = tall && o.played ? 12 : 36, foot = o.played ? 0 : band, top = b ? b.at[1] + (t!.rows.length - 1) * b.gap + b.size * .7 : over + 28, it = bareOf(film, o)!.extent(tall, o.from, o.to), whole = it.x === 0 && it.y === 0 && it.w === W && it.h === size(tall).H, up = whole && !b ? over : top, all: Place = whole ? { x: 0, y: up, w: W, h: H - foot - up } : { x: side, y: top, w: W - 2 * side, h: H - foot - top - 28 }, k = Math.min(all.w / it.w, all.h / it.h, MOST);
+  const { W, H } = frameOf(tall, o), lead = o.lead?.(tall), { px, gap } = saying(tall, o.played), rows = Math.max(0, ...bareOf(film, o)!.sayings(o.from, o.to).map(s => linesOf(s, tall, o.say, o.played, lead).length)), band = !rows ? 0 : lead ? lead.at[1] + (rows - 1) * lead.gap + lead.size * .7 : rows * gap + px * 1.1;
+  const t = o.title?.(tall), b = t?.block, over = o.played || lead ? band : 0, /* A phone has no room to give away at its sides. */ side = tall && o.played ? 12 : 36, foot = o.played || lead ? 0 : band, top = lead && rows ? band : b ? b.at[1] + (t!.rows.length - 1) * b.gap + b.size * .7 : over + 28, it = bareOf(film, o)!.extent(tall, o.from, o.to), whole = it.x === 0 && it.y === 0 && it.w === W && it.h === size(tall).H, up = whole && (!b || lead && rows) ? over : top, all: Place = whole ? { x: 0, y: up, w: W, h: H - foot - up } : { x: side, y: top, w: W - 2 * side, h: H - foot - top - 28 }, k = Math.min(all.w / it.w, all.h / it.h, MOST);
   return { band, whole, k, dx: all.x + all.w / 2 - (it.x + it.w / 2) * k, dy: all.y + all.h / 2 - (it.y + it.h / 2) * k };
 }
 
@@ -48,10 +49,13 @@ export function filled(film: Film, o: Around): Film {
     const it = o.title?.(tall); if (!it) return []; const { block: b, rows } = it;
     return [{ id: 'title', like: rows.join('\n'), place: { x: b.at[0], y: b.at[1] - b.size, w: Math.max(...rows.map(r => wide(r, b.size, b.letters))), h: (rows.length - 1) * b.gap + b.size * 1.3 }, art: rows.map((r, i) => T(b.at[0], b.at[1] + i * b.gap, esc(r), { f: b.letters.font, s: b.size, w: b.letters.weight, c: b.colour })).join('') }];
   };
-  /** The band stays when slides change, and only its words are others. */
+  /** What is behind the words stays when slides change, and only the words are others. */
   const foot = (t: number, tall: boolean, viewer?: Viewer): Bit[] => {
-    const { W, H } = frameOf(tall, o), { band } = at(tall), { px, gap } = saying(tall, o.played), rows = linesOf(bare.words(t, viewer), tall, o.say, o.played), y = o.played ? 0 : H - band, [ground, ink] = o.played ? ['raised', 'ink'] : ['ink', 'bg'];
-    return band ? [{ id: 'band', like: '', place: { x: 0, y, w: W, h: band }, art: rect(0, y, W, band, ground) }, { art: rows.map((r, i) => T(W / 2, y + band / 2 + (i - (rows.length - 1) / 2) * gap + px * .35, esc(r), { f: o.say.font, s: px, w: o.say.weight, a: 'middle', c: ink })).join('') }] : [];
+    const { W, H } = frameOf(tall, o), { band } = at(tall), { px, gap } = saying(tall, o.played), lead = o.lead?.(tall), rows = linesOf(bare.words(t, viewer), tall, o.say, o.played, lead), y = o.played ? 0 : H - band;
+    if (lead) return band ? [{ ...(o.title ? {} : { id: 'title', like: rows.join('\n'), place: { x: lead.at[0], y: lead.at[1] - lead.size, w: Math.max(0, ...rows.map(r => wide(r, lead.size, lead.letters))), h: Math.max(0, rows.length - 1) * lead.gap + lead.size * 1.3 } }), art: rows.map((r, i) => T(lead.at[0], lead.at[1] + i * lead.gap, esc(r), { f: lead.letters.font, s: lead.size, w: lead.letters.weight, c: lead.colour })).join('') }] : [];
+    // Only a drawing with a camera of its own reaches the words, so only there they need a ground.
+    const ground = o.played ? 'raised' : at(tall).whole ? 'bg' : undefined;
+    return band ? [...(ground ? [{ id: 'band', like: '', place: { x: 0, y, w: W, h: band }, art: rect(0, y, W, band, ground) }] : []), { art: rows.map((r, i) => T(W / 2, y + band / 2 + (i - (rows.length - 1) / 2) * gap + px * .35, esc(r), { f: o.say.font, s: px, w: o.say.weight, a: 'middle' })).join('') }] : [];
   };
   /** All that is on the slide. A background that would end before the slide does is drawn as large as the slide. */
   const bits = (t: number, tall: boolean, viewer?: Viewer): Bit[] => {
