@@ -25,8 +25,8 @@ export function between(from: string, to: string, how: Change, here: number, bac
   if (how === 'push') { const side = back ? 1 : -1; return all(`<g transform="translate(${f1(side * k * W)} 0)">${a.body}</g><g transform="translate(${f1(side * (k - 1) * W)} 0)">${b.body}</g>`); }
   const same = parts ? common(parts.from, parts.to) : new Map<Bit, Bit>(), moving = [...same].filter(([x, y]) => x.place && y.place);
   if (how === 'carry' && moving.length) {
-    const kept = new Set(same.values()), gone = 1 - ease(clamp(here * 2)), come = ease(clamp(here * 2 - 1)), rest = (on: number, art: string) => on <= 0 || !art ? '' : on >= 1 ? art : seen(on, art), move = (n: number, m: number) => n + (m - n) * k;
-    return all(rect(0, 0, W, H, 'bg') + parts!.from.filter(x => !kept.has(x)).map(x => rest(gone, x.art)).join('') + parts!.to.map(x => {
+    const kept = new Set(same.values()), behind = parts!.to.findIndex(x => !same.has(x)), still = behind < 0 ? [] : parts!.to.slice(0, behind).filter(x => x.id !== undefined && /^(ground|background|under)$/.test(x.id)), alone = moving.every(([x]) => still.includes(x)), gone = alone ? 1 - k : 1 - ease(clamp(here * 2)), come = alone ? k : ease(clamp(here * 2 - 1)), rest = (on: number, art: string) => on <= 0 || !art ? '' : on >= 1 ? art : seen(on, art), move = (n: number, m: number) => n + (m - n) * k;
+    const drawn = (x: Bit) => {
       const y = same.get(x); if (!y) return rest(come, x.art); const p = x.place, q = y.place; if (!p || !q) return x.art;
       // Of the two, the one that is more there, made as quiet as this moment asks.
       const was = y.on ?? 1, is = x.on ?? 1, loud = Math.max(was, is), [own, art] = was > is ? [q, y.art] : [p, x.art], on = loud ? move(was, is) / loud : 1;
@@ -38,7 +38,9 @@ export function between(from: string, to: string, how: Change, here: number, bac
         return `<g transform="${here(big)}">${big.art}</g>` + (near > 0 ? `<g transform="${here(little)}">${seen(near, little.art)}</g>` : '');
       }
       return `<g transform="translate(${f1(move(qx, px))} ${f1(move(qy, py))}) scale(${s}) translate(${f1(-ox)} ${f1(-oy)})">${on > .995 ? art : seen(on, art)}</g>`;
-    }).join(''));
+    };
+    // What lies behind both stays behind what leaves. If they have nothing else in common, one fades while the other comes, so that there is always something to look at.
+    return all(rect(0, 0, W, H, 'bg') + still.map(drawn).join('') + parts!.from.filter(x => !kept.has(x)).map(x => rest(gone, x.art)).join('') + parts!.to.filter(x => !still.includes(x)).map(drawn).join(''));
   }
   if (how === 'zoom') {
     // Into the part that both have, if there is one.

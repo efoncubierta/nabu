@@ -59,3 +59,18 @@ test('the lines of a very small part are thin for it, and those of the others as
     for (const s of [.05, .2, .4]) assert.ok(widths(s).every(w => +w > 0 && +w <= Math.max(.3, 4.5 * s)), `${kind} ${s}: ${widths(s)}`);
   }
 });
+
+test('what leaves goes little by little over a background that stays, and the screen is never empty on the way', () => {
+  const [style] = STYLES[0], { show } = decks(style, {}), of = (background?: string) => show(deck([{ layout: 'section', title: 'Before' }, { layout: 'section', title: 'After' }, { layout: 'title', title: 'Before', part: 'result', fill: true }, { layout: 'title', title: 'Last', part: 'result', fill: 'corner' }], background ? { background } : {})).slides.map(s => ({ svg: s.film.frame(s.film.end, false), bits: s.film.bits!(s.film.end, false) }));
+  const loud = (svg: string, word: string) => { const at = svg.indexOf(`>${word}<`); if (at < 0) return 0; const open = [...svg.slice(0, at).matchAll(/<g opacity="([\d.]+)">|<g[ >]|<\/g>/g)].reduce<string[]>((all, m) => { if (m[0] === '</g>') all.pop(); else all.push(m[1] ?? '1'); return all; }, []); return open.reduce((n, o) => n * Number(o), 1); };
+  for (const name of [undefined, Object.keys(style.backgrounds ?? {})[0]]) {
+    const all = of(name), go = (n: number, m: number, k: number) => between(all[n].svg, all[m].svg, 'carry', k, false, { from: all[n].bits, to: all[m].bits });
+    for (const [n, m, a, b] of [[0, 1, 'Before', 'After'], [2, 3, 'Before', 'Last']] as const) {
+      if (!name && m === 1) continue; // without anything in common it is a plain fade
+      const early = go(n, m, .15), over = early.slice(early.indexOf(`>${a}<`)); assert.ok(loud(early, a) > .3 && loud(early, a) < 1, `${name}: ${a} went at once: ${loud(early, a)}`); if (name) assert.ok(!over.includes(all[m].bits.find(x => x.id === 'background')!.art), 'the background is over what leaves');
+      if (m === 1) for (const k of [.4, .5, .6]) assert.ok(loud(go(n, m, k), a) + loud(go(n, m, k), b) > .8, `${name}: nothing is seen at ${k}`);
+    }
+    // The ground is behind too.
+    const early = go(2, 3, .15); assert.ok(early.lastIndexOf(all[3].bits.find(x => x.id === 'ground')!.art) < early.indexOf('>Before<'), 'the ground is over what leaves');
+  }
+});
