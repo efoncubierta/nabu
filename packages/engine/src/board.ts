@@ -128,8 +128,19 @@ export interface Board {
   /** Drawn in this order. */
   items: Item[];
   steps: BoardStep[];
-  /** Where axes, spaces, photos, equations, figures and the parts on the page go in the portrait version. Only a figure finds its own place there. */
-  tall?: Record<string, { at?: At; size?: At | number; /** Moves its label there, instead of the nudge of the wide version. */ nudge?: At }>;
+  /**
+   * Where axes, spaces, photos, equations, figures and the parts on the page go in the portrait version. Only a figure finds its own place there.
+   * What stands on axes keeps its place on them, unless it says another here, with `on`.
+   */
+  tall?: Record<string, Upright>;
+}
+/** The place of something in the portrait version. What is left out is as in the wide one. */
+export interface Upright {
+  /** For what stands on axes: the same axes again. Then the rest is in their units, and can use the values. Without it, what stands on axes keeps its place on them. */ on?: string;
+  /** In pixels, or with `on` two sums in the units of the axes. */ at?: [Num, Num]; size?: At | number;
+  /** Where a line or a vector on axes starts and ends, or where an area does. */ from?: [Num, Num] | Num; to?: [Num, Num] | Num;
+  /** The other edges of an area on axes. */ y?: Num; base?: Num;
+  /** Moves its label there, instead of the nudge of the wide version. */ nudge?: At;
 }
 
 type Plan = { /** When each step has settled. */ still: number[]; end: number; beats: { from: number; rest: number; name?: string; say: string[] }[]; on: Record<string, Track>; dim: Record<string, Track>; values: Record<string, Track>; writes: { id: string; t: number; to: Maths }[]; motions: { id: string; t: number; motion?: Motion }[] };
@@ -151,11 +162,18 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
   const viewOf = (s: Plain) => style.views[s.view ?? Object.keys(style.views)[0]];
 
   /** Boards with their figures as items, wide and tall. Everything below draws and checks those. */
+  /** What of its place each kind can have again when tall. The rest of a board is the same in both. */
+  const AGAIN: Partial<Record<Item['kind'], (keyof Upright)[]>> = { part: ['at', 'size'], dot: ['at', 'size'], equation: ['at'], line: ['from', 'to'], vector: ['from', 'to'], area: ['from', 'to', 'y', 'base'] };
+  const upright = (tall: boolean, u: Unfolded): Unfolded => {
+    if (!tall) return u; let some = false; const on = new Set(u.board.items.filter(i => i.kind === 'axes').map(i => i.id));
+    const items = u.board.items.map(i => { const own = u.board.tall[i.id], again = own && 'on' in i && own.on === i.on && on.has(i.on!) ? (AGAIN[i.kind] ?? []).filter(k => own[k] !== undefined) : []; if (!again.length) return i; some = true; return { ...i, ...Object.fromEntries(again.map(k => [k, own[k]])) } as typeof i; });
+    return some ? { ...u, board: { ...u.board, items } } : u;
+  };
   const opened = new WeakMap<Board, [Unfolded?, Unfolded?]>(), speaking = new WeakSet<Plain>();
-  const open = (s: Board, tall = false): Unfolded => { const both = opened.get(s) ?? []; opened.set(s, both); const u = both[+tall] ??= unfold(s, { tall, role: Object.values(style.parts)[0][1], roles: Object.values(style.parts).map(p => p[1]), nature: style.nature, lang: style.lang, parts: style.parts, figures: style.figures, elsewhere: style.elsewhere }); if (u.told.length || u.wrong.length) speaking.add(u.board); return u; };
+  const open = (s: Board, tall = false): Unfolded => { const both = opened.get(s) ?? []; opened.set(s, both); const u = both[+tall] ??= upright(tall, unfold(s, { tall, role: Object.values(style.parts)[0][1], roles: Object.values(style.parts).map(p => p[1]), nature: style.nature, lang: style.lang, parts: style.parts, figures: style.figures, elsewhere: style.elsewhere })); if (u.told.length || u.wrong.length) speaking.add(u.board); return u; };
   const made = (s: Board, tall = false): Plain => { const u = open(s, tall); if (u.wrong.length) throw new Error(`Scene ${s.id}: ${mistakes(s).join('; ')}`); return u.board; };
   /** What can't be drawn. The figures say what is wrong with them, and the rest is checked without them. */
-  const mistakes = (s: Board): string[] => { const u = open(s); return [...validate(u.board), ...u.wrong]; };
+  const mistakes = (s: Board): string[] => { const u = open(s), wide = validate(u.board), t = u.board.tall && Object.values(u.board.tall).some(x => x.on !== undefined) ? validate(open(s, true).board) : []; return [...wide, ...t.filter(x => !wide.includes(x)).map(x => `in the tall version ${x}`), ...u.wrong]; };
   /** What is said to whoever can't see it, at a moment, about the wide version or the tall one: what the author wrote, and then every figure on screen. */
   const heardOf = (s: Board, st: State, tall = false): string => { const all = open(s, tall).told.filter(f => st.on[f.with] > 0).map(f => f.says(st.raw, st.on)), own = s.alt?.trim() ?? ''; return !all.length ? s.alt ?? '' : [...(own ? [/[.!?…]$/.test(own) ? own : `${own}.`] : []), ...all].join(' '); };
 
@@ -215,6 +233,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       }
       if ((i.kind === 'axes' || i.kind === 'space' || i.kind === 'photo' || i.kind === 'equation' && i.on === undefined) && !s.tall[i.id]) out.push(`${i.id} has no place in the tall version`);
     }
+    for (const [id, own] of Object.entries(s.tall ?? {})) if (own.on !== undefined) { const i = ids.get(id), was = i && 'on' in i ? i.on : undefined; if (was !== own.on || ids.get(own.on)?.kind !== 'axes') out.push(`${id} says on ${own.on} when tall, and has to stand on the same axes in both versions`); }
     for (const [v, d] of Object.entries(s.dials ?? {})) {
       const who = `the slider for ${v}`;
       if (!values.has(v)) out.push(`${who} moves nothing: ${v} has no value`);

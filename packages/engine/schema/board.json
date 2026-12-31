@@ -398,67 +398,9 @@
     },
     "tall": {
      "additionalProperties": {
-      "additionalProperties": false,
-      "properties": {
-       "at": {
-        "description": "Across and down, in pixels.",
-        "items": [
-         {
-          "title": "x",
-          "type": "number"
-         },
-         {
-          "title": "y",
-          "type": "number"
-         }
-        ],
-        "maxItems": 2,
-        "minItems": 2,
-        "type": "array"
-       },
-       "nudge": {
-        "description": "Across and down, in pixels.",
-        "items": [
-         {
-          "title": "x",
-          "type": "number"
-         },
-         {
-          "title": "y",
-          "type": "number"
-         }
-        ],
-        "maxItems": 2,
-        "minItems": 2,
-        "type": "array"
-       },
-       "size": {
-        "anyOf": [
-         {
-          "description": "Across and down, in pixels.",
-          "items": [
-           {
-            "title": "x",
-            "type": "number"
-           },
-           {
-            "title": "y",
-            "type": "number"
-           }
-          ],
-          "maxItems": 2,
-          "minItems": 2,
-          "type": "array"
-         },
-         {
-          "type": "number"
-         }
-        ]
-       }
-      },
-      "type": "object"
+      "$ref": "#/definitions/Upright"
      },
-     "description": "Where axes, spaces, photos, equations, figures and the parts on the page go in the portrait version. Only a figure finds its own place there.",
+     "description": "Where axes, spaces, photos, equations, figures and the parts on the page go in the portrait version. Only a figure finds its own place there. What stands on axes keeps its place on them, unless it says another here, with `on`.",
      "type": "object"
     },
     "values": {
@@ -1723,6 +1665,103 @@
     "role",
     "z"
    ],
+   "type": "object"
+  },
+  "Upright": {
+   "additionalProperties": false,
+   "description": "The place of something in the portrait version. What is left out is as in the wide one.",
+   "properties": {
+    "at": {
+     "description": "In pixels, or with `on` two sums in the units of the axes.",
+     "items": {
+      "$ref": "#/definitions/Num"
+     },
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "base": {
+     "$ref": "#/definitions/Num"
+    },
+    "from": {
+     "anyOf": [
+      {
+       "items": {
+        "$ref": "#/definitions/Num"
+       },
+       "maxItems": 2,
+       "minItems": 2,
+       "type": "array"
+      },
+      {
+       "$ref": "#/definitions/Num"
+      }
+     ],
+     "description": "Where a line or a vector on axes starts and ends, or where an area does."
+    },
+    "nudge": {
+     "description": "Moves its label there, instead of the nudge of the wide version.",
+     "items": [
+      {
+       "title": "x",
+       "type": "number"
+      },
+      {
+       "title": "y",
+       "type": "number"
+      }
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "type": "array"
+    },
+    "on": {
+     "description": "For what stands on axes: the same axes again. Then the rest is in their units, and can use the values. Without it, what stands on axes keeps its place on them.",
+     "type": "string"
+    },
+    "size": {
+     "anyOf": [
+      {
+       "description": "Across and down, in pixels.",
+       "items": [
+        {
+         "title": "x",
+         "type": "number"
+        },
+        {
+         "title": "y",
+         "type": "number"
+        }
+       ],
+       "maxItems": 2,
+       "minItems": 2,
+       "type": "array"
+      },
+      {
+       "type": "number"
+      }
+     ]
+    },
+    "to": {
+     "anyOf": [
+      {
+       "items": {
+        "$ref": "#/definitions/Num"
+       },
+       "maxItems": 2,
+       "minItems": 2,
+       "type": "array"
+      },
+      {
+       "$ref": "#/definitions/Num"
+      }
+     ]
+    },
+    "y": {
+     "$ref": "#/definitions/Num",
+     "description": "The other edges of an area on axes."
+    }
+   },
    "type": "object"
   },
   "Values": {

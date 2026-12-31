@@ -5,7 +5,7 @@
 ## Built
 
 - **The engine**: scenes, maths boards, 3D, slides, video; wide and tall, light and dark; a checker, and places found automatically.
-- **Videos that are heard**: a sound for each step, which then lasts as long, and what moves goes with the words. [Why and how](decisions/0033-a-video-that-is-heard.md). In every video the drawing [fills the frame](decisions/0034-a-video-fills-its-frame.md), with its words above it.
+- **Videos that are heard**: a sound for each step, which then lasts as long, and what moves goes with the words. [Why and how](decisions/0033-a-video-that-is-heard.md). In every video the drawing [fills the frame](decisions/0034-a-video-fills-its-frame.md), with its words above it. And a board can be [arranged anew when tall](decisions/0035-a-drawing-of-its-own-when-tall.md), so that it fills a phone.
 - **Motions**: a step of a scene or a board, and a slide, can have things fade, slide, grow or be drawn, and each style does it in its own way. [Why](decisions/0018-motions.md), and [how boards and slides do it](decisions/0020-motions-on-boards-and-slides.md).
 - **One API**, with a command and an MCP server on top. A request can bring everything it needs, so nothing has to be saved.
 - **Workspaces**: projects and kits with their versions, in SQLite or PostgreSQL. Each one is a closed room, and all of them can be turned off. [How](runbooks/run-a-server.md#for-a-program-around-nabu).
