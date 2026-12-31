@@ -35,3 +35,11 @@
 - **A plate that comes or goes moves no other.** The places are for the most there can be, so few groups are not in the middle while a slider can bring more: they would go half a place aside at each step, under the finger. Where their number stays, the last row is in the middle.
 - **What is written goes with what is there now**, under it and in its middle. Only words move for that.
 - **Up to 100 things**, which can still be counted in rows of ten.
+
+**Sizes and colours, looked at again** on 31 December 2026.
+
+- **A figure without a place is up to 1080 wide**, and not 900. Other drawings use about 1040 of the 1280, and one beside them looked small.
+- **Numbers are for the back of a room.** On a page of their own those of a number line are about 47 pixels high, and not 29, and those of a clock and a thermometer grew too. Which numbers are written is settled as before, with the smallest letters that can be read. Then they grow as far as their neighbours leave room, so larger letters never mean fewer numbers.
+- **What is written on a jump stays inside it.** On a narrow page many jumps of 1 with their size don't fit, and the checker says so, as it did.
+- **A kit can name the colours of its figures**, with `first` and `second` in its `nature`. Before, `role` was the only way, and it also paints what is warm by nature, such as the light of a bulb: that stays so for one figure, because its author asks for it. Of several kits, the first that says so decides.
+- **A line has 3 to 1 with the page, in any colour**, as [WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) asks. If the colour of its role is too pale, it goes as far as needed towards the shade that the role has for words, which always has 4.5. To refuse the colour was the other way, but a pale yellow is right for an area, and whoever makes a kit would have to choose again for a line they never thought of. Areas and dots keep the colour, because they have an outline.

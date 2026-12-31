@@ -1,4 +1,9 @@
 export type Theme = 'light' | 'dark';
+const parts = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+/** A colour on the way from one to another. */
+export const mix = (a: string, b: string, k: number): string => { const [x, y] = [parts(a), parts(b)]; return '#' + x.map((n, i) => Math.round(n + (y[i] - n) * k).toString(16).padStart(2, '0')).join(''); };
+/** What a line needs to show on the page, as WCAG 1.4.11 says. */
+const SHOWS = 3;
 type Token = { name: string; value: string; usage?: string };
 type ColourToken = { name: string; value: Record<Theme, string>; usage?: string };
 
@@ -15,13 +20,15 @@ export function tokens(source: string) {
     if (!token) throw new Error(`No colour token called ${name}`);
     return token.value[theme];
   };
+  /** A role for lines: its own colour, or as little as it takes of the way to its colour for words, until it shows on the page. */
+  const line = (role: string, theme: Theme): string => { const [fill, text] = [colour(role, theme), colour(`${role}-text`, theme)]; for (let k = 0; k < 1; k += .05) { const x = mix(fill, text, k); if (['bg', 'raised'].every(g => contrast(x, colour(g, theme)) >= SHOWS)) return x; } return text; };
   /** The tokens as CSS custom properties. The first theme is also the default. */
   const css = (): string => {
-    const block = (t: Theme, i: number) => `${i ? '' : ':root, '}[data-theme="${t}"] {\n${colours.map(c => `  --${c.name}: ${c.value[t]};`).join('\n')}\n}`;
+    const block = (t: Theme, i: number) => `${i ? '' : ':root, '}[data-theme="${t}"] {\n${colours.map(c => `  --${c.name}: ${c.value[t]};`).join('\n')}\n${roles.map(r => `  --line_${r}: ${line(r, t)};`).join('\n')}\n}`;
     const rest = [...constants.map(t => `  --${t.name}: ${t.value};`), ...Object.entries(families).map(([k, v]) => `  --font-${k}: ${v};`)];
     return `/* Generated from tokens.json. Do not edit. */\n${themes.map(block).join('\n')}\n:root {\n${rest.join('\n')}\n}\n`;
   };
-  return { source, themes, colours, families, constants, roles, colour, css };
+  return { source, themes, colours, families, constants, roles, colour, line, css };
 }
 
 export function luminance(hex: string): number {

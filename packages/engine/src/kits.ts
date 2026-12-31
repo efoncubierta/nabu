@@ -2,8 +2,8 @@ import { type P, f1, v } from './draw.ts';
 import type { FigureSet } from './figures/figure.ts';
 import type { Values } from './maths.ts';
 import type { Problem } from './problems.ts';
-import type { Art, Style, View } from './style.ts';
-import { type Theme, contrast, luminance, tokens } from './tokens.ts';
+import type { Art, Nature, Style, View } from './style.ts';
+import { type Theme, contrast, luminance, mix, tokens } from './tokens.ts';
 import { type Translation, langOf, speak } from './words.ts';
 
 /**
@@ -100,6 +100,8 @@ export interface OwnKit {
   sections?: Record<string, Section>;
   /** Colours by role: new ones, or other values for the ones of the style. */
   colours?: Record<string, OwnColour>;
+  /** Which colours are for what in figures and other drawings that choose none. first is the one they are drawn with, and second goes with it, such as the long hand of a clock. warm, cool and hot are light, water and what is red with heat. What is left out stays as the style has it. */
+  nature?: Nature;
   /** Parts by id. One with the id of a part of the style takes its place. */
   parts?: Record<string, OwnPart>;
   /** Backgrounds by id, for any view. One with the id of a background of the style takes its place. */
@@ -207,7 +209,7 @@ function papered(view: View, own: Record<string, OwnBackground>): View {
  */
 export function join(kits: OwnKit[]): OwnKit | undefined {
   if (kits.length < 2) return kits[0];
-  const out = { id: kits.map(k => k.id).join('-'), title: kits.map(k => k.title).join(', '), about: kits.map(k => k.about).join(' '), base: kits[0].base, lang: kits[0].lang, sections: {} as Record<string, Section>, colours: {} as Record<string, OwnColour>, parts: {} as Record<string, OwnPart>, backgrounds: {} as Record<string, OwnBackground>, words: {} as Record<string, Translation> } satisfies OwnKit;
+  const out = { id: kits.map(k => k.id).join('-'), title: kits.map(k => k.title).join(', '), about: kits.map(k => k.about).join(' '), base: kits[0].base, lang: kits[0].lang, sections: {} as Record<string, Section>, colours: {} as Record<string, OwnColour>, parts: {} as Record<string, OwnPart>, backgrounds: {} as Record<string, OwnBackground>, words: {} as Record<string, Translation>, nature: undefined as Nature | undefined } satisfies OwnKit;
   const langs = [...new Set(kits.flatMap(k => Object.keys(k.words ?? {})))];
   for (const k of kits) {
     const names = (all: object, taken: object) => { const to = new Map<string, string>(); for (const id of Object.keys(all)) { let name = id; while (Object.hasOwn(taken, name) || [...to.values()].includes(name)) name = `${k.id}-${name}`; to.set(id, name); } return (id: string) => to.get(id) ?? id; };
@@ -215,6 +217,7 @@ export function join(kits: OwnKit[]): OwnKit | undefined {
     const part = names(k.parts ?? {}, out.parts), role = names(k.colours ?? {}, out.colours), section = names(mine, out.sections), back = names(k.backgrounds ?? {}, out.backgrounds), to = <A, B>(all: Record<string, A> | undefined, name: (id: string) => string, f: (x: A) => B) => Object.fromEntries(Object.entries(all ?? {}).map(([id, x]) => [name(id), f(x)]));
     const filled = (s: Shape): Shape => 'fill' in s && s.fill ? { ...s, fill: role(s.fill) } : s;
     Object.assign(out.sections, to(mine, section, s => s));
+    if (k.nature) out.nature = { ...Object.fromEntries(Object.entries(k.nature).map(([what, r]) => [what, role(r)])), ...out.nature };
     Object.assign(out.colours, to(k.colours, role, c => ({ ...c, section: section(c.section ?? k.id) })));
     Object.assign(out.parts, to(k.parts, part, p => ({ ...p, role: role(p.role), section: section(p.section ?? k.id), shapes: p.shapes.map(filled), ...p.blocks && { blocks: p.blocks.map(b => ({ ...b, role: role(b.role) })) } })));
     Object.assign(out.backgrounds, to(k.backgrounds, back, b => ({ ...b, ...b.fill && { fill: role(b.fill) }, ...b.tile && { tile: { ...b.tile, shapes: b.tile.shapes.map(filled) } } })));
@@ -231,9 +234,10 @@ const filling = (shapes: Shape[] = []) => shapes.map(s => 'fill' in s ? s.fill :
 /** Every colour that is in a part of a kit, and in a background. */
 const inParts = (kit: OwnKit) => named(Object.values(kit.parts ?? {}).flatMap(p => [p.role, ...filling(p.shapes), ...(p.blocks ?? []).map(b => b.role)]));
 const inPaper = (kit: OwnKit) => named(Object.values(kit.backgrounds ?? {}).flatMap(b => [b.fill, ...filling(b.tile?.shapes)]));
+const inNature = (kit: OwnKit) => named(Object.values(kit.nature ?? {}));
 /** The colours that a kit takes from its style and this one hasn't got. source has the tokens of the style. */
 export function misfit(kit: OwnKit, source: string): string[] {
-  const has = new Set([...tokens(source).roles, ...Object.keys(kit.colours ?? {}), 'page', 'ink']); return [...new Set([...inParts(kit), ...inPaper(kit)])].filter(r => !has.has(r));
+  const has = new Set([...tokens(source).roles, ...Object.keys(kit.colours ?? {}), 'page', 'ink']); return [...new Set([...inParts(kit), ...inPaper(kit), ...inNature(kit)])].filter(r => !has.has(r));
 }
 
 /** Gets a style ready: in a language, with the parts of a kit if there is one, and with the figures of any sets. words are the style's own translations, and elsewhere says which figures are in sets that are not here. The result puts it back. */
@@ -245,13 +249,14 @@ export function dress(style: Style, { kit, words, lang = kit?.lang ?? 'en', figu
     style.figures = all; style.elsewhere = elsewhere; undo.push(() => { Object.assign(style, was); });
   }
   if (kit) {
-    const parts = kit.parts ?? {}, was = { data: style.data, parts: style.parts, levels: style.levels, roles: style.roles, views: style.views }, each = <A>(of: (p: OwnPart) => A) => Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, of(p)]));
+    const parts = kit.parts ?? {}, was = { data: style.data, parts: style.parts, levels: style.levels, roles: style.roles, views: style.views, nature: style.nature }, each = <A>(of: (p: OwnPart) => A) => Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, of(p)]));
     if (!style.own) throw new Error('this style can only draw its own parts');
     const forget = style.own(each(p => art(p)));
     style.data = { ...style.data, ...parts };
     style.parts = { ...style.parts, ...each(p => [p.name, p.role, p.use] as [string, string, string]) };
     if (style.levels) style.levels = { ...style.levels, ...each(p => LEVELS[p.level ?? 'ground']) };
     style.roles = [...style.roles ?? [], ...Object.keys(kit.colours ?? {})];
+    if (kit.nature) style.nature = { ...style.nature, ...kit.nature };
     if (kit.backgrounds) style.views = Object.fromEntries(Object.entries(style.views).map(([id, view]) => [id, papered(view, kit.backgrounds!)]));
     undo.push(() => { forget(); Object.assign(style, was); }, speak(style, lang, kit.words));
   }
@@ -265,7 +270,6 @@ export function told(kit: OwnKit, lang = kit.lang ?? 'en'): { title: string; abo
 
 /* ---------- colours ---------- */
 const parts = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-const mix = (a: string, b: string, k: number) => { const [x, y] = [parts(a), parts(b)]; return '#' + x.map((n, i) => Math.round(n + (y[i] - n) * k).toString(16).padStart(2, '0')).join(''); };
 /** How different two colours look. About 0.02 can just be seen side by side, and under ALIKE a viewer mixes them up. */
 const ALIKE = .05;
 function apart(a: string, b: string): number {
@@ -325,6 +329,8 @@ export function kitProblems(kit: OwnKit, style: Style, source: string): Problem[
     const wrong = (['light', 'dark'] as const).filter(t => c[t] !== undefined && !HEX.test(c[t]!)); for (const t of wrong) say('meaning', `${path}/${t}`, `${path}/${t} should be a colour such as #5aa6e6, not "${c[t]}"`);
     if (!wrong.length) roles.add(role);
   }
+  for (const [what, r] of Object.entries(kit.nature ?? {})) if (!roles.has(r)) say('meaning', `/nature/${what}`, `there is no colour role called ${r}. There is: ${[...roles].join(', ')}`);
+  if (kit.nature?.first && kit.nature.first === kit.nature.second) say('meaning', '/nature/second', `first and second are both ${kit.nature.first}, and they are there to tell two things apart`);
   const sections = kit.sections ?? {}, inSection = (path: string, s?: string) => { if (s !== undefined && !Object.hasOwn(sections, s)) say('meaning', `${path}/section`, `there is no section called ${s}. ${Object.keys(sections).length ? `There is: ${Object.keys(sections).join(', ')}` : 'This kit has none'}`); };
   for (const [id, s] of Object.entries(sections)) { if (!NAME.test(id)) say('meaning', `/sections/${id}`, `a section can't be called ${id}: use small letters, numbers and dashes, and start with a letter`); words(`/sections/${id}/title`, s.title, 40); words(`/sections/${id}/about`, s.about, 200); }
   for (const [role, c] of colours) inSection(`/colours/${role}`, c.section);

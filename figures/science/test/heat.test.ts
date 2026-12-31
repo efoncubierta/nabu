@@ -62,7 +62,7 @@ test('what makes no sense is refused, and it says what to change', () => {
 test('it says itself in six languages', () => sixTongues([board({ temperature: 24 }), board({ temperature: 21 }), board(two(1, 80, 2, 20)), board(two(1, 30, 2, 30))]));
 
 test('a thermometer that shares the page writes fewer numbers, and says itself by those', () => {
-  const one = board({ temperature: 30, from: 0, to: 100, write: true }), s = { ...one, id: 'shared', items: [one.items[0], { ...one.items[0], id: 'g' }] }; sound(s); sound({ ...one, items: [{ ...one.items[0], size: 200 }] });
+  const one = board({ temperature: 30, from: 0, to: 60, write: true }), s = { ...one, id: 'shared', items: [one.items[0], { ...one.items[0], id: 'g' }] }; sound(s); sound({ ...one, items: [{ ...one.items[0], size: 200 }] });
   const says = (tall: boolean) => live(s, {}, tall).match(/aria-label="([^"]*)"/)![1];
   assert.match(says(false), /at 30\b/); assert.match(says(true), /above 20\b/, 'where 30 is not written');
 });
@@ -77,4 +77,8 @@ test('the liquid is the red of the style, and the bodies are not', () => {
     const still = (more = {}) => k.sceneStill({ id: `red ${JSON.stringify([w, more])}`, items: [{ id: 'f', kind: 'figure', figure: 'heat', with: w, ...more }], steps: [{ name: 'One', say: ['Look.'] }] }), red = `var(--${style.nature.hot}-text)`;
     assert.ok(still().includes(red)); if ('bodies' in w) assert.ok(still().includes(`var(--${style.nature.warm})`)); assert.ok(!still({ role: style.nature.cool }).includes(red), 'an author can give it another one');
   }
+});
+
+test('the numbers of a thermometer can be read from the back of a room', () => {
+  for (const w of [{ temperature: 20 }, { temperature: 72, unit: 'F' }, { temperature: 20, unit: 'both' }]) { const s: any = { id: `letters ${JSON.stringify(w)}`, items: [{ id: 'f', kind: 'figure', figure: 'heat', with: w }], steps: [{ name: 'One', say: ['Look.'] }] }, sizes = [...live(s).matchAll(/font-size="([\d.]+)"/g)].map(m => +m[1]).filter(n => n < 46); assert.ok(Math.min(...sizes, 99) >= 38, `${JSON.stringify(w)} ${sizes}`); }
 });

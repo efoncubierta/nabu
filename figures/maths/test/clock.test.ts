@@ -88,7 +88,7 @@ test('a step turns the hands without a jump, and shows the time later', () => {
 });
 
 test('the hands have two colours, so that both can be seen at 12', () => {
-  const drawn = (s: object, k: any) => [...new Set([...live(s, {}, false, k).matchAll(/var\(--(main|choice|heat|water|done)\)/g)].map(m => m[1]))].sort();
+  const drawn = (s: object, k: any) => [...new Set([...live(s, {}, false, k).matchAll(/var\(--(?:line_)?(main|choice|heat|water|done)\)/g)].map(m => m[1]))].sort();
   assert.deepEqual([drawn(board({ time: '12:00' }), kit), drawn(board({ time: '12:00' }), pencil)], [['choice', 'main'], ['heat', 'water']]);
   assert.deepEqual(drawn(board({ time: '12:00', colours: { long: 'main' } }), kit), ['main']); assert.deepEqual(drawn(board({ time: '12:00' }, { role: 'choice' }), kit), ['choice', 'main'], 'the other one, if the clock has the second');
 });

@@ -31,9 +31,11 @@ export const fahrenheit = (celsius: number): number => celsius * 9 / 5 + 32;
 const ends = (w: HeatValues): [number, number] => { const f = w.unit === 'F', usual = w.bodies ? f ? [30, 210] : [0, 100] : f ? [10, 120] : [-10, 50]; return [w.from ?? usual[0], w.to ?? usual[1]]; };
 const STEPS = [1, 2, 5, 10, 20, 25, 50, 100];
 /** Where the numbers go, and the small marks between them: few enough to read, and a whole number of them from one number to the next. */
-export function marks(from: number, to: number, px = Infinity): { each: number; small: number } { const each = STEPS.find(s => (to - from) / s <= Math.min(11, px / 30)) ?? 200; return { each, small: STEPS.find(s => each % s === 0 && (to - from) / s <= Math.min(40, px / 7)) ?? each }; }
+export function marks(from: number, to: number, px = Infinity): { each: number; small: number } { const each = STEPS.find(s => (to - from) / s <= Math.min(11, px / 46)) ?? 200; return { each, small: STEPS.find(s => each % s === 0 && (to - from) / s <= Math.min(40, px / 7)) ?? each }; }
 const multiples = (from: number, to: number, step: number) => { const a = Math.ceil(from / step - 1e-9), b = Math.floor(to / step + 1e-9); return Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => (a + i) * step); };
 
+/** The letters of a scale, where its height is .8. They are as large as leaves some room between one number and the next. */
+const scaled = (from: number, to: number, each: number) => Math.min(.1, .72 * .8 * each / (to - from));
 const TUBE = .045, BULB = .08;
 /** A thermometer that stands on a point. level is where the liquid ends, up from there. */
 function tube(id: string, p: ReturnType<typeof pen>, [x, y]: [Num, number], high: number, level: Num, colour: string, title?: { name: string; about: string }): Piece[] {
@@ -45,24 +47,24 @@ function tube(id: string, p: ReturnType<typeof pen>, [x, y]: [Num, number], high
 }
 
 /** How wide and high a thermometer is, how many pixels its scale is long, how far out its numbers go, and how far up its unit. So it has fewer numbers where another figure shares the page, and says itself by those. */
-function sizeOf(w: HeatValues, room: Room): { wide: number; high: number; px: number; out: number; up: number } {
+function sizeOf(w: HeatValues, room: Room): { wide: number; high: number; px: number; size: number; out: number; up: number } {
   const two = w.unit === 'both', wide = (two ? .61 : .42) + (w.write ? .42 : two ? 0 : .1), high = 1.17, unit = room.given ? room.w / wide : Math.min(room.w / wide, room.h / high);
   // Letters don't get smaller than 26 pixels, so on a small one the numbers go further out, to keep off the marks.
-  const longest = Math.max(...ends(w).flatMap(n => [n, ...(two ? [fahrenheit(n)] : [])]).map(n => String(Math.round(n)).length)), out = Math.max(0, .125 + longest * .3 * Math.max(.058, 26 / unit) - .175), up = Math.max(.09, 32 / unit);
-  return { wide: wide + (two ? 4 : 2) * out, high: high + up - .09, px: .8 * unit, out, up };
+  const px = .8 * unit, size = Math.min(...[ends(w), ...(two ? [ends(w).map(fahrenheit)] : [])].map(([a, b]) => scaled(a, b, marks(a, b, px).each))), longest = Math.max(...ends(w).flatMap(n => [n, ...(two ? [fahrenheit(n)] : [])]).map(n => String(Math.round(n)).length)), out = Math.max(0, .125 + longest * .3 * Math.max(size, 26 / unit) - .175), up = Math.max(.09, 32 / unit, 1.25 * size);
+  return { wide: wide + (two ? 4 : 2) * out, high: high + up - .09, px, size, out, up };
 }
 
 function drawOne(w: HeatValues, tools: Tools) {
-  const { of, hot } = tools, p = pen(tools), t = WORDS[tools.lang], [from, to] = ends(w), { wide, high: tall, px, out, up } = sizeOf(w, tools.room), { each, small } = marks(from, to, px), two = w.unit === 'both', beside = !!w.write, items: Piece[] = [];
+  const { of, hot } = tools, p = pen(tools), t = WORDS[tools.lang], [from, to] = ends(w), { wide, high: tall, px, size: letters, out, up } = sizeOf(w, tools.room), { each, small } = marks(from, to, px), two = w.unit === 'both', beside = !!w.write, items: Piece[] = [];
   const x = (two ? .35 : .32) + 2 * out, y = .09, low = y + .14, high = .8, at = (n: number) => low + (n - from) / (to - from) * high, level = q`${low - y} + (${of('temperature')} - ${from}) / ${to - from} * ${high}`;
   items.push(...tube('tube', p, [x, y], low - y + high + .03, level, hot, { name: t.liquid, about: t.tells }));
   const scale = (id: string, side: number, all: number[], few: number[], where: (n: number) => number) => {
     for (const [i, n] of all.entries()) items.push(p.line(`${id}.mark${i + 1}`, [x + side * (TUBE + .012), where(n)], [x + side * (TUBE + (few.includes(n) ? .055 : .03)), where(n)]));
-    for (const [i, n] of few.entries()) items.push(p.words(`${id}.number${i + 1}`, [x + side * (.175 + out), where(n)], .058, { value: n }));
+    for (const [i, n] of few.entries()) items.push(p.words(`${id}.number${i + 1}`, [x + side * (.175 + out), where(n)], letters, { value: n }));
   };
   scale('scale', -1, multiples(from, to, small), multiples(from, to, each), at);
-  items.push(p.words('scale.unit', [x - .175 - out, low + high + up], .062, w.unit === 'F' ? '°F' : '°C'));
-  if (two) { const [a, b] = [fahrenheit(from), fahrenheit(to)], m = marks(a, b, px), back = (n: number) => at((n - 32) * 5 / 9); scale('other', 1, multiples(a, b, m.small), multiples(a, b, m.each), back); items.push(p.words('other.unit', [x + .175 + out, low + high + up], .062, '°F')); }
+  items.push(p.words('scale.unit', [x - .175 - out, low + high + up], letters, w.unit === 'F' ? '°F' : '°C'));
+  if (two) { const [a, b] = [fahrenheit(from), fahrenheit(to)], m = marks(a, b, px), back = (n: number) => at((n - 32) * 5 / 9); scale('other', 1, multiples(a, b, m.small), multiples(a, b, m.each), back); items.push(p.words('other.unit', [x + .175 + out, low + high + up], letters, '°F')); }
   const right = x + (two ? .26 + 2 * out : .1), top: Num = q`${y} + ${level}`;
   if (beside) items.push(...p.number('value', [right + .2, top], .11, of('temperature'), 1, w.unit === 'F' ? ' °F' : ' °C', { when: q`1 - ${of('ask')}` }), p.words('ask', [right + .2, top], .13, '?', { when: of('ask') }));
   items.push(p.line('handle', [x, top], [x, top], { when: 0 }));

@@ -20,13 +20,13 @@ const DAY = 1440, MOST = 6;
 /** How many clocks there is room for, by how many rings of numbers each has besides the first. */
 const ROOM = [MOST, 3, 1];
 /** Letters of the numbers, of the hours from 13 and of the minutes, where the rim is 1 from the middle. */
-const SIZE = { numbers: .19, after: .115, minutes: .1 }, BELOW = .38, GAP = .12;
+const SIZE = { numbers: .21, after: .13, minutes: .11 }, BELOW = .38, GAP = .12;
 /** Where all of it goes, from the middle. Letters can't get smaller than they can be read, so on a small clock they take more of it, and the hands stop before them. */
 function faceOf(w: ClockValues, n: number, room: Room) {
   let out = w.minutes ? .26 : 0, at = { cols: 1, unit: 0 };
   // The minutes outside make the clock smaller, which makes them larger.
   for (let k = 0; k < 6; k++) { at = columns(n, [2 + 2 * out, 2 + 2 * out + (w.write ? BELOW : 0)], GAP, room); if (w.minutes) out = .06 + 1.35 * letters(SIZE.minutes, at.unit); }
-  const day = w.hours === 24, size = { numbers: letters(day ? .16 : SIZE.numbers, at.unit), after: letters(SIZE.after, at.unit), minutes: letters(SIZE.minutes, at.unit) }, numbers = .905 - .66 * size.numbers, after = numbers - .75 * (size.numbers + size.after), long = (day ? after - .78 * size.after : numbers - .72 * size.numbers) - .02;
+  const day = w.hours === 24, size = { numbers: letters(day ? .175 : SIZE.numbers, at.unit), after: letters(SIZE.after, at.unit), minutes: letters(SIZE.minutes, at.unit) }, numbers = .905 - .66 * size.numbers, after = numbers - .75 * (size.numbers + size.after), long = (day ? after - .78 * size.after : numbers - .72 * size.numbers) - .02;
   return { cols: at.cols, half: 1 + out, size, numbers, after, minutes: 1.03 + .7 * size.minutes, long, short: .6 * long };
 }
 

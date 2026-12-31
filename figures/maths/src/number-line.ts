@@ -31,6 +31,8 @@ export interface NumberLineItem extends FigureBase { /** A line with numbers, an
 const MARKS = 100, POINTS = 6, ROWS = 4, TIMES = 20;
 /** How long the line is, the room at its ends, and the letters, in units. */
 const LONG = 10, SIDE = .55, SIZE = .36;
+/** The letters where there is room: about 50 pixels on a page of its own, as the names in other drawings. A short line has larger ones for its length, up to so many units. */
+const LARGE = { units: .5, px: 46, most: .75 };
 /** The smallest letters, in pixels. A tall page is seen on a phone, at about half its size, and in a fraction they are smaller. */
 const SMALLEST = { wide: [27, 27], tall: [34, 40] } as const;
 /** The least distance between two marks, in pixels, for them to be apart on a screen. */
@@ -51,7 +53,7 @@ const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 type Plan = { from: number; to: number; gap: number; count: number; /** How many parts a whole has, for fractions. */ parts?: number; /** What is written, or has a question mark, in order. */ written: { at: number; hidden: boolean; }[]; /** All that would be written if there were room, on any page. The place of a number here is in its id. */ base: number[]; digits: number;
   /** The marks that are drawn: on a tall page the small ones of a hundred would be a grey band. */ drawn: number[]; every: number;
-  /** The line, the room at each end, the pixels of a unit and the letters. */ side: number; unit: number; L: number };
+  /** The line, the room at each end, the pixels of a unit and the letters. */ side: number; unit: number; L: number; /** The least that letters may be, in units. */ least: number };
 /** The number of a mark. A third never ends, so it is worked out from whole parts. */
 const markOf = (p: Pick<Plan, 'from' | 'gap' | 'parts'>, k: number): number => p.parts ? (Math.round(p.from * p.parts) + k) / p.parts : Math.round((p.from + k * p.gap) * 1e9) / 1e9;
 /** About how wide some digits are, for letters of size 1. */
@@ -61,7 +63,7 @@ const NICE = [1, 2, 5, 10, 20, 25, 50, 100];
 const suits = (length: number): number => { if (whole(length) && length >= 5 && length <= 20) return 1; for (let p = Math.floor(Math.log10(length)) - 3; ; p++) for (const k of [1, 2, 5]) { const d = Number((k * 10 ** p).toPrecision(1)); if (length / d <= 12 + 1e-9) return d; } };
 
 /** What is on the line, once all of it is a number. Or what is wrong with it. */
-function plan(w: LineValues, tall = false, width = 900): Plan | string {
+function plan(w: LineValues, tall = false, width = 1080): Plan | string {
   const from = steady(w.from ?? 0), to = steady(w.to ?? 10); if (from === undefined || to === undefined) return 'has an end that is not a number. The ends of a line stay where they are: move its points and jumps';
   if (!(from < to)) return `goes from ${from} to ${to}. The first has to be the smaller one`;
   const gap = w.marks === undefined ? suits(to - from) : steady(w.marks); if (gap === undefined || !(gap > 0)) return `has marks each ${w.marks}, which is not a number above 0`;
@@ -85,18 +87,20 @@ function plan(w: LineValues, tall = false, width = 900): Plan | string {
   const hidden: number[] = []; for (const n of w.hidden ?? []) { const x = steady(n); if (x === undefined || on(x) < 0) return `hides ${n}, and there is no mark there`; hidden.push(all[on(x)]); }
   // Some numbers can be too many, as on an axis. Letters are larger on a tall page, and the line goes closer to the edges.
   const px = SMALLEST[tall ? 'tall' : 'wide'][+!!parts], label = (n: number) => parts && !whole(n) ? .84 * .62 * Math.max(...[Math.abs(n) * parts, parts].map(x => String(Math.round(x)).length)) + .36 + (n < 0 ? .66 : 0) : across(text(n, 'en', whole(n) ? 0 : digits)) * 1.08;
-  const ends = list.filter(n => near(n, from) || near(n, to)).map(label), side = tall ? Math.max(.3, ...ends.map(e => e * px / 2 / (width / (LONG + .68)) - .45)) : SIDE, unit = width / (LONG + 2 * side), L = Math.max(SIZE, px / unit), space = LONG * unit / count;
+  const ends = list.filter(n => near(n, from) || near(n, to)).map(label), side = tall ? Math.max(.3, ...ends.map(e => e * px / 2 / (width / (LONG + .68)) - .45)) : SIDE, unit = width / (LONG + 2 * side), tight = Math.max(SIZE, px / unit), space = LONG * unit / count;
   const base = list.filter(n => !hidden.includes(n));
   if (!Array.isArray(w.numbers) && list.length > 2) {
-    const zero = Math.max(0, list.findIndex(n => near(n, 0))), all = list, wide = (Math.max(...all.map(label)) + .3) * L * unit, step = on(all[1]) - on(all[0]), fits = (k: number) => k * step * space >= wide, thin = (k: number) => all.filter((_, i) => (i - zero) % k === 0);
+    const zero = Math.max(0, list.findIndex(n => near(n, 0))), all = list, wide = (Math.max(...all.map(label)) + .3) * tight * unit, step = on(all[1]) - on(all[0]), fits = (k: number) => k * step * space >= wide, thin = (k: number) => all.filter((_, i) => (i - zero) % k === 0);
     let k = 1; while (k < all.length && !fits(k)) k++;
     // One that writes both ends is better, if it is not far.
     const both = Array.from({ length: k + 1 }, (_, i) => k + i).find(j => (all.length - 1 - zero) % j === 0 && zero % j === 0); list = thin(both ?? k); if (list.length < 2) list = [from, to].filter(n => all.includes(n));
   }
   const written = [...new Set([...list, ...hidden])].sort((a, b) => a - b).map(n => ({ at: n, hidden: hidden.includes(n) }));
+  // Which ones are written is settled with small letters. Then they get as large as those leave room for, up to the ends of the page.
+  const sizes = written.map(m => label(m.at) * (m.hidden ? 1.15 : 1)), room = written.slice(1).map((m, i) => (on(m.at) - on(written[i].at)) * LONG / count / ((sizes[i] + sizes[i + 1]) / 2 + .3)), brim = written.filter(m => near(m.at, from) || near(m.at, to)).map(m => 2 * (side + (tall ? .45 : .3)) / label(m.at)), L = Math.max(tight, Math.min(Math.max(LARGE.units, Math.min(LARGE.most, LARGE.px / unit)), ...room, ...brim));
   // Fewer marks, if those that have a number stay in step with them.
   const zero = from <= 0 && to >= 0 && whole(from / gap) ? Math.round(-from / gap) : 0, held = [0, count, ...written.map(m => on(m.at))], least = APART[tall ? 'tall' : 'wide'], every = space >= least ? 1 : [2, 5, 10].find(k => k * space >= least && held.every(i => (i - zero) % k === 0)) ?? 1;
-  return { from, to, gap, count, parts, written, base, digits, drawn: all.filter((_, i) => (i - zero) % every === 0), every, side, unit, L };
+  return { from, to, gap, count, parts, written, base, digits, drawn: all.filter((_, i) => (i - zero) % every === 0), every, side, unit, L, least: tight };
 }
 const ready = (w: LineValues, tall = false, room?: Room) => plan(w, tall, room?.w) as Plan, points = (w: LineValues) => w.points ?? [], jumps = (w: LineValues) => w.jumps ?? [];
 
@@ -132,10 +136,13 @@ export const numberLine: Figure<LineValues> = {
     // Points that can meet keep what is written with them at different heights.
     points(w).forEach((_, i) => { const a = `point${i + 1}`; levels.push(Math.max(0, ...levels.map((l, j) => { const b = `point${j + 1}`; return (tools.least(a) - tools.most(b)) * k < wide[i] + wide[j] && (tools.least(b) - tools.most(a)) * k < wide[i] + wide[j] ? l + lines[j] : 0; }))); });
     const stories = Math.max(0, ...levels.map((l, i) => l + lines[i])), tallest = p.parts && points(w).some(q => q.write) ? 2.1 * L : 1.25 * L, room = stories * tallest, arcs = jumps(w).length > 0, below = Math.max(.24, dot) + .2 * L + (p.written.length ? high : 0) + .1;
-    const reach = jumps(w).map((_, n) => Math.max(Math.abs(tools.least(`by${n + 1}`)), Math.abs(tools.most(`by${n + 1}`))) * k), rise = (d: Num) => `min(1.7, .35 + .27 * ${d})`, top = arcs ? Math.max(...reach.map((d, n) => Math.min(1.7, .35 + .27 * d) + (jumps(w)[n].write ? (p.parts ? 2.3 : 1.35) * L : .1))) : Math.max(.3, dot + .15 + room);
+    const reach = jumps(w).map((_, n) => Math.max(Math.abs(tools.least(`by${n + 1}`)), Math.abs(tools.most(`by${n + 1}`))) * k), rise = (d: Num) => `min(1.7, .35 + .27 * ${d})`;
     // Of two rows that are over each other, the smaller one has its size inside, where the other doesn't pass.
     const span = jumps(w).map((_, n) => { const [a, b, c] = [`start${n + 1}`, `by${n + 1}`, `times${n + 1}`], ends = [tools.least(b), tools.most(b)].map(d => d * tools.most(c)); return [tools.least(a) + Math.min(0, ...ends), tools.most(a) + Math.max(0, ...ends)]; });
     const inside = reach.map((d, n) => d > 1.5 && reach.some((e, m) => m !== n && span[m][0] < span[n][1] - 1e-6 && span[n][0] < span[m][1] - 1e-6 && (e > d || e === d && m < n)));
+    // What is written on a jump stays inside it, or it would touch the next one. Under a jump, it keeps off the marks too.
+    const sized = jumps(w).map((j, n) => { const [a, b] = [tools.least(`by${n + 1}`), tools.most(`by${n + 1}`)].map(Math.abs), shortest = Math.min(a, b) || Math.min(p.gap, Math.max(a, b)), chars = Math.max(...[a, b].map(d => p.parts ? .5 * Math.max(String(Math.round(d * p.parts)).length, String(p.parts).length) : across(text(d, 'en', Math.max(p.digits, digitsOf(j.by) ?? 0))))) + .8; const under = inside[n] ? (Math.min(1.7, .35 + .27 * shortest * k) - .3) / (p.parts ? 2.25 : 1.45) : L; return Math.max(p.least, Math.min(L, shortest * k / chars, under)); });
+    const top = arcs ? Math.max(...reach.map((d, n) => Math.min(1.7, .35 + .27 * d) + (jumps(w)[n].write ? (p.parts ? 2.3 : 1.35) * sized[n] : .1))) : Math.max(.3, dot + .15 + room);
     const y = below + (arcs ? room : 0);
     const quiet = !tools.choosable, line = (id: string, from: [Num, Num], to: [Num, Num], more: object = {}): Piece => ({ id, kind: 'line', role: tools.role, thin: true, mute: true, from, to, ...more });
     items.push(line('line', [side - .25, y], [long - side + .25, y]));
@@ -150,14 +157,14 @@ export const numberLine: Figure<LineValues> = {
     p.written.filter(m => m.hidden).forEach((m, i) => { items.push({ id: `hidden${i + 1}`, kind: 'equation', at: [at(m.at), row], size: L * 1.15, name: upper(t.hidden), about: t.about[0], mute: quiet, is: { role: tools.role, is: '?' } }); });
     const live = (n: Num, digits: number): Maths => p.parts ? { over: [{ value: sum(`${n} * ${p.parts}`) }, String(p.parts)] } : { value: n, digits, group: GROUP[tools.lang] };
     jumps(w).forEach((j, n) => {
-      const id = `jump${n + 1}`, [start, by, times] = [`start${n + 1}`, `by${n + 1}`, `times${n + 1}`].map(v => tools.of(v)), role = j.role ?? tools.role, h = sum(rise(`abs(${by}) * ${per}`)), most = Math.max(1, tools.most(`times${n + 1}`));
+      const S = sized[n], id = `jump${n + 1}`, [start, by, times] = [`start${n + 1}`, `by${n + 1}`, `times${n + 1}`].map(v => tools.of(v)), role = j.role ?? tools.role, h = sum(rise(`abs(${by}) * ${per}`)), most = Math.max(1, tools.most(`times${n + 1}`));
       for (let i = 0; i < most; i++) {
         const a = sum(`${x(start)} + ${i} * (${by}) * ${per}`), d = sum(`(${by}) * ${per}`), b = sum(`${a} + ${d}`), there = sum(`min(${times} - ${i}, abs(${d}))`), one = i ? `.arc${i + 1}` : '.arc1';
         items.push({ id: id + one, kind: 'path', role, name: put(t.one, { n: i + 1 }), about: t.about[2], mute: quiet, when: there, at: [`${a} + (${d}) * (1 - cos(t)) / 2`, `${y} + ${h} * sin(t)`], to: 'pi' });
         // Its end has a head, which comes down onto the line. A short jump has a small one.
         const s = sum(`min(.16, abs(${d}) * .3)`); for (const side of [-1, 1]) items.push({ id: `${id}.head${2 * i + (side + 3) / 2}`, kind: 'line', role, thin: true, mute: true, when: there, from: [sum(`${b} + ${side} * ${s}`), sum(`${y} + 1.5 * ${s} + .03`)], to: [b, sum(y + .03)] });
         // Plus has a sign of its own, and a number below zero brings its minus.
-        if (j.write) for (const back of [false, true]) if (back ? tools.least(`by${n + 1}`) < 0 : tools.most(`by${n + 1}`) > 0) items.push({ id: `${id}.${back ? 'back' : 'size'}${i + 1}`, kind: 'equation', at: [sum(`${a} + ${d} / 2`), sum(`${y} + ${h} + ${(inside[n] ? -1 : 1) * (p.parts ? 1.25 : inside[n] ? .95 : .75) * L}`)], size: L, mute: true, when: sum(`min(${times} - ${i}, ${back ? '0 - ' : ''}${by})`), is: [back ? '−' : '+', live(sum(`abs(${by})`), Math.max(p.digits, digitsOf(j.by) ?? 0))] });
+        if (j.write) for (const back of [false, true]) if (back ? tools.least(`by${n + 1}`) < 0 : tools.most(`by${n + 1}`) > 0) items.push({ id: `${id}.${back ? 'back' : 'size'}${i + 1}`, kind: 'equation', at: [sum(`${a} + ${d} / 2`), sum(`${y} + ${h} + ${(inside[n] ? -1 : 1) * (p.parts ? 1.25 : inside[n] ? .95 : .75) * S}`)], size: S, mute: true, when: sum(`min(${times} - ${i}, ${back ? '0 - ' : ''}${by})`), is: [back ? '−' : '+', live(sum(`abs(${by})`), Math.max(p.digits, digitsOf(j.by) ?? 0))] });
       }
       if ([start, by, times].some(v => typeof v === 'string')) items.push(line(`${id}.handle`, [0, y], [sum(`${x(start)} + ${times} * (${by}) * ${per}`), y], { when: 0 }));
     });

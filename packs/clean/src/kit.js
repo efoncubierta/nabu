@@ -27,14 +27,14 @@ const chevron = (a, b, long, wide, colour, w) => {
   const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d], at = (k, s) => [b[0] - u[0] * k - u[1] * s, b[1] - u[1] * k + u[0] * s];
   return line([at(long, wide), b, at(long, -wide)], w, colour);
 };
-// A coloured line has a dark one under it, so that a pale colour still shows on white.
-const lined = (points, role, w) => line(points, w + 4, 'outline') + line(points, w, role);
+// A coloured line has a dark one under it, and a shade of its colour that shows by itself.
+const lined = (points, role, w) => line(points, w + 4, 'outline') + line(points, w, `line_${role}`);
 const board = {
   axis: (a, b) => line([a, b], 'line-edge') + chevron(a, b, 11, 6, 'ink', 'line-edge'),
   tick: ([x, y], upright) => line(upright ? [[x, y - 5], [x, y + 5]] : [[x - 5, y], [x + 5, y]], 'line-edge'),
   rule: (points, main) => line(points, main ? 1.75 : 1, main ? 'muted' : 'line'),
   curve: (points, role, thick, thin) => thin ? line(points, 3, 'outline') : lined(points, role, thick ? 12 : 4),
-  vector: (a, b, role) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d], at = (k, s) => [b[0] - u[0] * k - u[1] * s, b[1] - u[1] * k + u[0] * s]; return lined([a, at(16, 0)], role, 4) + `<path d="${dPath([b, at(21, 12), at(21, -12)], null, true)}" fill="${v(role)}" stroke="${v('outline')}" stroke-width="2" stroke-linejoin="round"/>`; },
+  vector: (a, b, role) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d], at = (k, s) => [b[0] - u[0] * k - u[1] * s, b[1] - u[1] * k + u[0] * s]; return lined([a, at(16, 0)], role, 4) + `<path d="${dPath([b, at(21, 12), at(21, -12)], null, true)}" fill="${v(`line_${role}`)}" stroke="${v('outline')}" stroke-width="2" stroke-linejoin="round"/>`; },
   dot: (at, role, r = 9, paint = 1) => disc(at, r, role, 'line-main', paint),
   part: placed,
   plane: c => `<path d="${dPath(c, null, true)}" fill="${v('raised')}" stroke="${v('muted')}" stroke-width="${v('line-edge')}" stroke-linejoin="round"/>`,

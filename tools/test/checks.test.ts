@@ -67,7 +67,7 @@ for (const project of await loadProjects([])) {
 
   check('drawings only use tokens that exist', () => {
     const drawn = script + pack.css + Object.keys(kit.style.arrows).map(sample).join('') + Object.values<any>(kit.films).map(f => f.frame(f.end, false)).join('');
-    assert.deepEqual([...new Set([...drawn.matchAll(/var\(--([a-z][\w-]*)\)/g)].map(m => m[1]))].filter(n => !names.includes(n)), []);
+    assert.deepEqual([...new Set([...drawn.matchAll(/var\(--([a-z][\w-]*)\)/g)].map(m => m[1]))].filter(n => !names.includes(n) && !(n.startsWith('line_') && roles.includes(n.slice(5)))), []);
   });
 
   check('the script can be inlined in a page', () => assert.doesNotMatch(script, /<\/script|<!--/i));

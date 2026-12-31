@@ -38,13 +38,13 @@ test('a figure can ask for a colour that is warm or cool by nature, and for what
   const seen: string[][] = [], lamp: Figure = { ...stick, draw: (_, o) => { seen.push([o.role, o.second]); return { size: [10, 2], items: [{ id: 'light', kind: 'line', role: o.warm, from: [0, 1], to: [5, 1] }, { id: 'sea', kind: 'line', role: o.cool, from: [5, 1], to: [9, 1] }, { id: 'far.end', kind: 'line', role: o.role, from: [0, 0], to: [9, 0] }, { id: 'fire', kind: 'line', role: o.hot, from: [0, 2], to: [5, 2] }] }; }, says: (_now, _w, { there }) => ['light', 'far', 'sea'].filter(there).join() };
   for (const [name, style] of [['clean', raw.style], ['sketchbook', (pencil as any).style]]) {
     const undo = dress(style, { figures: [{ id: 'lamps', figures: { lamp } }] }), was = style.nature, first = (Object.values(style.parts) as any)[0][1]; try {
-      const kit: any = connect({ ...(name === 'clean' ? raw : pencil as any), films: {} }, {}), of = (more = {}) => ({ ...board('lamp'), id: `${name}${JSON.stringify(more)}`, items: [{ ...board('lamp').items[0], ...more }] }), colours = (s: object) => { const svg: string = kit.sceneStill(s); return [style.nature.warm, style.nature.cool].map(c => svg.includes(`var(--${c})`)); };
+      const kit: any = connect({ ...(name === 'clean' ? raw : pencil as any), films: {} }, {}), of = (more = {}) => ({ ...board('lamp'), id: `${name}${JSON.stringify(more)}`, items: [{ ...board('lamp').items[0], ...more }] }), colours = (s: object) => { const svg: string = kit.sceneStill(s); return [style.nature.warm, style.nature.cool].map(c => svg.includes(`var(--line_${c})`)); };
       assert.ok(style.nature.warm && style.nature.cool && style.nature.warm !== style.nature.cool); assert.deepEqual(kit.checkScene(of()), []); assert.deepEqual(colours(of()), [true, true], name);
       // Two things that are alike have two colours: the second one is the one of those that the first is not.
       seen.length = 0; kit.sceneStill({ ...of(), id: `${name} two` }); kit.sceneStill({ ...of({ role: style.nature.cool }), id: `${name} two of cool` }); assert.deepEqual(new Set(seen.map(([a, b]) => `${a} ${b}`)), new Set([`${first} ${first === style.nature.warm ? style.nature.cool : style.nature.warm}`, `${style.nature.cool} ${style.nature.warm}`]));
       // The colour that an author gives is the one of what it shows, and a style without them has one colour for all.
       assert.deepEqual(colours(of({ role: style.nature.cool })), [false, true]); delete style.nature; assert.deepEqual(kit.checkScene({ ...of(), id: `${name} plain` }), []);
-      style.nature = was; assert.ok(was.hot); for (const [more, hot] of [[{}, true], [{ role: was.cool }, false]] as const) assert.equal(kit.sceneStill({ ...of(more), id: `${name} hot ${hot}` }).includes(`var(--${was.hot})`), hot);
+      style.nature = was; assert.ok(was.hot); for (const [more, hot] of [[{}, true], [{ role: was.cool }, false]] as const) assert.equal(kit.sceneStill({ ...of(more), id: `${name} hot ${hot}` }).includes(`var(--line_${was.hot})`), hot);
       assert.equal(alt(kit, { ...of(), id: `${name} steps`, steps: [{ hide: ['f.far'] }] }), 'light,sea');
       // What is named more closely decides, whatever group it is in.
       assert.equal(alt(kit, { ...of(), id: `${name} all but one`, steps: [{ show: ['f'], hide: ['f.far'] }] }), 'light,sea');
@@ -63,7 +63,7 @@ test('a figure hears how much room it has, and of one like it that is there befo
     for (const [id, steps] of [['b3', [{}, { hide: ['f'] }]], ['b4', [{ show: ['g'] }, { show: ['f'] }]]] as const) { draw(id, [item, second], { steps }); assert.equal(got[1].before, undefined, id); }
     draw('b5', [{ ...item, size: 570 }]); assert.deepEqual(got[0].room, { w: 570, h: 250, given: true });
     // Some of a wide page stays free, unless a figure asks for all of it, and what it hears is what it gets.
-    box.full = false; assert.deepEqual(wide(draw('b6', [item])), [900]); assert.deepEqual(got[0].room, { w: 900, h: 500 });
+    box.full = false; assert.deepEqual(wide(draw('b6', [item])), [1080]); assert.deepEqual(got[0].room, { w: 1080, h: 500 });
   } finally { undo(); }
 });
 

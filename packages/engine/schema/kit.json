@@ -148,6 +148,33 @@
   "KitFile": {
    "$ref": "#/definitions/OwnKit"
   },
+  "Nature": {
+   "additionalProperties": false,
+   "description": "Colour roles by what they are for, for a figure that shows it. Something with two colours, such as the hands of a clock, has first and second.",
+   "properties": {
+    "cool": {
+     "description": "Water and a clear sky.",
+     "type": "string"
+    },
+    "first": {
+     "description": "What a figure is drawn with. Left out, the colour of the first part of the style.",
+     "type": "string"
+    },
+    "hot": {
+     "description": "What is hot enough to be red, such as the liquid of a thermometer, which children know so. Left out, warm.",
+     "type": "string"
+    },
+    "second": {
+     "description": "What goes with it. Left out, warm or cool: the one that first is not.",
+     "type": "string"
+    },
+    "warm": {
+     "description": "Light and fire.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
   "Outline": {
    "additionalProperties": false,
    "description": "Any closed outline.",
@@ -319,6 +346,10 @@
     "licence": {
      "description": "What others may do with it, such as CC-BY-4.0.",
      "type": "string"
+    },
+    "nature": {
+     "$ref": "#/definitions/Nature",
+     "description": "Which colours are for what in figures and other drawings that choose none. first is the one they are drawn with, and second goes with it, such as the long hand of a clock. warm, cool and hot are light, water and what is red with heat. What is left out stays as the style has it."
     },
     "parts": {
      "additionalProperties": {

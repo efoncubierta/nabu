@@ -8,6 +8,9 @@ import { open } from '../../../tools/open.ts';
 import { loadProject } from '../../../tools/project.ts';
 import { type OwnKit, art, dress, dye, join, kitProblems, lookalikes, misfit, tip } from '../src/kits.ts';
 import { contrast, tokens } from '../src/tokens.ts';
+import { connect } from '../src/index.ts';
+// @ts-ignore a pack is JavaScript
+import { kit as clean } from '../../../packs/clean/src/kit.js';
 import { LANGS } from '../src/words.ts';
 
 const json = (...at: string[]) => JSON.parse(readFileSync(path(root, ...at), 'utf8'));
@@ -198,4 +201,17 @@ test('kits that are combined keep both backgrounds, each with its own colours', 
   const both = join([{ ...shop, ...back('main') }, { ...nets, ...back('main'), words: { es: { backgrounds: { page: 'Papel.' } } } }])!;
   assert.deepEqual(Object.keys(both.backgrounds!), ['page', 'nets-page']); assert.equal(both.backgrounds!['nets-page'].fill, 'nets-main'); assert.equal((both.backgrounds!['nets-page'].tile!.shapes[0] as any).fill, 'nets-main');
   assert.equal(both.words!.es.backgrounds!['nets-page'], 'Papel.'); assert.deepEqual(misfit({ ...paper({ fill: 'far' }) }, source), ['far']);
+});
+
+test('a kit says which colours its figures have, and leaves what is light and water alone', () => {
+  const colours = { sea: { light: '#2a7fb8', use: 'Sea.' }, sand: { light: '#e3c477', use: 'Sand.' } }, k = pond(k => { Object.assign(k.colours ??= {}, colours); k.nature = { first: 'sea', second: 'sand' }; }), got: any[] = [];
+  assert.deepEqual(kitProblems(k, clean.style, source).filter(p => p.path.startsWith('/nature')), []);
+  assert.match(kitProblems({ ...k, nature: { first: 'nothing' } }, clean.style, source).map(p => `${p.path} ${p.message}`).join(), /\/nature\/first there is no colour role called nothing\. There is: /);
+  assert.match(kitProblems({ ...k, nature: { first: 'sea', second: 'sea' } }, clean.style, source).map(p => p.message).join(), /first and second are both sea/);
+  assert.deepEqual(misfit({ ...k, nature: { warm: 'heat', first: 'other' } }, source).filter(r => r === 'other'), ['other']);
+  const figure: any = { wrong: () => [], values: () => [], odd: () => undefined, draw: (_: any, o: any) => { got.push([o.role, o.second, o.warm, o.cool]); return { size: [1, 1], items: [{ id: 'a', kind: 'line', role: o.role, from: [0, 0], to: [1, 1] }] }; }, says: () => 'It.' };
+  const s = (more = {}): any => ({ id: JSON.stringify(more), items: [{ id: 'f', kind: 'figure', figure: 'it', with: {}, ...more }], steps: [{ name: 'One', say: ['Look.'] }] }), was = clean.style.nature, draw = (kit: any, more = {}) => { const undo = dress(clean.style, { kit, figures: [{ id: 'its', figures: { it: figure } }] }); try { got.length = 0; (connect({ ...clean, films: {} } as any, {}) as any).sceneStill(s(more)); return got[0]; } finally { undo(); } };
+  assert.deepEqual(draw(k), ['sea', 'sand', was!.warm, was!.cool]); assert.deepEqual(draw(k, { role: 'sand' }).slice(0, 2), ['sand', 'sea'], 'the one of its two that it has not'); assert.equal(clean.style.nature, was, 'it is put back');
+  // Of several kits the first one that says so decides, and its colours keep their meaning under another name.
+  const both = join([{ ...k, parts: {}, nature: undefined }, { ...k, id: 'two', parts: {} }])!; assert.deepEqual(both.nature, { first: 'two-sea', second: 'two-sand' });
 });

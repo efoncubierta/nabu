@@ -4,6 +4,7 @@ import { type Num, type Values, num, scope } from '../maths.ts';
 import { stepsOf } from '../dials.ts';
 import { LANGS, type Lang, langOf } from '../words.ts';
 import type { Schema } from '../shape.ts';
+import type { Nature } from '../style.ts';
 import { type Figure, type FigureItem, type Made, type Piece, type Value, uses } from './figure.ts';
 
 /** The figures that there are to draw with, and those that are in a set nobody asked for, each with the name of its set. */
@@ -46,7 +47,7 @@ export type Unfolded = { board: Plain; wrong: string[]; told: Told[] };
 const HANDLE = /(^|\.)handle\d*$/;
 const isFigure = (i: Item): i is FigureItem => i.kind === 'figure';
 /** How far a drawing keeps from the caption and the sides, and how wide it is at the most. */
-const PAGE = { wide: { x: 70, y: 180, w: 1140, h: 500 }, tall: { x: 45, y: 210, w: 630, h: 700 } }, WIDEST = 900, EDGE = .02;
+const PAGE = { wide: { x: 70, y: 180, w: 1140, h: 500 }, tall: { x: 45, y: 210, w: 630, h: 700 } }, WIDEST = 1080, EDGE = .02;
 /** Letters of an equation, in pixels. */
 const LETTERS = [26, 56];
 /** More places than this for sliders that move together, and only some of each are looked at. */
@@ -93,7 +94,7 @@ function always(s: Board, one: string, other: string): boolean {
 }
 
 /** Turns the figures of a board into items. Without any, the board comes back as it was. */
-export function unfold(s: Board, { tall, role, roles = [], nature, lang, ...stock }: { tall: boolean; role: string; /** Other colours, for a figure that needs two. */ roles?: string[]; nature?: { warm: string; cool: string; hot?: string }; lang?: string } & Stock): Unfolded {
+export function unfold(s: Board, { tall, role, roles = [], nature, lang, ...stock }: { tall: boolean; role: string; /** Other colours, for a figure that needs two. */ roles?: string[]; nature?: Nature; lang?: string } & Stock): Unfolded {
   const figures = s.items.filter(isFigure), of = new Map<string, string>(), wrong: string[] = [], told: Told[] = [];
   if (!figures.length) return { board: (s.tall ? s : { ...s, tall: {} }) as Plain, wrong, told };
   const values = new Set(Object.keys(s.values ?? {})), functions = { ...s.functions }, own = (LANGS as readonly string[]).includes(langOf(lang)) ? langOf(lang) as Lang : 'en';
@@ -130,8 +131,8 @@ export function unfold(s: Board, { tall, role, roles = [], nature, lang, ...stoc
     const sums = new Map(all.map(({ name, is, whole }): [string, Num] => { const steady = !uses(is, functions).length, k = steady && num(is, scope(s.functions, {})); return [name, typeof k === 'number' ? whole ? Math.round(k) : k : `${define(name, [`${mark}x`], whole === 'builds' ? `round(${is})` : `${is}`)}(0)`]; }));
     // Those without a place share the page: side by side if it is wide, one below the other if it is tall.
     const k = Math.max(0, loose.indexOf(f)), parts = Math.max(1, loose.length), gap = 50, cell = tall ? { x: page.x, y: page.y + k * (page.h + gap) / parts, w: page.w, h: (page.h + gap) / parts - gap } : { x: page.x + k * (page.w + gap) / parts, y: page.y, w: (page.w + gap) / parts - gap, h: page.h };
-    const there = tall ? s.tall?.[f.id] : f, given = typeof there?.size === 'number' ? there.size : undefined, widest = Math.min(cell.w, figure.full ? Infinity : WIDEST), room = given === undefined ? { w: widest, h: cell.h } : { w: given, h: given * cell.h / widest, given: true }, mine = f.role ?? role;
-    const { size: [w, h], items } = figure.draw(f.with, { tall, room, before: figures.slice(0, n).find(g => g.figure === f.figure && always(s, g.id, f.id))?.with, role: mine, warm: f.role ?? nature?.warm ?? role, cool: nature?.cool ?? role, hot: f.role ?? nature?.hot ?? nature?.warm ?? role, second: [...nature ? [nature.warm, nature.cool] : [], ...roles].find(r => r !== mine) ?? mine, lang: own, choosable: !!f.choosable, of: k => sums.get(k)!, most: k => most.get(k)!, least: k => least.get(k)!, define });
+    const there = tall ? s.tall?.[f.id] : f, given = typeof there?.size === 'number' ? there.size : undefined, widest = Math.min(cell.w, figure.full ? Infinity : WIDEST), room = given === undefined ? { w: widest, h: cell.h } : { w: given, h: given * cell.h / widest, given: true }, mine = f.role ?? nature?.first ?? role;
+    const { size: [w, h], items } = figure.draw(f.with, { tall, room, before: figures.slice(0, n).find(g => g.figure === f.figure && always(s, g.id, f.id))?.with, role: mine, warm: f.role ?? nature?.warm ?? role, cool: nature?.cool ?? role, hot: f.role ?? nature?.hot ?? nature?.warm ?? role, second: [nature?.second, nature?.first, nature?.warm, nature?.cool, ...roles].find(r => r && r !== mine) ?? mine, lang: own, choosable: !!f.choosable, of: k => sums.get(k)!, most: k => most.get(k)!, least: k => least.get(k)!, define });
     const high = given ?? Math.min(room.w, room.h * w / h), unit = high / w, [x, y] = there?.at ?? [cell.x + cell.w / 2, cell.y + cell.h / 2], edge = EDGE * Math.max(w, h);
     const axes: Made = { id: `${f.id}.axes`, kind: 'axes', name: f.figure, about: f.figure, at: [x - (w / 2 + edge) * unit, y - (h / 2 + edge) * unit], size: [(w + 2 * edge) * unit, (h + 2 * edge) * unit], x: [-edge, w + edge], y: [-edge, h + edge], ticks: [0, 0], when: 0, mute: true, figure: f.id };
     const full = (i: Piece): Made => ({ name: f.figure, about: f.figure, ...i, id: `${f.id}.${i.id}`, on: axes.id, figure: f.id, ...(i.kind === 'equation' ? { size: Math.round(Math.max(LETTERS[0], Math.min(LETTERS[1], (i.size ?? .1) * unit))) } : {}), ...(f.choosable && !i.mute ? { choosable: true } : {}) }) as Made;

@@ -105,3 +105,10 @@ test('every number that it says is written is in the picture, wide and tall', ()
     if (/and so on/.test(list)) { const [a, b, z] = list.match(/^(\S+), (\S+) and so on, up to (\S+)$/)!.slice(1); assert.deepEqual([drawn[0], drawn[1], drawn.at(-1)], [a, b, z], list); } else assert.deepEqual(drawn, list.split(', ').map(t => t === 'a hidden number' ? '?' : t), JSON.stringify([w, tall]));
   }
 });
+
+test('its numbers can be read from the back of a room, and get smaller before any is left out', () => {
+  const letters = (w: object, sound = true, tall = false) => { const s: any = { id: `size ${JSON.stringify(w)}`, items: [{ id: 'l', kind: 'figure', figure: 'number-line', with: w }], steps: [{ name: 'One', say: ['Look.'] }] }; if (sound) assert.deepEqual(kit.checkScene(s), [], JSON.stringify(w)); const f = kit.sceneFilm(s); return Math.min(...[...f.bare.frame(f.beats.at(-1).rest, tall).matchAll(/font-size="([\d.]+)"/g)].map((m: any) => +m[1])); };
+  assert.ok(letters({}) >= 46, `${letters({})}`); assert.ok(letters({ from: 0, to: 100, marks: 10 }) >= 40); assert.ok(letters({ from: 0, to: 2, marks: '1/4', as: 'fraction' }) >= 38, `${letters({ from: 0, to: 2, marks: '1/4', as: 'fraction' })}`);
+  // The size of a jump keeps inside its jump.
+  assert.ok(letters({ from: 0, to: 20, marks: 1, jumps: [{ from: 2, by: 1, times: 3, write: true }] }, false) < 40); assert.ok(letters({ from: 0, to: 12, jumps: [{ from: 2, by: 1, times: 3, write: true }] }) >= 40);
+});
