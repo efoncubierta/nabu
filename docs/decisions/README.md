@@ -38,3 +38,4 @@ A decision is never rewritten when it changes. The new one says which it replace
 | [0030](0030-models-of-how-things-work.md) | The set `science` is made of small models, and each says what it leaves out | Accepted |
 | [0031](0031-clocks-lines-and-groups.md) | Clocks, number lines and groups: what they take, say and refuse | Accepted |
 | [0032](0032-values-that-go-on.md) | A value can go on by itself, and anybody can stop it | Accepted |
+| [0033](0033-richer-figures.md) | More that figures of maths can show | Accepted |

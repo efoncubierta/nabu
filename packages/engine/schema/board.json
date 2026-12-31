@@ -885,6 +885,13 @@
     "figure": {
      "type": "string"
     },
+    "hush": {
+     "description": "Names of its values that it doesn't tell, such as \"each\", where a page asks for one of them. Nothing in the picture changes.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
     "id": {
      "type": "string"
     },

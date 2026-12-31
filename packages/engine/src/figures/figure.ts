@@ -15,6 +15,7 @@ export interface FigureBase {
   /** How wide it is, in pixels. Left out, as large as fits. */ size?: number;
   /** The colour of what it shows. Left out, the first one of the style. */ role?: string;
   /** What it says to whoever can't see it. 'look', the usual one, is what there is to see. 'value' says what that means too, so not where a page asks for it. */ tells?: 'look' | 'value';
+  /** Names of its values that it doesn't tell, such as "each", where a page asks for one of them. Nothing in the picture changes. */ hush?: string[];
   /** True on a figure lets a viewer choose any of its pieces. Their names say which piece it is, and nothing about an answer. */ choosable?: boolean;
 }
 
@@ -68,7 +69,7 @@ export interface Figure<W = any> {
   /** What makes no sense about numbers that are fine one by one. */
   odd(now: Values, w: W): string | undefined;
   draw(w: W, tools: Tools): Drawing;
-  /** What it says of itself. hushed are the values that a quiet slider keeps to itself, and there says if a piece is on screen, or anything whose name starts with that one, such as row2 or value. So what a step hides is not told, and what is written is. */
+  /** What it says of itself. hushed are the values that a quiet slider keeps to itself, and there says if a piece is on screen, or anything whose name starts with that one, such as row2, value, or mark for any of the marks. So what a step hides is not told, and what is written is. */
   says(now: Values, w: W, o: { /** Which version is on screen, and its room, for a figure that draws less where there is less. */ tall: boolean; room: Room; lang: Lang; value: boolean; hushed: Set<string>; there(name: string): boolean; /** What a part of the style or its kits is called. */ called(part: string): string }): string;
 }
 

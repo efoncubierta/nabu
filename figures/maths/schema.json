@@ -29,6 +29,13 @@
      "const": "clock",
      "type": "string"
     },
+    "hush": {
+     "description": "Names of its values that it doesn't tell, such as \"each\", where a page asks for one of them. Nothing in the picture changes.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
     "id": {
      "type": "string"
     },
@@ -136,6 +143,13 @@
     "figure": {
      "const": "fraction",
      "type": "string"
+    },
+    "hush": {
+     "description": "Names of its values that it doesn't tell, such as \"each\", where a page asks for one of them. Nothing in the picture changes.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
     },
     "id": {
      "type": "string"
@@ -261,6 +275,13 @@
      "const": "groups",
      "type": "string"
     },
+    "hush": {
+     "description": "Names of its values that it doesn't tell, such as \"each\", where a page asks for one of them. Nothing in the picture changes.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
     "id": {
      "type": "string"
     },
@@ -308,6 +329,15 @@
      ],
      "type": "string"
     },
+    "bands": {
+     "description": "Colour behind each row, or behind each column, to say that the same things can be counted both ways. Only in rows. Their pieces are row1 and column1, so with 'both' a step can show one and then the other.",
+     "enum": [
+      "rows",
+      "columns",
+      "both"
+     ],
+     "type": "string"
+    },
     "each": {
      "$ref": "#/definitions/Num",
      "description": "How many in each group."
@@ -344,9 +374,13 @@
       {
        "const": "always",
        "type": "string"
+      },
+      {
+       "const": "added",
+       "type": "string"
       }
      ],
-     "description": "Writes it below, such as 3 × 4 + 1 = 13, or 13 = 3 × 4 + 1 with things. It is the piece called value, so a step can show it later. With shared, it is there once all that can be shared equally is shared out, and 'always' writes it from the start."
+     "description": "Writes it below, such as 3 × 4 + 1 = 13, or 13 = 3 × 4 + 1 with things. It is the piece called value, so a step can show it later. With shared, it is there once all that can be shared equally is shared out, and 'always' writes it from the start. 'added' writes 4 + 4 + 4 = 12 over it too, for groups that are not shared out, and that is the piece called added."
     }
    },
    "type": "object"
@@ -528,6 +562,13 @@
     "figure": {
      "const": "number-line",
      "type": "string"
+    },
+    "hush": {
+     "description": "Names of its values that it doesn't tell, such as \"each\", where a page asks for one of them. Nothing in the picture changes.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
     },
     "id": {
      "type": "string"

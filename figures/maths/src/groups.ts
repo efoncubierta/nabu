@@ -12,7 +12,8 @@ export interface GroupsValues {
   /** How many have colour, from the first one on, such as 3 of 8. Left out, all of them. */ taken?: Num;
   /** Something to count from the style or its kits, such as apple. Left out, plain counters. */ of?: string;
   /** On plates, in rows one below the other, or loose. Plates are the usual ones. */ as?: 'plates' | 'rows' | 'loose';
-  /** Writes it below, such as 3 × 4 + 1 = 13, or 13 = 3 × 4 + 1 with things. It is the piece called value, so a step can show it later. With shared, it is there once all that can be shared equally is shared out, and 'always' writes it from the start. */ write?: boolean | 'always';
+  /** Colour behind each row, or behind each column, to say that the same things can be counted both ways. Only in rows. Their pieces are row1 and column1, so with 'both' a step can show one and then the other. */ bands?: 'rows' | 'columns' | 'both';
+  /** Writes it below, such as 3 × 4 + 1 = 13, or 13 = 3 × 4 + 1 with things. It is the piece called value, so a step can show it later. With shared, it is there once all that can be shared equally is shared out, and 'always' writes it from the start. 'added' writes 4 + 4 + 4 = 12 over it too, for groups that are not shared out, and that is the piece called added. */ write?: boolean | 'always' | 'added';
 }
 export interface GroupsItem extends FigureBase { /** Things to count, in equal groups. */ figure: 'groups'; with: GroupsValues }
 
@@ -45,6 +46,8 @@ export const groups: Figure<GroupsValues> = {
     if (sharing(w)) { if (w.groups === undefined) out.push('has things to share out, and needs to know in how many groups'); if (w.each !== undefined || w.over !== undefined) out.push('has things, and also each or over. With things, those are worked out'); }
     else { if (w.each === undefined) out.push('needs each, such as "with": { "groups": 3, "each": 4 }, or things to share out, such as { "groups": 3, "things": 13 }'); if (w.shared !== undefined) out.push('has shared, which goes with things: { "groups": 3, "things": 13, "shared": 5 }'); }
     if (w.taken !== undefined && w.shared !== undefined) out.push('has taken and shared, and it can\'t have both');
+    if (w.bands !== undefined && formOf(w) !== 'rows') out.push('has bands, which are for "as": "rows"');
+    if (w.write === 'added' && sharing(w)) out.push('writes what is added, and has things to share out. That is for groups with each');
     return out;
   },
   values(w) {
@@ -68,7 +71,7 @@ export const groups: Figure<GroupsValues> = {
     const room = 2 * reach, gap = form === 'loose' ? .9 : GAP, cols = rows ? 1 : columns(mostG, [room, room], gap, tools.room).cols, down = Math.ceil(mostG / cols), W = rows ? Math.max(1, mostE) : cols * room + (cols - 1) * gap, H = rows ? mostG : down * room + (down - 1) * gap;
     const across = !mostP ? 0 : tall ? Math.max(1, Math.min(mostP, Math.floor(Math.max(W, 6)))) : Math.ceil(mostP / Math.max(1, Math.floor(Math.max(H, mostP > 8 ? 3 : 1)))), deep = across ? Math.ceil(mostP / across) : 0;
     // A slider in rows takes hold beside the first column and over the last thing of the first row, so there is room for that.
-    const held = rows && [G, E].some(n => typeof n === 'string') ? .7 : 0, wide = held + (tall ? Math.max(W, across) : W + (across ? .8 + across : 0)), top = tall ? H + (across ? .8 + deep : 0) : Math.max(H, deep), unit = unitOf([wide, top + held], tools.room), L = letters(.5, unit), low = w.write ? 1.7 * L : 0, high = low + top + held;
+    const held = rows && [G, E].some(n => typeof n === 'string') ? .7 : 0, wide = held + (tall ? Math.max(W, across) : W + (across ? .8 + across : 0)), top = tall ? H + (across ? .8 + deep : 0) : Math.max(H, deep), unit = unitOf([wide, top + held], tools.room), L = letters(.5, unit), adds = w.write === 'added' ? 1.35 * L : 0, low = w.write ? 1.7 * L + adds : 0, high = low + top + held;
     const left = held + (tall ? (wide - held - W) / 2 : 0), roof = high - held - (tall ? 0 : (top - H) / 2);
     const steady = tools.least('groups') === mostG, last = mostG - (down - 1) * cols;
     /** Places are for the most groups there can be, so nothing moves when a slider brings one more. Where their number stays, the last row goes in the middle. */
@@ -84,6 +87,12 @@ export const groups: Figure<GroupsValues> = {
     };
     const items: Piece[] = [], quiet = (id: string, more: object): Piece => ({ id, role: tools.role, mute: true, ...more }) as Piece;
     if (form === 'plates') centres.forEach(([x, y], g) => items.push(quiet(`plate${g + 1}`, { kind: 'path', thin: true, when: sum(`${G} - ${g}`), at: [`${x} + ${reach} * cos(t)`, `${y} + ${reach} * sin(t)`], to: '2 * pi' })));
+    // Behind the things, with a little of the page between one and the next.
+    if (rows && w.bands) {
+      const band = (id: string, when: Num, [x0, x1]: [Num, Num], [y0, y1]: [Num, Num]) => items.push(quiet(id, { kind: 'area', role: tools.second, when, from: x0, to: x1, base: y0, y: y1 }));
+      if (w.bands !== 'columns') for (let g = 0; g < mostG; g++) band(`row${g + 1}`, sum(`min(${G} - ${g}, ${E})`), [left, sum(`${left} + ${E}`)], [roof - g - .96, roof - g - .04]);
+      if (w.bands !== 'rows') for (let j = 0; j < mostE; j++) band(`column${j + 1}`, sum(`${E} - ${j}`), [left + j + .04, left + j + .96], [sum(`${roof} - ${G}`), roof]);
+    }
     let count = 0;
     const thing = (id: string, at: [Num, Num], when: Num, first: Num): Piece => {
       const k = count++, [x, y] = form === 'loose' ? at.map((n, d) => sum(typeof n === 'number' ? n + nudge(k, d) : `${n} + ${nudge(k, d)}`)) : at, paint = w.taken === undefined ? {} : { paint: sum(`${tools.of('taken')} - ${first}`) }, base = { id, name: put(t.thing, k + 1), about: t.about, when: sum(when), at: [x, y] as [Num, Num], ...paint };
@@ -111,20 +120,23 @@ export const groups: Figure<GroupsValues> = {
       const n = (value: Num): Maths => ({ value }), product: Maths = [n(G), ' × ', n(E)], rest: Maths = [product, ' + ', n(O)], all = sharing(w) ? T : sum(`${G} * ${E} + ${O}`), whole = (m: Maths): Maths => sharing(w) ? [n(all), ' = ', m] : [m, ' = ', n(all)],  long = [String(sharing(w) ? mostT : mostG * mostE + tools.most('over')), String(mostG), String(mostE), ...(mostP ? [String(mostP)] : [])].join('').length * .6 * L + (mostP ? 2.9 : 2) * L;
       // It goes under what is there now: its middle, and its bottom. What is left over counts while there is any, and what is still being shared out always.
       const row = rows ? G : `ceil(${G} / ${cols})`, foot = `${roof} - ${rows ? row : `(${row} * ${room + gap} - ${gap})`}`, right = rows ? `max(1, ${E})` : steady ? W : `min(${G}, ${cols}) * ${room + gap} - ${gap}`, pileRight = pileX + .5, inside = (x: string) => sum(`min(${wide} - ${Math.min(long, wide) / 2}, max(${Math.min(long, wide) / 2}, ${x}))`);
-      const under = (over: boolean): [Num, Num] => {
-        const n = w.shared !== undefined ? mostP : O, some = over || w.shared !== undefined, deepNow = `(floor((max(1, ${n}) - 1) / ${across || 1}) + 1)`, groupsX = `${left} + (${right}) / 2`, y = (bottom: string) => sum(`${bottom} - ${1.05 * L}`);
+      const under = (over: boolean, less = adds): [Num, Num] => {
+        const n = w.shared !== undefined ? mostP : O, some = over || w.shared !== undefined, deepNow = `(floor((max(1, ${n}) - 1) / ${across || 1}) + 1)`, groupsX = `${left} + (${right}) / 2`, y = (bottom: string) => sum(`${bottom} - ${1.05 * L + less}`);
         if (!some || !across) return [inside(groupsX), y(foot)];
         const low = `${pileY + .5} - ${deepNow}`; return tall ? [inside(groupsX), y(low)] : [inside(`(${left} + ${pileRight} - 1 + min(${n}, ${across})) / 2`), y(`min(${foot}, ${low})`)];
       };
       // Over plates that are still empty it would say what nobody can see yet.
       const done = w.shared === undefined || w.write === 'always' ? undefined : `(1 - min(1, 1000 * max(0, ${G} * ${E} - ${tools.of('shared')})))`, once = (x: Num): Num => done === undefined ? x : sum(`min(${x}, ${done})`);
       items.push(quiet('value.sum', { kind: 'equation', at: under(false), size: .5, when: once(sum(`1 - ${O}`)), is: whole(product) }), quiet('value.rest', { kind: 'equation', at: under(true), size: .5, when: once(O), is: whole(rest) }));
+      // A sum has as many terms as there are groups, so there is one written for each number of them.
+      if (w.write === 'added') for (let g = Math.max(2, tools.least('groups')); g <= mostG; g++) for (const over of mostP ? [false, true] : [false]) items.push(quiet(`added.${over ? 'rest' : 'sum'}${g}`, { kind: 'equation', at: under(over, 0), size: .5, when: sum(`min(1 - abs(${G} - ${g}), ${over ? O : `1 - ${O}`})`), is: [...Array.from({ length: g }, (_, i): Maths => [i ? ' + ' : '', n(E)]), ...(over ? [' + ', n(O)] : []), ' = ', n(all)] }));
     }
     return { size: [wide, high], items };
   },
   says(now, w, { lang, value, hushed, there, called }) {
-    const t = WORDS[lang], form = formOf(w), names = t[form], share = sharing(w), n = Math.round(now.groups), has = (...ids: string[]) => !ids.some(id => hushed.has(id)), out: string[] = [];
-    const all = Math.round(share ? now.things : now.groups * now.each + now.over), each = Math.round(share ? Math.floor(all / n) : now.each), over = all - n * each, single = (w.groups === undefined || w.groups === 1) && !share && form !== 'plates';
+    // Without its plates, a group is only a group.
+    const t = WORDS[lang], form = formOf(w) === 'plates' && !there('plate') ? 'loose' : formOf(w), names = t[form], share = sharing(w), n = Math.round(now.groups), has = (...ids: string[]) => !ids.some(id => hushed.has(id)), out: string[] = [];
+    const all = Math.round(share ? now.things : now.groups * now.each + now.over), each = Math.round(share ? Math.floor(all / n) : now.each), over = all - n * each, single = (w.groups === undefined || w.groups === 1) && !share && formOf(w) !== 'plates';
     if (single) { if (has('each')) out.push(put(t.one, each)); } else if (has('groups')) out.push(put(names[0], n));
     if (w.of) out.push(put(t.is, called(w.of)));
     const done = share && w.shared !== undefined ? Math.min(Math.round(now.shared), n * each) : n * each;
@@ -132,6 +144,7 @@ export const groups: Figure<GroupsValues> = {
     else { if (!single && has(...(share ? ['things', 'groups', 'shared'] : ['each']))) out.push(put(names[1], each)); if (over && has(...(share ? ['things', 'groups', 'shared'] : ['over']))) out.push(put(t.left, over)); }
     if (w.taken !== undefined && has('taken')) out.push(put(t.taken, Math.round(now.taken)));
     const known = has('groups', 'each', 'over', 'things'), sentence = `${n} × ${each}${over ? ` + ${over}` : ''}`;
+    if (there('added') && known && n > 1) out.push(put(t.wrote, `${[...Array(n).fill(each), ...(over ? [over] : [])].join(' + ')} = ${all}`));
     if (there('value') && known && (w.write === 'always' || done >= n * each)) out.push(put(t.wrote, share ? `${all} = ${sentence}` : `${sentence} = ${all}`)); else if (value && known && !single) out.push(put(t.all, all));
     if (value && known && w.taken !== undefined && has('taken')) out.push(`${Math.round(now.taken)}/${all}.`);
     return out.join(' ');

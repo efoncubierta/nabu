@@ -1,5 +1,6 @@
 **Figures of the set `maths`**
 
+- In any of them, a name without its number is all that have it: `"hide": ["l.mark"]` is every mark. And `"hush": ["each"]`, beside `with`, keeps that value from being told to whoever listens, where a page asks for it. The picture stays the same, so give whoever can't see it another way.
 - `fraction`: `{ "id": "f", "kind": "figure", "figure": "fraction", "with": { "parts": 8, "taken": 3 } }`. `parts`, `taken`, and `as`: `bar`, `circle` or `square`. `"wholes": 2` is for more than one whole, such as 7 of 4. `"compare": [{ "parts": 4, "taken": 3 }, { "parts": 8, "taken": 6 }]`, in place of parts and taken, puts them one below the other. `"write": true` writes the fraction beside it. Up to 24 parts, or 100 in a square.
   - `"which": [1, 4, 6]`, in place of taken, colours those parts and not the first ones. `"second": { "taken": 2, "role": "…" }` gives the next two another colour, of the style. `write` is about the first colour.
   - It goes in whole steps. If two sliders move it, write `"taken": "min(t, p)"`, so that nobody takes more than there are. With `"grab": "f"`, viewers take hold of where the colour ends. Where some are compared, it is `"grab": "f.row2"`.
@@ -17,11 +18,13 @@
   - `"hidden": [7]` puts a question mark in place of a number. Nothing says which it is: not the figure, nor an id or a name. A step can show it: `"write": { "l.hidden1": "7" }`. Then write it in the `alt` or the caption too, for whoever listens.
   - Its pieces are `l.point1.value`, `l.jump1.arc2`, `l.jump1.size2`, `l.number3`, `l.mark3` and `l.hidden1`, each counted from the left. With `"choosable": true`, viewers can choose a mark.
   - `"tells": "look"` says where things are by what is written: *Point A: 2 marks after 5*. `"value"` says the numbers.
-- `groups`: `{ "id": "g", "kind": "figure", "figure": "groups", "with": { "groups": 3, "each": 4 } }`. `"over": 1` puts some beside them. `as` is `plates`, `rows` or `loose`. Up to 12 groups of 20, and 100 things in all. `"write": true` writes `3 × 4 = 12` below. While things are being shared out it waits until all are, unless you write `"always"`.
+- `groups`: `{ "id": "g", "kind": "figure", "figure": "groups", "with": { "groups": 3, "each": 4 } }`. `"over": 1` puts some beside them. `as` is `plates`, `rows` or `loose`. Up to 12 groups of 20, and 100 things in all. `"write": true` writes `3 × 4 = 12` below, and `"added"` also `4 + 4 + 4 = 12` over it, which is the piece `g.added`. While things are being shared out it waits until all are, unless you write `"always"`.
   - `"of": "apple"` counts something of the style or its kits, and not plain counters. Take one that is simple, because it gets small.
   - To share out: `{ "groups": 4, "things": 13, "shared": "s" }`. The number in each and what is left over are worked out. `shared` is how many have been given out, one by one, from 0 to all of them: a step or a slider moves it, and those that can't be shared equally stay together. Leave it out and all are shared.
   - To let them be given out by themselves: `"runs": { "s": { "from": 0, "to": 13, "seconds": 14, "wait": 2, "jump": true, "step": 1 } }`, a second or so for each.
   - 3 of 8 with colour: `{ "each": 8, "taken": 3, "as": "rows" }`. The others have only their edge, or are faint.
   - All of them can be sums. In rows, viewers can take hold of `"grab": "g.groups"` and `"grab": "g.each"`, and of `g.groups` and `g.taken` in any. What is shared out goes with the slider alone.
+  - In rows, `"bands": "rows"` puts colour behind each row, and `"columns"` behind each column. With `"both"`, steps can count the same things in the two ways: `"hide": ["g.row", "g.column"]`, then `"show": ["g.row"]`, then `"hide": ["g.row"], "show": ["g.column"]`.
+  - `"hide": ["g.plate"]` leaves the things where they are without their plates, for a step that puts them in.
   - Its pieces are `g.group2.thing3`, `g.left1` and `g.value`, or `g.thing5` where they are shared out.
   - `"tells": "look"` says how many groups there are, how many in each and how many are left over, and `"value"` how many in all.

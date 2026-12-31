@@ -101,3 +101,30 @@ test('the sum is written once all are shared out, unless the author wants it fro
   }
   assert.match(live(board({ groups: 4, things: 12, write: true })), /data-id="g\.value\.|Written/);
 });
+
+const heard = (s: any, step: number) => { const f = kit.sceneFilm(s); return f.frame(f.beats[step].rest, false).match(/aria-label="([^"]*)"/)![1]; };
+
+test('the same things are counted by rows and by columns, and each has its colour behind it', () => {
+  const s = board({ groups: 3, each: 5, as: 'rows', bands: 'both' }, {}, { steps: [{ name: 'One', hide: ['g.row', 'g.column'] }, { name: 'Two', show: ['g.row'] }, { name: 'Three', hide: ['g.row'], show: ['g.column'] }] }), areas = (step: number) => { const f = kit.sceneFilm(s); return (f.frame(f.beats[step].rest, false).match(/<path d="M[^"]+Z" fill="var/g) ?? []).length; };
+  assert.deepEqual([0, 1, 2].map(areas), [0, 3, 5]); for (const k of [kit, pencil]) assert.deepEqual(k.checkScene(s), []);
+  // A row or a column more brings its band.
+  const live = board({ groups: 'n', each: 'm', as: 'rows', bands: 'rows' }, {}, { values: { n: 2, m: 3 }, dials: { n: dial({ from: 1, to: 6 }), m: dial({ from: 1, to: 9 }) } }); assert.deepEqual(kit.checkScene(live), []);
+  says(board({ groups: 3, each: 5, bands: 'rows' }), /bands, which are for/);
+});
+
+test('without their plates they are groups, and a step brings the plates', () => {
+  const s = board({ groups: 3, each: 4, over: 2 }, {}, { steps: [{ name: 'One', hide: ['g.plate'] }, { name: 'Two', show: ['g.plate'] }] });
+  assert.match(heard(s, 0), /^Groups: 3\. In each: 4\. Left over: 2\.$/); assert.match(heard(s, 1), /^Plates: 3\. On each: 4\./); assert.equal(counters(kit.sceneFilm(s).frame(kit.sceneFilm(s).beats[0].rest, false, {})).length, 14); assert.deepEqual(kit.checkScene(s), []);
+});
+
+test('what is added is written too, with as many terms as there are groups', () => {
+  const s = board({ groups: 'n', each: 4, over: 2, write: 'added' }, {}, { values: { n: 3 }, dials: { n: dial({ from: 1, to: 12 }) }, steps: [{ name: 'One', hide: ['g.value'] }, { name: 'Two', show: ['g.value'] }] });
+  assert.match(heard(s, 0), /Written: 4 \+ 4 \+ 4 \+ 2 = 14\.$/); assert.match(heard(s, 1), /4 \+ 4 \+ 4 \+ 2 = 14\. Written: 3 × 4 \+ 2 = 14\.$/); assert.match(alt(s, kit, { n: 2 }), /Written: 4 \+ 4 \+ 2 = 10/); assert.doesNotMatch(alt(s, kit, { n: 1 }), /Written: 4 \+ 2/);
+  for (const k of [kit, pencil]) assert.deepEqual(k.checkScene(s), []); says(board({ groups: 3, things: 12, write: 'added' }), /things to share out/);
+});
+
+test('a value that is hushed is not told, and nothing else changes', () => {
+  const plain = board({ groups: 4, each: 5, as: 'rows' }), quiet = board({ groups: 4, each: 5, as: 'rows' }, { hush: ['groups'] }), bare = (svg: string) => svg.replace(/aria-label="[^"]*"/, '');
+  assert.equal(alt(quiet), 'In each: 5.'); assert.equal(bare(live(plain)), bare(live(quiet))); says(board({ groups: 4, each: 5 }, { hush: ['rows'] }), /hush.*rows.*There is groups, each, over/);
+  assert.doesNotMatch(alt(board({ groups: 4, each: 5, write: true }, { hush: ['each'], tells: 'value' })), /5|20/);
+});

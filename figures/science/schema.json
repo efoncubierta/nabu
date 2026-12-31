@@ -62,6 +62,13 @@
      "const": "circuit",
      "type": "string"
     },
+    "hush": {
+     "description": "Names of its values that it doesn't tell, such as \"each\", where a page asks for one of them. Nothing in the picture changes.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
     "id": {
      "type": "string"
     },
@@ -183,6 +190,13 @@
      "const": "day",
      "type": "string"
     },
+    "hush": {
+     "description": "Names of its values that it doesn't tell, such as \"each\", where a page asks for one of them. Nothing in the picture changes.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
     "id": {
      "type": "string"
     },
@@ -281,6 +295,13 @@
     "figure": {
      "const": "heat",
      "type": "string"
+    },
+    "hush": {
+     "description": "Names of its values that it doesn't tell, such as \"each\", where a page asks for one of them. Nothing in the picture changes.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
     },
     "id": {
      "type": "string"
@@ -405,6 +426,13 @@
     "figure": {
      "const": "light",
      "type": "string"
+    },
+    "hush": {
+     "description": "Names of its values that it doesn't tell, such as \"each\", where a page asks for one of them. Nothing in the picture changes.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
     },
     "id": {
      "type": "string"

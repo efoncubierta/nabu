@@ -45,6 +45,8 @@ export type Unfolded = { board: Plain; wrong: string[]; told: Told[] };
 
 /** What a slider takes hold of: handle, and handle2 for another one that moves with it. */
 const HANDLE = /(^|\.)handle\d*$/;
+/** Whether a piece goes by a name: its own, that of what it belongs to, such as row2 for row2.part1, or the name that several have but for their number, such as mark for mark1 and mark2. */
+const goesBy = (id: string, name: string): boolean => id === name || id.startsWith(`${name}.`) || !/\d$/.test(name) && id.startsWith(name) && /^\d+(\.|$)/.test(id.slice(name.length));
 const isFigure = (i: Item): i is FigureItem => i.kind === 'figure';
 /** How far a drawing keeps from the caption and the sides, and how wide it is at the most. */
 const PAGE = { wide: { x: 70, y: 180, w: 1140, h: 500 }, tall: { x: 45, y: 210, w: 630, h: 700 } }, WIDEST = 1080, EDGE = .02;
@@ -140,15 +142,16 @@ export function unfold(s: Board, { tall, role, roles = [], nature, lang, ...stoc
     // What is never there is left out, except for what a slider takes hold of, and what a step names: a figure can draw less on a tall page.
     const out = [axes, ...items.filter(i => typeof i.when !== 'number' || i.when > 0 || HANDLE.test(i.id) || named.has(`${f.id}.${i.id}`)).map(full)]; made.set(f.id, out); for (const i of out) of.set(i.id, f.id);
 
-    const hushed = new Set(all.filter(v => uses(v.is, s.functions).some(u => quiet.has(u))).map(v => v.name));
-    told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { tall, room, lang: own, value: f.tells === 'value', hushed, there: name => out.some(i => on[i.id] > 0 && `${i.id}.`.startsWith(`${f.id}.${name}.`)), called: part => has(stock.parts, part)?.[0] ?? part }); } });
+    const plain = (name: string) => name.replace(/\d+$/, ''), lost = f.hush?.find(h => !all.some(v => v.name === h || plain(v.name) === h)); if (lost !== undefined) say(`has "hush" with ${lost}, and it has no value called that. There is ${[...new Set(all.map(v => plain(v.name)))].join(', ') || 'none'}`);
+    const hushed = new Set(all.filter(v => uses(v.is, s.functions).some(u => quiet.has(u)) || f.hush?.some(h => h === v.name || h === plain(v.name))).map(v => v.name));
+    told.push({ id: f.id, with: axes.id, says: (raw, on) => { const v = scope(s.functions, raw); return figure.says(Object.fromEntries(all.map(a => [a.name, num(a.is, v)])), f.with, { tall, room, lang: own, value: f.tells === 'value', hushed, there: name => out.some(i => on[i.id] > 0 && goesBy(i.id, `${f.id}.${name}`)), called: part => has(stock.parts, part)?.[0] ?? part }); } });
   });
 
   // Where something is wrong, the rest of the board can still be checked: an empty place stands for the figure.
   const lost = figures.filter(f => !made.has(f.id)), stub = (f: FigureItem): Made[] => [{ id: f.id, kind: 'axes', name: f.id, about: f.id, at: [0, 0], size: [1, 1], x: [0, 1], y: [0, 1], when: 0 } satisfies Axes & { when: 0 } as Made], gone = (id: string) => lost.some(f => id.startsWith(`${f.id}.`));
-  const ids = [...of.keys()], under = (id: string) => ids.filter(i => i.startsWith(`${id}.`));
+  const ids = [...of.keys()], under = (id: string) => of.has(id) ? ids.filter(i => i.startsWith(`${id}.`)) : ids.filter(i => goesBy(i, id));
   /** A figure, a row of one, or something else that has a name. In a step that shows and hides, the one that is named more closely decides: all of it but one row. */
-  const spread = (list: string[] | undefined, but: string[] = []) => list?.filter(id => !gone(id)).flatMap(id => { const all = under(id); return all.length ? all.filter(i => !but.some(b => b.length > id.length && `${i}.`.startsWith(`${b}.`))) : [id]; });
+  const spread = (list: string[] | undefined, but: string[] = []) => list?.filter(id => !gone(id)).flatMap(id => { const all = under(id); return all.length ? all.filter(i => !but.some(b => b.length > id.length && goesBy(i, b))) : [id]; });
   const steps = s.steps.map((q): BoardStep => { const said = { show: q.show, hide: q.hide, highlight: q.highlight }, out = { ...q }; for (const k of ['show', 'hide', 'highlight'] as const) if (said[k]) out[k] = spread(said[k], k === 'show' ? q.hide : k === 'hide' ? q.show : []); return out; });
   const dials = s.dials && Object.fromEntries(Object.entries(s.dials).map(([v, d]) => {
     const out: Held = { ...d }, home = made.has(d.with) ? d.with : of.get(d.with); if (home) out.with = `${home}.axes`;
