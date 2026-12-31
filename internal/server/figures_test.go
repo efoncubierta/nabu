@@ -144,12 +144,12 @@ func TestASetFromAnExtension(t *testing.T) {
 	if _, err := chrome.Find(""); err != nil {
 		t.Skip("needs Google Chrome")
 	}
-	// The fraction of maths under another name, by itself.
+	// The fraction of maths under another name, with the files that it needs.
 	files := map[string]string{
 		"figures/ours/set.json":     `{"title":"Ours","about":"One figure.","figures":{"share":"Equal parts."}}`,
 		"figures/ours/src/index.ts": "import type { FigureSet } from 'nabu/engine/figures/figure.ts';\nimport { fraction } from './fraction.ts';\nexport const set: FigureSet = { id: 'ours', figures: { share: fraction } };\n",
 	}
-	for _, f := range []string{"schema.json", "guide.md", "src/fraction.ts"} {
+	for _, f := range []string{"schema.json", "guide.md", "src/fraction.ts", "src/layout.ts", "src/numbers.ts"} {
 		b, err := nabu.Files.ReadFile("figures/maths/" + f)
 		if err != nil {
 			t.Fatal(err)
