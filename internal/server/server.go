@@ -24,6 +24,7 @@ import (
 	"github.com/efoncubierta/nabu/internal/exports"
 	"github.com/efoncubierta/nabu/internal/extend"
 	"github.com/efoncubierta/nabu/internal/mcpserver"
+	"github.com/efoncubierta/nabu/internal/needs"
 	"github.com/efoncubierta/nabu/internal/store"
 )
 
@@ -84,11 +85,30 @@ func (s *Server) Idle() time.Duration {
 	return time.Since(time.Unix(0, s.last.Load()))
 }
 
+// missing is what a server needs and isn't there: a browser for everything, and ffmpeg for videos.
+func missing() (out []string) {
+	if _, err := chrome.Find(""); err != nil {
+		out = append(out, err.Error())
+	}
+	if m := needs.Missing(); m != "" {
+		out = append(out, m)
+	}
+	return out
+}
+
+// able tells at once, and all together, what a video needs and isn't there.
+func able(kind string) error {
+	if m := missing(); (kind == "video" || kind == "all") && len(m) > 0 {
+		return &api.Error{Status: 503, Code: "not-installed", Message: strings.Join(m, "\n")}
+	}
+	return nil
+}
+
 // Routes are the requests of the API. openapi.json describes the same ones; a test compares them.
 func (s *Server) Routes() map[string]func(*http.Request) (any, error) {
 	return map[string]func(*http.Request) (any, error){
 		"GET /v1/health": func(*http.Request) (any, error) {
-			return api.Health{Name: "nabu", Version: s.Version, Folder: s.Folder, Workspaces: s.store != nil, Catalogue: s.Catalogue}, nil
+			return api.Health{Name: "nabu", Version: s.Version, Folder: s.Folder, Workspaces: s.store != nil, Catalogue: s.Catalogue, Missing: missing()}, nil
 		},
 		"GET /v1/openapi.json":                  func(*http.Request) (any, error) { return json.RawMessage(api.Spec), nil },
 		"GET /v1/extensions":                    func(*http.Request) (any, error) { return s.with.List(), nil },

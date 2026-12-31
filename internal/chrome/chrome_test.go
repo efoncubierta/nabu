@@ -1,6 +1,7 @@
 package chrome
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -71,4 +72,16 @@ func TestAMessageThatIsTooLargeIsNotSent(t *testing.T) {
 		t.Errorf("the next one: %v", err)
 	}
 	c.Close()
+}
+
+// Most containers don't let it make its sandbox. The browser says so and closes, and whoever waits has to hear why.
+func TestWhyABrowserClosed(t *testing.T) {
+	w := &words{}
+	w.Write([]byte("[1:1:FATAL:zygote_host_impl_linux.cc] No usable sandbox! If this is"))
+	if err := w.why(); !errors.Is(err, ErrClosed) || !strings.Contains(err.Error(), "NABU_CHROME_SANDBOX=off") {
+		t.Error(err)
+	}
+	if err := (&words{}).why(); err != ErrClosed {
+		t.Error(err)
+	}
 }

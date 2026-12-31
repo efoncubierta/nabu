@@ -19,6 +19,7 @@ import (
 	"github.com/efoncubierta/nabu/internal/chrome"
 	"github.com/efoncubierta/nabu/internal/engine"
 	"github.com/efoncubierta/nabu/internal/extend"
+	"github.com/efoncubierta/nabu/internal/needs"
 	"github.com/efoncubierta/nabu/internal/video"
 )
 
@@ -376,7 +377,7 @@ func (x *Exports) video(ctx context.Context, j *job, w Work) error {
 	_, err = video.Write(ctx, times, painters, video.Options{Out: filepath.Join(j.folder, "files", filepath.Base(d.ID)+w.Suffix+".mp4"), Width: int(float64(size.Width)*scale + .5), Height: int(float64(size.Height)*scale + .5), FPS: w.FPS, CRF: 18, Sound: track, Still: length.Still,
 		Done: func(n, _ int) { x.change(j, func(e *api.Export) { e.Done = n }) }})
 	if errors.Is(err, video.ErrNoEncoder) {
-		return &api.Error{Code: "no-ffmpeg", Message: "ffmpeg is not installed on the server, and video needs it"}
+		return &api.Error{Code: "no-ffmpeg", Message: needs.How(needs.FFmpeg)}
 	}
 	return err
 }

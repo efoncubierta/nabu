@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/efoncubierta/nabu/api"
+	"github.com/efoncubierta/nabu/internal/needs"
 	"github.com/efoncubierta/nabu/internal/sound"
 )
 
@@ -53,7 +54,7 @@ func listen(ctx context.Context, all []api.Sound) (spoken, error) {
 	for _, s := range all {
 		c, err := sound.Read(ctx, s.Data)
 		if errors.Is(err, sound.ErrNoFFmpeg) {
-			return nil, &api.Error{Code: "no-ffmpeg", Message: "ffmpeg is not installed on the server, and video needs it"}
+			return nil, &api.Error{Code: "no-ffmpeg", Message: needs.How(needs.FFmpeg)}
 		} else if ctx.Err() != nil {
 			return nil, context.Cause(ctx)
 		} else if err != nil {

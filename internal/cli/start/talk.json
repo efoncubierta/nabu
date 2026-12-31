@@ -1,0 +1,18 @@
+{
+  "nabu": 1, "id": "talk", "title": "Say one thing well", "change": "carry",
+  "slides": [
+    { "layout": "title", "title": "Say one\nthing well.", "text": "A talk to change into yours.", "part": "idea", "fill": true,
+      "notes": "This is a talk of four slides. Change its words, and it is yours." },
+    { "scene": "how-an-idea-travels", "fill": true, "notes": [
+      "It begins with an idea, and it is only in your head.",
+      "You draw it, and use few words.",
+      "Now somebody else has it, and can tell it to others." ] },
+    { "layout": "cards", "title": "What helps", "cards": [
+      { "name": "A drawing", "text": "of how it works", "part": "house" },
+      { "name": "An example", "text": "that everybody knows", "part": "apple" },
+      { "name": "Time", "text": "to look at it", "part": "clock" } ],
+      "notes": [ "Three things help. Draw how it works.", "Give an example that everybody knows.", "And give people time to look." ] },
+    { "layout": "close", "title": "Now make\nit yours.", "part": "idea", "fill": "corner",
+      "notes": "Open the file talk dot json, change one line, and make it again." }
+  ]
+}

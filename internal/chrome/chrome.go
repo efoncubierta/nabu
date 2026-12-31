@@ -3,6 +3,7 @@ package chrome
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/efoncubierta/nabu/internal/needs"
 )
 
 // Chrome is a headless browser with its own empty profile, driven over a pipe:
@@ -28,6 +31,30 @@ type Chrome struct {
 	next    int
 	waiting map[int]waiter
 	closed  error
+	said    *words
+}
+
+// words keeps the first that the browser says when something is wrong.
+type words struct {
+	mu  sync.Mutex
+	all []byte
+}
+
+func (w *words) Write(b []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.all = append(w.all, b[:min(len(b), max(0, 8000-len(w.all)))]...)
+	return len(b), nil
+}
+
+// why is ErrClosed, with the reason if it is one that somebody can do something about.
+func (w *words) why() error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if bytes.Contains(w.all, []byte("No usable sandbox")) {
+		return fmt.Errorf("%w: it can't make its sandbox here. In a container, set NABU_CHROME_SANDBOX=off. On Debian, sudo apt install chromium-sandbox. On Ubuntu, use Google Chrome", ErrClosed)
+	}
+	return ErrClosed
 }
 
 // Chrome stops reading a message that is larger than this, and never says so.
@@ -95,16 +122,18 @@ func Start(path string) (*Chrome, error) {
 	if os.Getenv("NABU_CHROME_SANDBOX") == "off" {
 		cmd.Args = slices.Insert(cmd.Args, 1, "--no-sandbox")
 	} else if os.Geteuid() == 0 {
-		return nil, errors.New("Chrome keeps its sandbox only for ordinary users: run Nabu as one, not as root")
+		return nil, errors.New("the browser doesn't draw for root: run nabu as an ordinary user, or in a container set NABU_CHROME_SANDBOX=off")
 	}
 	cmd.ExtraFiles = []*os.File{childIn, childOut} // file descriptors 3 and 4 in the child
+	said := &words{}
+	cmd.Stderr = said
 	if err := cmd.Start(); err != nil {
 		os.RemoveAll(profile)
 		return nil, fmt.Errorf("start Chrome: %w", err)
 	}
 	childIn.Close()
 	childOut.Close()
-	c := &Chrome{cmd: cmd, profile: profile, to: to, waiting: map[int]waiter{}}
+	c := &Chrome{cmd: cmd, profile: profile, to: to, waiting: map[int]waiter{}, said: said}
 	go c.listen(from)
 	return c, nil
 }
@@ -146,9 +175,10 @@ func (c *Chrome) listen(from io.Reader) {
 			ch <- reply{Result: m.Result}
 		}
 	}
+	time.Sleep(50 * time.Millisecond) // for its last words
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.closed = ErrClosed
+	c.closed = c.said.why()
 	for id, w := range c.waiting {
 		w.reply <- reply{Err: c.closed}
 		delete(c.waiting, id)
@@ -369,13 +399,23 @@ func (t *Tab) PDF(ctx context.Context) ([]byte, error) {
 func Find(path string) (string, error) {
 	for _, p := range []string{path, os.Getenv("NABU_CHROME")} {
 		if p != "" {
-			return exec.LookPath(p)
+			found, err := exec.LookPath(p)
+			if err != nil {
+				err = fmt.Errorf("there is no browser at %s, where NABU_CHROME says", p)
+			}
+			return found, err
 		}
 	}
-	for _, p := range []string{"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"} {
+	home, _ := os.UserHomeDir()
+	all := []string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "microsoft-edge", "brave-browser"}
+	for _, name := range []string{"Brave Browser", "Microsoft Edge", "Chromium", "Google Chrome"} { // the last one goes first
+		in := "/Applications/" + name + ".app/Contents/MacOS/" + name
+		all = slices.Insert(all, 0, in, home+in)
+	}
+	for _, p := range all {
 		if found, err := exec.LookPath(p); err == nil {
 			return found, nil
 		}
 	}
-	return "", errors.New("Google Chrome is not installed, or NABU_CHROME should say where it is")
+	return "", errors.New(needs.How(needs.Browser))
 }

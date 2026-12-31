@@ -148,6 +148,9 @@ func (s *Server) make(r *http.Request) (any, error) {
 	if err := read(r, &q); err != nil {
 		return nil, err
 	}
+	if err := able(q.Kind); err != nil {
+		return nil, err
+	}
 	if len(q.Contents) == 0 {
 		return nil, bad("no-content", "contents has the documents to make files of, and the ones they use")
 	}

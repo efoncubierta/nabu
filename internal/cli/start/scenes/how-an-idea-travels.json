@@ -1,0 +1,16 @@
+{
+  "nabu": 1, "id": "how-an-idea-travels", "legend": false,
+  "alt": "An idea becomes a drawing, and the drawing goes to somebody else.",
+  "nodes": [
+    { "id": "idea", "kind": "idea", "label": "Your idea", "about": "What you want others to know.", "at": [0, 0] },
+    { "id": "paper", "kind": "note", "label": "A drawing", "about": "The idea, so that it can be seen.", "at": [1, 0] },
+    { "id": "they", "kind": "person", "label": "Somebody", "about": "Whoever listens.", "at": [2, 0] }
+  ],
+  "edges": [ { "from": "idea", "to": "paper", "kind": "flows" }, { "from": "paper", "to": "they", "kind": "flows" } ],
+  "steps": [
+    { "name": "The idea", "show": ["idea"], "say": ["You have an idea."] },
+    { "name": "The drawing", "show": ["paper"], "flow": ["idea->paper"], "say": ["You draw it."] },
+    { "name": "Somebody has it", "show": ["they"], "flow": ["paper->they"], "say": ["Now somebody else has it."] }
+  ],
+  "tall": { "at": { "idea": [0, 0], "paper": [0, 1], "they": [0, 2] } }
+}

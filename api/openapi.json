@@ -10,7 +10,7 @@
     "/v1/health": {
       "get": {
         "summary": "Who is answering",
-        "responses": {"200": {"description": "Name, version, the folder it works on, whether it keeps workspaces, and whether it has a catalogue, a page for people at /catalogue/"}}
+        "responses": {"200": {"description": "Name, version, the folder it works on, whether it keeps workspaces, and whether it has a catalogue, a page for people at /catalogue/. In missing, what it needs and isn't installed, each with how to get it"}}
       }
     },
     "/v1/openapi.json": {

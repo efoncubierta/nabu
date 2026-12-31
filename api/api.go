@@ -291,11 +291,12 @@ type Brought struct {
 
 // Health says who is answering.
 type Health struct {
-	Name       string `json:"name"`
-	Version    string `json:"version"`
-	Folder     string `json:"folder"`     // that it works on
-	Workspaces bool   `json:"workspaces"` // whether it keeps anything
-	Catalogue  bool   `json:"catalogue"`  // whether there is a page to look at what it has, at /catalogue/
+	Name       string   `json:"name"`
+	Version    string   `json:"version"`
+	Folder     string   `json:"folder"`            // that it works on
+	Workspaces bool     `json:"workspaces"`        // whether it keeps anything
+	Catalogue  bool     `json:"catalogue"`         // whether there is a page to look at what it has, at /catalogue/
+	Missing    []string `json:"missing,omitempty"` // what it needs and isn't installed, each with how to get it
 }
 
 // Error is what the server answers when it can't do something.

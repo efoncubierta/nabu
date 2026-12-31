@@ -388,6 +388,9 @@ func (s *Server) begin(ctx context.Context, q api.ExportRequest, p api.Project, 
 			return nil, err
 		}
 	}
+	if err := able(q.Kind); err != nil {
+		return nil, err
+	}
 	fits := func(kind string) bool { return len(x.Of) == 0 || slices.Contains(x.Of, kind) }
 	switch {
 	case !x.Many && len(q.Documents) != 1:

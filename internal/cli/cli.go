@@ -25,6 +25,8 @@ import (
 
 const help = `nabu: explain things with pictures, step by step, from a scene in JSON.
 
+  nabu new <folder>                 a talk to begin with: change its words, and make it
+
   nabu styles                       the styles there are, which is how things look
   nabu style <style>                its parts, arrows and colours; -for scene|board|deck|kit adds how to write one
   nabu figures                      the sets of figures there are: drawings that know their values, such as a fraction
@@ -93,7 +95,7 @@ func Run(ctx context.Context, version string, args []string, in io.Reader, out, 
 		return fine
 	}
 	do := map[string]func([]string) (int, error){
-		"styles": c.styles, "style": c.style, "figures": c.figures, "schema": c.schema, "kits": c.kits, "extensions": c.extensions, "install": c.install, "kit": c.kit, "check": c.check, "render": c.render, "make": c.make, "mcp": c.mcp, "serve": c.serve,
+		"new": c.start, "styles": c.styles, "style": c.style, "figures": c.figures, "schema": c.schema, "kits": c.kits, "extensions": c.extensions, "install": c.install, "kit": c.kit, "check": c.check, "render": c.render, "make": c.make, "mcp": c.mcp, "serve": c.serve,
 		"projects": c.projects, "project": c.project, "save": c.save, "patch": c.patch, "get": c.get, "remove": c.remove, "export": c.export, "fetch": c.fetchLater, "view": c.view, "catalogue": c.catalogue,
 		"version": func([]string) (int, error) { fmt.Fprintln(out, "nabu", version); return fine, nil },
 	}[args[0]]
@@ -114,6 +116,9 @@ func Run(ctx context.Context, version string, args []string, in io.Reader, out, 
 			c.print(map[string]any{"error": known})
 		} else {
 			fmt.Fprintln(errs, "nabu:", known.Message)
+			if known.Code == "no-style" {
+				fmt.Fprintln(errs, "Say it with -style clean, or begin with nabu new, which makes a folder that has one.")
+			}
 			list(errs, known.Problems)
 		}
 		switch {
