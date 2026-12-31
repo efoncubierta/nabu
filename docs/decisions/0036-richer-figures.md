@@ -1,4 +1,4 @@
-# 0033: More that figures of maths can show
+# 0036: More that figures of maths can show
 
 **Accepted**, 31 December 2026. Built. It adds to [0031](0031-clocks-lines-and-groups.md), and changes nothing that was drawn before.
 

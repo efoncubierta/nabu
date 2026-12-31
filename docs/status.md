@@ -1,10 +1,11 @@
 # Where things stand
 
-**28 December 2026.** Short on purpose. Change it when it stops being true, and leave the reasons to `decisions`.
+**31 December 2026.** Short on purpose. Change it when it stops being true, and leave the reasons to `decisions`.
 
 ## Built
 
 - **The engine**: scenes, maths boards, 3D, slides, video; wide and tall, light and dark; a checker, and places found automatically.
+- **Videos that are heard**: a sound for each step, which then lasts as long, and what moves goes with the words. [Why and how](decisions/0033-a-video-that-is-heard.md). In every video the drawing [fills the frame](decisions/0034-a-video-fills-its-frame.md), with its words above it. And a board can be [arranged anew when tall](decisions/0035-a-drawing-of-its-own-when-tall.md), so that it fills a phone.
 - **Motions**: a step of a scene or a board, and a slide, can have things fade, slide, grow or be drawn, and each style does it in its own way. [Why](decisions/0018-motions.md), and [how boards and slides do it](decisions/0020-motions-on-boards-and-slides.md).
 - **One API**, with a command and an MCP server on top. A request can bring everything it needs, so nothing has to be saved.
 - **Workspaces**: projects and kits with their versions, in SQLite or PostgreSQL. Each one is a closed room, and all of them can be turned off. [How](runbooks/run-a-server.md#for-a-program-around-nabu).
@@ -14,7 +15,7 @@
 - **Values that go on by themselves**: a day that goes round, a clock, things given out one by one. A viewer can always stop them, they start for nobody who asked for less motion, and the check refuses what would flash or jump. See `projects/hands-on` and [0032](decisions/0032-values-that-go-on.md).
 - **Boards a viewer can move**: a slider can take hold of a dot or the tip of a line in the picture, for a point on a number line or a hand that turns, with the mouse, a finger or the keys. See `projects/hands-on`. A slider can also be a switch with two states, or quiet: then its number is neither written nor spoken.
 - **Parts on a board**: a drawing of the style or a kit, which can follow a value: a hand that turns, or counters that grow in number. Everyday has the face of a clock, its two hands and a ten frame. [Why](decisions/0022-values-drive-parts.md).
-- **Figures**: an item that says what it is and gives its values, and draws and describes itself. They come in sets that a project asks for after its style, such as `clean,maths,science`. `fraction`, `clock`, `number-line` and `groups` are in the set `maths`. `circuit`, `light`, `day` and `heat` are in `science`: small models, whose results are worked out. They can colour each part or row, cut a line or a square in a step, and write the sum below: [what they show since](decisions/0033-richer-figures.md). [What a figure is](decisions/0026-figures.md), [why sets](decisions/0029-sets-of-figures.md), [which models, and what they leave out](decisions/0030-models-of-how-things-work.md), [what the ones of maths take, say and refuse](decisions/0031-clocks-lines-and-groups.md), and [how to add one](runbooks/make-a-figure.md).
+- **Figures**: an item that says what it is and gives its values, and draws and describes itself. They come in sets that a project asks for after its style, such as `clean,maths,science`. `fraction`, `clock`, `number-line` and `groups` are in the set `maths`. `circuit`, `light`, `day` and `heat` are in `science`: small models, whose results are worked out. They can colour each part or row, cut a line or a square in a step, and write the sum below: [what they show since](decisions/0036-richer-figures.md). [What a figure is](decisions/0026-figures.md), [why sets](decisions/0029-sets-of-figures.md), [which models, and what they leave out](decisions/0030-models-of-how-things-work.md), [what the ones of maths take, say and refuse](decisions/0031-clocks-lines-and-groups.md), and [how to add one](runbooks/make-a-figure.md).
 - **Solids in a space**, side by side, that fold and turn with a value. [Why](decisions/0023-flat-sides.md).
 - **Photos on a board**, written out in the file, with whose they are below. Lines and circles can point at them. [Why](decisions/0024-photos.md).
 - **Choosing on a board**: items can be marked `choosable`, so that a page can ask which of some of them a viewer picks.
@@ -31,7 +32,7 @@
 
 [The plan](plan.md) has five steps. The first, better decks, is built. Then come a talk as a video, one idea taken all the way, the first release, and a website.
 
-1. **A talk as a video**, from the same deck.
+1. **A talk as a video**, from the same deck. Sounds for each stop are ready for it: see [0033](decisions/0033-a-video-that-is-heard.md). What is missing is the film of a deck, with its changes from slide to slide.
 2. **What real work asks for.** Scenes made in other repositories show what is missing. A part that any style could use comes here.
 
 ## Known, and not done
@@ -49,7 +50,7 @@
 - A part that takes a value follows it on boards only. In a scene and on a slide it stays as it is at the end of its range.
 - The design system doesn't show boards of maths or the layouts of a slide.
 - What is drawn beside the words of a slide is there from the start.
-- In a tall film, a background with a pattern or a tint ends where the drawing does, and plain paper goes on above and below.
+- A video with sound was played in Chrome and in the player of macOS, and not on a phone. The sound is one channel, so music would lose its two sides.
 - The format is still at 1, so bringing something up to date was only tried with a format 2 made up in the tests.
 - An agent made a good kit from the design system alone. What it stumbled on is [put right](../evals/README.md), and has not been tried again.
 - Your own pictures in a scene: not started.

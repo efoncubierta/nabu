@@ -22,8 +22,8 @@
 
   window.steps = film ? film.beats.length : 0;
 
-  /** Puts a scene on the stage that is not part of the project. */
-  window.put = given => { scene = given; film = kit.sceneFilm(given); window.steps = film.beats.length; };
+  /** Puts a scene on the stage that is not part of the project. made is its film, if it is to look otherwise than on a page. */
+  window.put = (given, made) => { scene = given; film = made ?? kit.sceneFilm(given); window.steps = film.beats.length; };
 
   /** Shows one step (from 1; 0 is the last) or moment, and returns its size and alt text. */
   window.still = async ({ step = 0, at = -1, tall = false, caption = false }) => {

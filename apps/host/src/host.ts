@@ -3,6 +3,7 @@ import { type Deck, decks } from '../../../packages/engine/src/deck.ts';
 import { type Loose, loose } from '../../../packages/engine/src/arrange.ts';
 import type { FigureSet } from '../../../packages/engine/src/figures/figure.ts';
 import { strangers, withFigures } from '../../../packages/engine/src/figures/index.ts';
+import { framed, spoken } from '../../../packages/engine/src/filming.ts';
 import type { Film } from '../../../packages/engine/src/player.ts';
 import { size } from '../../../packages/engine/src/boxes.ts';
 import { type Change, type Problem } from '../../../packages/engine/src/problems.ts';
@@ -198,8 +199,12 @@ export function host(raw: Kit, pack: Doc, source: string, css: string, schemas: 
     layouts: Object.keys(style.slides), guide,
   });
 
-  /** Gets a scene ready to be filmed, and says how long it is and when its steps are. */
-  async function film(d: Doc, theme: string) { document.getElementById('stage')!.className = 'film'; await prepare(theme); page.put(strip(d)); const f = kit.sceneFilm(strip(d)); return { seconds: f.end, steps: f.beats.map((b: any) => b.from) }; }
+  /** Gets a scene ready to be filmed, from one of its steps to another, and says when it begins and ends and when each of those steps does. said has the seconds of the sound of each step, from the first of the scene. */
+  async function film(d: Doc, theme: string, { from = 1, to, said = [] }: { from?: number; to?: number; said?: (number | null)[] } = {}) {
+    document.getElementById('stage')!.className = 'film'; await prepare(theme);
+    const s = spoken(strip(d) as any, said), whole = kit.sceneFilm(s) as Film, all = whole.beats.length, last = to ?? all, wrong = from > last || last > all ? `it has ${all} steps, not ${Math.max(from, last)}` : said.length > all ? `it has ${all} steps, and there is a sound for step ${said.length}` : undefined; if (wrong) return { wrong, steps: [] };
+    page.put(s, framed(whole, style.letters.say, from, last)); return { from: whole.beats[from - 1].from, to: whole.beats[last]?.from ?? whole.end, steps: whole.beats.map(b => b.from) };
+  }
 
   /** What to keep when a scene is saved. One that breaks the format stays as it is, and its check says why. */
   const finish = (d: Doc) => { try { return misshapen(d).length ? { doc: d, placed: [] } : { doc: settle(d), placed: homeless(d) }; } catch { return { doc: d, placed: [] }; } };

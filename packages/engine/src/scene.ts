@@ -2,6 +2,7 @@ import { type Loose, type Verdict, arrange } from './arrange.ts';
 import { type Box, type Key, caption as lines, inside, letters, size, spread, track, wide } from './boxes.ts';
 import type { Bit } from './change.ts';
 import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg, v } from './draw.ts';
+import { paced } from './filming.ts';
 import type { Film, Thing, Viewer } from './player.ts';
 import { type Code, type Finding, said } from './problems.ts';
 import type { Camera, Letters, Motion, Place, Style } from './style.ts';
@@ -154,7 +155,7 @@ export function engine(style: Style) {
   }
 
   /* ---------- time ---------- */
-  type Plan = { end: number; beats: { from: number; rest: number; name?: string; say: string[] }[]; on: Record<string, { start: number; keys: Key[] }>; dim: Record<string, { start: number; keys: Key[] }>; moves: { id: string; t: number; to: Cell }[]; becomes: { id: string; t: number; to: string }[]; motions: { id: string; t: number; motion?: Motion }[]; flows: { id: string; t: number }[]; cams: { t: number; on: string; zoom: number }[] };
+  type Plan = { end: number; beats: { from: number; rest: number; name?: string; say: string[] }[]; on: Record<string, { start: number; keys: Key[] }>; dim: Record<string, { start: number; keys: Key[] }>; moves: { id: string; t: number; dur: number; to: Cell }[]; becomes: { id: string; t: number; to: string }[]; motions: { id: string; t: number; motion?: Motion }[]; flows: { id: string; t: number; dur: number }[]; cams: { t: number; on: string; zoom: number }[] };
   const plans = new WeakMap<Scene, Plan>();
 
   function plan(s: Scene): Plan {
@@ -193,9 +194,9 @@ export function engine(style: Style) {
       gone.forEach(id => set(id, at, fall));
       if (gone.length) at += fall;
       const moving = Object.entries(q.move ?? {}), turning = Object.entries(q.become ?? {});
-      moving.forEach(([id, to]) => p.moves.push({ id, t: at, to }));
+      const slow = moving.length ? paced(q, at - from, M.change) : M.change; moving.forEach(([id, to]) => p.moves.push({ id, t: at, dur: slow, to }));
       turning.forEach(([id, to]) => { how(id, at); p.becomes.push({ id, t: at, to }); });
-      if (moving.length || turning.length) { at += moving.length ? M.change : 2 * M.grow; end = Math.max(end, at); }
+      if (moving.length || turning.length) { at += moving.length ? Math.max(slow, turning.length ? 2 * M.grow : 0) : 2 * M.grow; end = Math.max(end, at); }
       const fresh = (ids: string[]) => ids.filter(id => !before[id] && vis[id]);
       // Places first, then the parts one by one, then the arrows between them.
       const order = (ids: string[]) => { const list = q.show ?? []; return [...ids].sort((a, b) => (list.indexOf(a) + 1 || 99) - (list.indexOf(b) + 1 || 99)); };
@@ -207,7 +208,7 @@ export function engine(style: Style) {
       const focus = new Set(q.highlight ?? []), back = focus.size ? new Set(everything.filter(id => !focus.has(id))) : new Set<string>();
       for (const id of everything) if (back.has(id) !== dimmed.has(id)) { p.dim[id].keys.push({ t: from + .2, dur: M.grow, to: back.has(id) ? 1 : 0 }); }
       dimmed = back;
-      (q.flow ?? []).forEach((id, k) => { p.flows.push({ id, t: at + k * M.change }); end = Math.max(end, at + (k + 1) * M.change); });
+      const crosses = q.flow?.length ? paced(q, at - from, M.change, q.flow.length) : 0; (q.flow ?? []).forEach((id, k) => { p.flows.push({ id, t: at + k * crosses, dur: crosses }); end = Math.max(end, at + (k + 1) * crosses); });
       t = from + Math.max(q.hold ?? M.beat, end - from + 1.5);
       p.beats.push({ from, rest: t - .05, name: q.name, say: q.say ?? [] });
     });
@@ -234,10 +235,10 @@ export function engine(style: Style) {
     for (const id of Object.keys(p.on)) { st.on[id] = clamp(track(p.on[id], t)); st.dim[id] = clamp(track(p.dim[id], t)); }
     for (const n of L.nodes) { st.at[n.id] = n.at; st.kind[n.id] = [n.kind, 1]; }
     // A move is written for the wide version; the tall one makes the same change of cell.
-    for (const m of p.moves) if (t > m.t) { const a = st.at[m.id], k = ease((t - m.t) / M.change), wide = s.nodes.find(n => n.id === m.id)!.at, to: P = tall ? [s.tall.at[m.id][0] + m.to[0] - wide[0], s.tall.at[m.id][1] + m.to[1] - wide[1]] : [m.to[0], m.to[1]]; st.at[m.id] = [mixed(a[0], to[0], k), mixed(a[1], to[1], k), a[2]]; }
+    for (const m of p.moves) if (t > m.t) { const a = st.at[m.id], k = ease((t - m.t) / m.dur), wide = s.nodes.find(n => n.id === m.id)!.at, to: P = tall ? [s.tall.at[m.id][0] + m.to[0] - wide[0], s.tall.at[m.id][1] + m.to[1] - wide[1]] : [m.to[0], m.to[1]]; st.at[m.id] = [mixed(a[0], to[0], k), mixed(a[1], to[1], k), a[2]]; }
     for (const b of p.becomes) if (t > b.t) { const k = (t - b.t) / M.grow; st.kind[b.id] = k < 1 ? [st.kind[b.id][0], 1 - ease(k)] : [b.to, ease(k - 1)]; }
     for (const m of p.motions) if (t > m.t) st.motion[m.id] = m.motion;
-    for (const f of p.flows) { const k = (t - f.t) / M.change; if (k > 0 && k < 1) st.flow[f.id] = k; }
+    for (const f of p.flows) { const k = (t - f.t) / f.dur; if (k > 0 && k < 1) st.flow[f.id] = k; }
     for (const c of p.cams) if (t > c.t) st.camera.push({ on: c.on, zoom: c.zoom, k: ease((t - c.t) / M.change) });
     return st;
   }
@@ -453,12 +454,13 @@ export function engine(style: Style) {
     // A picture hides what is inside it from a screen reader. A group of buttons must not.
     return o.viewer ? picture.replace('role="img"', 'role="group"') : picture;
   };
-  function drawn(s: Scene, seconds: number, o: FrameOptions = {}): { W: number; H: number; bits: Bit[] } {
+  /** covers is for a trimmed drawing whose background still has to be as high as the frame. */
+  function drawn(s: Scene, seconds: number, o: FrameOptions = {}, covers = false): { W: number; H: number; bits: Bit[] } {
     const p = plan(s), t = Math.max(0, Math.min(p.end, seconds)), tall = !!o.tall, Z = size(tall), { cam, H } = fit(s, o), st = stateAt(s, t, tall), chosen = o.viewer?.chosen, now = look(s, st, tall, cam, Z.W, H);
     if (chosen && st.on[chosen] > 0) st.dim = spotlight(s, chosen);
     let beat = p.beats[0]; for (const b of p.beats) if (t >= b.from) beat = b;
     const say = o.caption === false ? '' : sayLines(beat.say, tall).map((l, i) => T(tall ? 40 : 64, Z.sayY + i * Z.sayGap, esc(l), { f: SAY.font, s: Z.say, w: SAY.weight, halo: 'bg' })).join('');
-    const ground = rect(0, 0, Z.W, H, 'bg') + (s.background && s.background !== 'plain' ? viewOf(s).ground(s.background, now, Z.W, H) : ''), key = legend(s, tall, Z.W, H);
+    const G = covers ? Z.H : H, ground = rect(0, 0, Z.W, G, 'bg') + (s.background && s.background !== 'plain' ? viewOf(s).ground(s.background, now, Z.W, G) : ''), key = legend(s, tall, Z.W, H);
     return { W: Z.W, H, bits: [{ id: 'ground', like: ground, art: ground }, ...place(s, st, tall, now, o.viewer).bits, { id: 'legend', like: key, art: key }, { art: say }] };
   }
   /** One step at rest, trimmed to the drawing and without the caption: a picture for an article. */
@@ -540,15 +542,15 @@ export function engine(style: Style) {
   const checkScene = (s: Scene): string[] => [...new Set(findings(s).map(said))];
 
   /** The room that the drawing takes in some steps, without its caption. A camera that moves already chose what is seen, so it keeps the whole frame. */
-  function extent(s: Scene, tall: boolean, from: number, to: number): Place {
-    const { W, H, m } = size(tall), { cam } = fit(s, { tall, caption: false }), all = plan(s).beats.slice(from - 1, to).map(b => stateAt(s, b.rest, tall)); if (all.some(st => st.camera.at(-1)?.on)) return { x: 0, y: 0, w: W, h: H };
+  function extent(s: Scene, tall: boolean, from: number, to: number, trim = false): Place {
+    const { W, H, m } = size(tall), { cam, H: end } = fit(s, { tall, caption: false, trim }), all = plan(s).beats.slice(from - 1, to).map(b => stateAt(s, b.rest, tall)); if (all.some(st => st.camera.at(-1)?.on)) return { x: 0, y: 0, w: W, h: H };
     const pts = all.flatMap(st => place(s, st, tall, cam, undefined, true).boxes.flatMap(b => b.points)), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); if (!pts.length) return { x: 0, y: 0, w: W, h: H };
-    if (legendRows(s, tall)) { xs.push(m, W - m); ys.push(H - 14); }
+    if (legendRows(s, tall)) { xs.push(m, W - m); ys.push(end - 14); }
     const x = Math.min(...xs) - 8, y = Math.min(...ys) - 8; return { x, y, w: Math.max(...xs) + 8 - x, h: Math.max(...ys) + 8 - y };
   }
   const sceneFilm = (s: Scene): Film => {
-    const p = plan(s);
-    return { bits: (t, tall) => drawn(s, t, { tall }).bits, bare: { bits: (t, tall, viewer) => drawn(s, t, { tall, viewer, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(s, t, { tall, viewer, caption: false }), words: t => { let b = p.beats[0]; for (const x of p.beats) if (t >= x.from) b = x; return b.say; }, sayings: (from, to) => p.beats.slice(from - 1, to).map(b => b.say), extent: (tall, from, to) => extent(s, tall, from, to) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, stateAt(s, t, false), id) };
+    const p = plan(s), flies = p.cams.length > 0; // a camera chose its frame, and the drawing keeps it
+    return { bits: (t, tall) => drawn(s, t, { tall }).bits, bare: { bits: (t, tall, viewer) => drawn(s, t, { tall, viewer, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(s, t, { tall, viewer, caption: false }), words: t => { let b = p.beats[0]; for (const x of p.beats) if (t >= x.from) b = x; return b.say; }, sayings: (from, to) => p.beats.slice(from - 1, to).map(b => b.say), extent: (tall, from, to) => extent(s, tall, from, to), ...(flies ? {} : { played: { bits: (t: number, tall: boolean, viewer?: Viewer) => drawn(s, t, { tall, viewer, caption: false, trim: true }, true).bits, extent: (tall: boolean, from: number, to: number) => extent(s, tall, from, to, true) } }) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(s, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, stateAt(s, t, false), id) };
   };
   return { sceneFrame, sceneStill, sceneFilm, checkScene, findings, placed };
 }

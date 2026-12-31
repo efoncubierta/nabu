@@ -48,7 +48,10 @@ type Server struct {
 	fine    map[[32]byte]bool // kits that were sent, and can be drawn
 }
 
-const biggest = 8 << 20 // of a request, in bytes. A complete one has every kit and scene
+const (
+	biggest = 8 << 20  // of a request, in bytes. A complete one has every kit and scene
+	louder  = 32 << 20 // of one for files, which can bring the sounds of a video
+)
 
 // New makes a server. Exports are made in a folder in data, and go to files when they are finished. Without a store it has no workspaces, and keeps nothing else. Without extensions, with is extend.New().
 func New(source fs.FS, folder, data string, db *store.Store, files *exports.Files, token, version string, with *extend.Set) *Server {
@@ -125,7 +128,11 @@ func (s *Server) Handler() http.Handler {
 	open := http.NewServeMux()
 	for route, answer := range s.Routes() {
 		open.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) {
-			r.Body = http.MaxBytesReader(w, r.Body, biggest)
+			most := int64(biggest)
+			if strings.HasSuffix(route, "/exports") {
+				most = louder
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, most)
 			out, err := answer(r)
 			if err != nil {
 				fail(w, err)
@@ -228,7 +235,7 @@ func fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.As(err, &known):
 	case errors.As(err, &big):
-		known = &api.Error{Status: 413, Code: "too-big", Message: "a request can be 8 MB at most"}
+		known = &api.Error{Status: 413, Code: "too-big", Message: "a request can be 8 MB at most, and one for files with sounds 32 MB"}
 	default:
 		slog.Error("request failed", "error", err)
 		known = &api.Error{Status: 500, Code: "failed", Message: err.Error()}

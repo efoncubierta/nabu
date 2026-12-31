@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -487,6 +488,26 @@ func making(f *flag.FlagSet, q *api.ExportRequest) {
 	f.Float64Var(&q.To, "to", 0, "last second of a video; 0 is the end")
 	f.IntVar(&q.FPS, "fps", 30, "frames for each second of a video")
 	f.IntVar(&q.Size, "size", 1080, "pixels on the short side of a video")
+	f.Func("steps", "steps to show in a video, such as 2-5; left out, all of them", func(both string) error {
+		from, to, ok := strings.Cut(both, "-")
+		if !ok {
+			to = from
+		}
+		a, err := strconv.Atoi(from)
+		b, more := strconv.Atoi(to)
+		q.Steps = []int{a, b}
+		return errors.Join(err, more)
+	})
+	f.Func("sound", "what is heard in a step of a video, such as 1=hello.mp3, in MP3, WAV or Ogg; more than once for more. The step lasts what it takes", func(one string) error {
+		step, path, _ := strings.Cut(one, "=")
+		n, err := strconv.Atoi(step)
+		if err != nil || path == "" {
+			return errors.New("say the step and the file, such as 1=hello.mp3")
+		}
+		b, err := os.ReadFile(path)
+		q.Sounds = append(q.Sounds, api.Sound{Step: n, Data: b})
+		return err
+	})
 }
 
 func (c *command) export(args []string) (int, error) {

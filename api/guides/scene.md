@@ -8,6 +8,7 @@ A scene is a diagram of parts and arrows that unfolds in steps.
 - Steps do the teaching. Each has a short `name`, what to `say`, what arrives in `show`, and what goes in `hide`. What no step mentions follows what it is attached to. A step can also make one part `become` another, send something along an arrow with `flow`, or `highlight` a few.
 - `motion` says how what a step shows, hides or turns into something does it. Leave it out for most steps: every style has a way of its own. Choose one when it means something: `fade` for what was there and is only now noticed, `slide` for what comes from somewhere else, `grow` for what begins small, `draw` for what is being worked out. One or two kinds in a scene are plenty.
 - `say` is one or two lines of about 45 letters. On a tall screen they are wrapped into three at most.
+- For a video that is heard, write `say` as somebody would say it aloud: short sentences, and no brackets or signs. The step lasts as long as its sound, and what moves goes with it, so say what is seen moving.
 - One new idea for each step, and three to six steps. The first step already shows something.
 - The caption says what the picture can't. `alt` tells the whole story in words.
 - `label` names a part for this story, and `about` is what people read when they click it. Without one they get the style's own words, so write it.

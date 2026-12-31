@@ -1,3 +1,4 @@
+import { paced } from './filming.ts';
 import { type Box, type Track, faded, caption as lines, inside, letters, size, spread, track, wide } from './boxes.ts';
 import type { Bit } from './change.ts';
 import { type P, T, clamp, dPath, ease, esc, even, f1, mixed, rect, svg } from './draw.ts';
@@ -127,8 +128,19 @@ export interface Board {
   /** Drawn in this order. */
   items: Item[];
   steps: BoardStep[];
-  /** Where axes, spaces, photos, equations, figures and the parts on the page go in the portrait version. Only a figure finds its own place there. */
-  tall?: Record<string, { at?: At; size?: At | number; /** Moves its label there, instead of the nudge of the wide version. */ nudge?: At }>;
+  /**
+   * Where axes, spaces, photos, equations, figures and the parts on the page go in the portrait version. Only a figure finds its own place there.
+   * What stands on axes keeps its place on them, unless it says another here, with `on`.
+   */
+  tall?: Record<string, Upright>;
+}
+/** The place of something in the portrait version. What is left out is as in the wide one. */
+export interface Upright {
+  /** For what stands on axes: the same axes again. Then the rest is in their units, and can use the values. Without it, what stands on axes keeps its place on them. */ on?: string;
+  /** In pixels, or with `on` two sums in the units of the axes. */ at?: [Num, Num]; size?: At | number;
+  /** Where a line or a vector on axes starts and ends, or where an area does. */ from?: [Num, Num] | Num; to?: [Num, Num] | Num;
+  /** The other edges of an area on axes. */ y?: Num; base?: Num;
+  /** Moves its label there, instead of the nudge of the wide version. */ nudge?: At;
 }
 
 type Plan = { /** When each step has settled. */ still: number[]; end: number; beats: { from: number; rest: number; name?: string; say: string[] }[]; on: Record<string, Track>; dim: Record<string, Track>; values: Record<string, Track>; writes: { id: string; t: number; to: Maths }[]; motions: { id: string; t: number; motion?: Motion }[] };
@@ -150,11 +162,18 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
   const viewOf = (s: Plain) => style.views[s.view ?? Object.keys(style.views)[0]];
 
   /** Boards with their figures as items, wide and tall. Everything below draws and checks those. */
+  /** What of its place each kind can have again when tall. The rest of a board is the same in both. */
+  const AGAIN: Partial<Record<Item['kind'], (keyof Upright)[]>> = { part: ['at', 'size'], dot: ['at', 'size'], equation: ['at'], line: ['from', 'to'], vector: ['from', 'to'], area: ['from', 'to', 'y', 'base'] };
+  const upright = (tall: boolean, u: Unfolded): Unfolded => {
+    if (!tall) return u; let some = false; const on = new Set(u.board.items.filter(i => i.kind === 'axes').map(i => i.id));
+    const items = u.board.items.map(i => { const own = u.board.tall[i.id], again = own && 'on' in i && own.on === i.on && on.has(i.on!) ? (AGAIN[i.kind] ?? []).filter(k => own[k] !== undefined) : []; if (!again.length) return i; some = true; return { ...i, ...Object.fromEntries(again.map(k => [k, own[k]])) } as typeof i; });
+    return some ? { ...u, board: { ...u.board, items } } : u;
+  };
   const opened = new WeakMap<Board, [Unfolded?, Unfolded?]>(), speaking = new WeakSet<Plain>();
-  const open = (s: Board, tall = false): Unfolded => { const both = opened.get(s) ?? []; opened.set(s, both); const u = both[+tall] ??= unfold(s, { tall, role: Object.values(style.parts)[0][1], roles: Object.values(style.parts).map(p => p[1]), nature: style.nature, lang: style.lang, parts: style.parts, figures: style.figures, elsewhere: style.elsewhere }); if (u.told.length || u.wrong.length) speaking.add(u.board); return u; };
+  const open = (s: Board, tall = false): Unfolded => { const both = opened.get(s) ?? []; opened.set(s, both); const u = both[+tall] ??= upright(tall, unfold(s, { tall, role: Object.values(style.parts)[0][1], roles: Object.values(style.parts).map(p => p[1]), nature: style.nature, lang: style.lang, parts: style.parts, figures: style.figures, elsewhere: style.elsewhere })); if (u.told.length || u.wrong.length) speaking.add(u.board); return u; };
   const made = (s: Board, tall = false): Plain => { const u = open(s, tall); if (u.wrong.length) throw new Error(`Scene ${s.id}: ${mistakes(s).join('; ')}`); return u.board; };
   /** What can't be drawn. The figures say what is wrong with them, and the rest is checked without them. */
-  const mistakes = (s: Board): string[] => { const u = open(s); return [...validate(u.board), ...u.wrong]; };
+  const mistakes = (s: Board): string[] => { const u = open(s), wide = validate(u.board), t = u.board.tall && Object.values(u.board.tall).some(x => x.on !== undefined) ? validate(open(s, true).board) : []; return [...wide, ...t.filter(x => !wide.includes(x)).map(x => `in the tall version ${x}`), ...u.wrong]; };
   /** What is said to whoever can't see it, at a moment, about the wide version or the tall one: what the author wrote, and then every figure on screen. */
   const heardOf = (s: Board, st: State, tall = false): string => { const all = open(s, tall).told.filter(f => st.on[f.with] > 0).map(f => f.says(st.raw, st.on)), own = s.alt?.trim() ?? ''; return !all.length ? s.alt ?? '' : [...(own ? [/[.!?…]$/.test(own) ? own : `${own}.`] : []), ...all].join(' '); };
 
@@ -214,6 +233,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       }
       if ((i.kind === 'axes' || i.kind === 'space' || i.kind === 'photo' || i.kind === 'equation' && i.on === undefined) && !s.tall[i.id]) out.push(`${i.id} has no place in the tall version`);
     }
+    for (const [id, own] of Object.entries(s.tall ?? {})) if (own.on !== undefined) { const i = ids.get(id), was = i && 'on' in i ? i.on : undefined; if (was !== own.on || ids.get(own.on)?.kind !== 'axes') out.push(`${id} says on ${own.on} when tall, and has to stand on the same axes in both versions`); }
     for (const [v, d] of Object.entries(s.dials ?? {})) {
       const who = `the slider for ${v}`;
       if (!values.has(v)) out.push(`${who} moves nothing: ${v} has no value`);
@@ -270,9 +290,10 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       const figure = (id: string | undefined) => id === undefined ? undefined : s.items.find(x => x.id === id)?.figure; let wait = 0;
       fresh.forEach((id, k) => { vis[id] = true; how(id); p.on[id].keys.push({ t: at, dur: long(id), to: 1 }); wait = Math.max(wait, long(id) * .8); if (figure(id) === undefined || figure(id) !== figure(fresh[k + 1])) { at += wait; wait = 0; } });
       const old = scope(s.functions, now), set = Object.entries(q.set ?? {}).map(([k, n]) => [k, num(n, old)] as const).filter(([k, n]) => now[k] !== n), write = Object.entries(q.write ?? {});
-      for (const [k, n] of set) { now[k] = n; p.values[k].keys.push({ t: at, dur: M.change, to: n }); }
+      const slow = set.length ? paced(q, at - from, M.change) : M.change; // equations take what they always do
+      for (const [k, n] of set) { now[k] = n; p.values[k].keys.push({ t: at, dur: slow, to: n }); }
       for (const [id, to] of write) p.writes.push({ id, t: at, to });
-      if (set.length || write.length) at += M.change;
+      if (set.length || write.length) at += slow;
       const focus = new Set(q.highlight ?? []), back = new Set(focus.size ? s.items.map(x => x.id).filter(id => !focus.has(id)) : []);
       for (const { id } of s.items) if (back.has(id) !== dimmed.has(id)) p.dim[id].keys.push({ t: from + .2, dur: M.grow, to: back.has(id) ? 1 : 0 });
       dimmed = back;
@@ -488,8 +509,8 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
         const { at, s: k, values } = partOf(s, i, v, tall), part = dataOf(i.part), made = part && artOf(part, values), to = ([x, y]: P): P => [at[0] + x * k, at[1] + y * k], half = made ? 0 : viewOf(s).foot(i.part, 0)[0];
         if (made && i.role) for (const q of made.strokes) { if (q.fill === part.role) q.fill = i.role; if (q.on === part.role) q.on = i.role; }
         art += faded(on * (i.paint === undefined ? 1 : mixed(FAINT, 1, clamp(num(i.paint, v)))), 0)(B.part!(i.part, at, k, made));
-        const ls = made ? made.strokes.map(q => (q.closed ? [...q.points, q.points[0]] : q.points).map(to)) : [([[-half, -52], [half, -52], [half, 50], [-half, 50], [-half, -52]] as P[]).map(to)];
-        for (const l of ls) boxes.push({ what: `the part ${i.id}`, owner: i.id, kind: 'path', points: even(l, 6) });
+        const solid = on === 1 && i.paint === undefined, ls = made ? made.strokes.map(q => (q.closed ? [...q.points, q.points[0]] : q.points).map(to)) : [([[-half, -52], [half, -52], [half, 50], [-half, 50], [-half, -52]] as P[]).map(to)];
+        ls.forEach((l, n) => { const q = made?.strokes[n]; boxes.push({ what: `the part ${i.id}`, owner: i.id, kind: 'path', points: even(l, 6), ...(solid && q?.closed && q.fill ? { hides: true } : {}) }); });
         if (viewer) area += `<path d="${ls.map(l => dPath(l)).join('')}" fill="none" stroke="none" stroke-width="${tall ? 32 : 24}" pointer-events="all"/>`;
       } else if (i.kind === 'space') {
         const { see, tilt } = spaces.get(i.id)!, low = corners([i.x, i.y, i.z], i.z[0]).map(p => see(p).at), high = corners([i.x, i.y, i.z], i.z[1]).map(p => see(p).at), edges: P[][] = low.flatMap((p, k) => [[p, low[(k + 1) % 4]], [high[k], high[(k + 1) % 4]], [p, high[k]]]);
@@ -752,21 +773,26 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
       for (const b of boxes) if (b.kind === 'head') { const i = s.items.find(x => x.id === b.owner) as Vector, f = s.items.find(x => x.id === i.on) as Axes, { at, size: z } = { at: f.at, size: f.size, ...(tall ? s.tall[f.id] : {}) } as { at: At; size: At }, [x, y] = b.points[0]; if (x < at[0] - 1 || x > at[0] + z[0] + 1 || y < at[1] - 1 || y > at[1] + z[1] + 1) say('outside', `${b.what} leaves its axes`, b.owner); }
       // Whoever turns a space sees things pass in front of each other. That is what depth looks like.
       const deep = (id: string) => { const i = s.items.find(x => x.id === id)!; return i.kind === 'space' || 'on' in i && s.items.find(x => x.id === i.on)?.kind === 'space'; }, pass = (a: Box, b: Box) => beat.round && deep(a.owner) && deep(b.owner);
+      // Words on a card: what the card hides is not in their way. A card is drawn after everything of an earlier order, and after the items before it.
+      const nth = new Map(s.items.map((i, n) => [i.id, ORDER[i.kind] * 1e4 + n])), back = (b: Box) => (nth.get(b.owner) ?? Infinity) * 1e4 + boxes.indexOf(b) / 1e4;
       texts.forEach((a, k) => {
-        const pts = spread(a);
+        const pts = spread(a), card = Math.max(-Infinity, ...boxes.filter(b => b.hides && pts.every(p => inside(p, b.points))).map(back));
         for (const b of texts.slice(k + 1)) if (!pass(a, b) && (pts.some(p => inside(p, b.points)) || spread(b).some(p => inside(p, a.points)))) say('overlap', `${a.what} overlaps ${b.what}`, a.owner);
-        for (const b of boxes) { if (pass(a, b)) continue; if (b.kind === 'path' && b.points.some(p => inside(p, a.points))) say('overlap', `${a.what} sits on ${b.what}`, a.owner); if (b.kind === 'solid' && b.points.some(p => inside(p, a.points))) say('overlap', `${a.what} covers ${b.what}`, a.owner); }
+        for (const b of boxes) { if (pass(a, b)) continue; if (b.kind === 'path' && b.points.some(p => inside(p, a.points)) && back(b) > card) say('overlap', `${a.what} sits on ${b.what}`, a.owner); if (b.kind === 'solid' && b.points.some(p => inside(p, a.points))) say('overlap', `${a.what} covers ${b.what}`, a.owner); }
       });
     });
     return found.map(f => { const figure = f.owner && s.items.find(i => i.id === f.owner)?.figure; return figure ? { ...f, owner: figure } : f; });
   }
   const checkScene = (s: Board): string[] => [...new Set(findings(s).map(said))];
   /** The room that the board takes in some steps, without its caption, and wherever a viewer can move it. */
-  function extent(s: Plain, tall: boolean, from: number, to: number): Place {
-    const moved = Object.entries(s.dials ?? {}).flatMap(([v, d]) => Array.from({ length: 5 }, (_, k) => { const r = range(d); return { [v]: r.from + Math.round((r.to - r.from) * k / 4 / r.step) * r.step }; })), gone = Object.entries(s.runs ?? {}).flatMap(([v, r]) => Array.from({ length: 13 }, (_, k) => ({ [v]: mixed(r.from, r.to, k / 12) })));
-    const pts = plan(s).beats.slice(from - 1, to).flatMap((b, n) => [[], ...moved.map(v => [v]), ...gone.filter(g => goesOn(s, Object.keys(g)[0], from - 1 + n)).map(g => [undefined, g])].flatMap(([v, g]) => place(s, stateAt(s, b.rest, v, g), tall, undefined, true).boxes.flatMap(x => x.points))), { W, H } = size(tall); if (!pts.length) return { x: 0, y: 0, w: W, h: H };
+  function extent(s: Plain, tall: boolean, from: number, to: number, played = false): Place {
+    const moved = Object.entries(played ? {} : s.dials ?? {}).flatMap(([v, d]) => Array.from({ length: 5 }, (_, k) => { const r = range(d); return { [v]: r.from + Math.round((r.to - r.from) * k / 4 / r.step) * r.step }; })), gone = Object.entries(s.runs ?? {}).flatMap(([v, r]) => Array.from({ length: 13 }, (_, k) => ({ [v]: mixed(r.from, r.to, k / 12) })));
+    /** Two corners of each moment, because all of its points in all of them are more than a function takes. */
+    const around = (all: P[]): P[] => { const c = [[Infinity, Infinity], [-Infinity, -Infinity]] as [P, P]; for (const [x, y] of all) { c[0] = [Math.min(c[0][0], x), Math.min(c[0][1], y)]; c[1] = [Math.max(c[1][0], x), Math.max(c[1][1], y)]; } return all.length ? c : []; };
+    const between = !played ? [] : plan(s).beats.slice(from - 1, to).flatMap((b, n) => s.steps[from - 1 + n].set ? Array.from({ length: 11 }, (_, k) => around(place(s, stateAt(s, mixed(b.from, b.rest, (k + 1) / 12)), tall, undefined, true).boxes.flatMap(x => x.points))) : []).flat();
+    const pts = plan(s).beats.slice(from - 1, to).flatMap((b, n) => [[], ...moved.map(v => [v]), ...gone.filter(g => goesOn(s, Object.keys(g)[0], from - 1 + n)).map(g => [undefined, g])].flatMap(([v, g]) => around(place(s, stateAt(s, b.rest, v, g), tall, undefined, true).boxes.flatMap(x => x.points)))).concat(between), { W, H } = size(tall); if (!pts.length) return { x: 0, y: 0, w: W, h: H };
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x = Math.min(...xs) - 8, y = Math.min(...ys) - 8; return { x, y, w: Math.max(...xs) + 8 - x, h: Math.max(...ys) + 8 - y };
   }
-  const sceneFilm = (b: Board): Film => { const s = made(b), p = plan(s); return { bits: (t, tall, viewer) => picture(b, t, { tall, viewer }).bits, bare: { bits: (t, tall, viewer) => picture(b, t, { tall, viewer, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(b, t, { tall, viewer, caption: false }), words: (t, viewer) => sayAt(s, t, viewer), sayings: (from, to) => [...p.beats.slice(from - 1, to).map(b => b.say), ...Object.values(s.dials ?? {}).map(d => d.say), ...Object.values(s.runs ?? {}).flatMap(r => r.say ? [r.say] : [])], extent: (tall, from, to) => extent(made(b, tall), tall, from, to) }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(b, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, t, id), ...(s.dials ? { dials: (t: number, viewer?: Viewer, tall?: boolean) => dials(made(b, tall), t, viewer, tall) } : {}), ...(Object.keys(s.runs ?? {}).length ? { runs: (t: number, viewer?: Viewer) => runsAt(s, t, viewer) } : {}), ...(open(b).told.length ? { heard: (t: number) => { const st = stateAt(s, t); return { alt: heardOf(b, st), figures: Object.fromEntries(open(b).told.filter(f => st.on[f.with] > 0).map(f => [f.id, f.says(st.raw, st.on)])) }; } } : {}) }; };
+  const sceneFilm = (b: Board): Film => { const s = made(b), p = plan(s), said = (from: number, to: number) => [...p.beats.slice(from - 1, to).map(b => b.say), ...Object.values(s.runs ?? {}).flatMap(r => r.say ? [r.say] : [])]; return { bits: (t, tall, viewer) => picture(b, t, { tall, viewer }).bits, bare: { bits: (t, tall, viewer) => picture(b, t, { tall, viewer, caption: false }).bits, frame: (t, tall, viewer) => sceneFrame(b, t, { tall, viewer, caption: false }), words: (t, viewer) => sayAt(s, t, viewer), sayings: (from, to) => [...said(from, to), ...Object.values(s.dials ?? {}).map(d => d.say)], extent: (tall, from, to) => extent(made(b, tall), tall, from, to), played: { sayings: said, extent: (tall, from, to) => extent(made(b, tall), tall, from, to, true) } }, end: p.end, beats: p.beats, frame: (t: number, tall: boolean, viewer?: Viewer) => sceneFrame(b, t, { tall, viewer }), thing: (id: string, t: number) => thing(s, t, id), ...(s.dials ? { dials: (t: number, viewer?: Viewer, tall?: boolean) => dials(made(b, tall), t, viewer, tall) } : {}), ...(Object.keys(s.runs ?? {}).length ? { runs: (t: number, viewer?: Viewer) => runsAt(s, t, viewer) } : {}), ...(open(b).told.length ? { heard: (t: number) => { const st = stateAt(s, t); return { alt: heardOf(b, st), figures: Object.fromEntries(open(b).told.filter(f => st.on[f.with] > 0).map(f => [f.id, f.says(st.raw, st.on)])) }; } } : {}) }; };
   return { sceneFrame, sceneStill, sceneFilm, checkScene, findings };
 }

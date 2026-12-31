@@ -22,7 +22,7 @@ One question decides: *would somebody who makes a talk, a manual or a video want
 ## Five steps
 
 1. **Better decks.** Slides that look made by somebody: a change from one to the next, scenes that fill the screen, photos and screenshots, more layouts. [The design](designs/better-decks.md).
-2. **A talk becomes a video**, with one command. Each stop lasts what it takes to read or to say its notes. Sound comes later.
+2. **A talk becomes a video**, with one command. Each stop lasts what it takes to read or to say its notes. A scene can be heard already, with a sound for each step: see [0033](decisions/0033-a-video-that-is-heard.md).
 3. **One idea, taken all the way**: an article with its slides, its short video and its interactive version, all from the same files. What is hard there is put right here.
 4. **The first release, 0.1**: installed with one line, a short README, its final name, and its six languages read by people who speak them.
 5. **A website and its documentation**, with that idea as the main example.

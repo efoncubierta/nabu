@@ -2,7 +2,7 @@ import { type P, clamp, ease, mixed } from './draw.ts';
 import type { Letters } from './style.ts';
 
 /** What the checkers look at. */
-export type Box = { what: string; owner: string; /** An edge only has to stay in the frame. */ kind: 'text' | 'solid' | 'head' | 'path' | 'edge'; points: P[]; /** An arrow with no room to be drawn. */ short?: boolean };
+export type Box = { what: string; owner: string; /** An edge only has to stay in the frame. */ kind: 'text' | 'solid' | 'head' | 'path' | 'edge'; points: P[]; /** An arrow with no room to be drawn. */ short?: boolean; /** It is filled, so what was drawn before it can't be seen inside. */ hides?: boolean };
 /** A number that changes at set moments. */
 export type Key = { t: number; dur: number; to: number };
 export type Track = { start: number; keys: Key[] };

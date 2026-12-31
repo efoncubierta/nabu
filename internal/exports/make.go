@@ -307,33 +307,51 @@ func (x *Exports) video(ctx context.Context, j *job, w Work) error {
 	if err != nil {
 		return err
 	}
+	voice, err := listen(ctx, w.Sounds)
+	if err != nil {
+		return err
+	}
+	how := filming{Said: voice.lasts()}
+	if len(w.Steps) == 2 {
+		how.From, how.To = w.Steps[0], w.Steps[1]
+	}
 	// Scenes are drawn for a page whose short side is 720.
 	scale := float64(w.Size) / 720
-	size, painters, length := chrome.Size{Width: 1280, Height: 720, Scale: scale}, []video.Painter{}, struct{ Seconds float64 }{}
+	size, painters, length := chrome.Size{Width: 1280, Height: 720, Scale: scale}, []video.Painter{}, filmed{}
 	if w.Tall {
 		size.Width, size.Height = 720, 1280
 	}
 	for _, t := range tabs {
 		defer t.Stop()
-		js, err := engine.Call("film", d.Content, w.Theme)
+		js, err := engine.Call("film", d.Content, w.Theme, how)
 		if err != nil {
 			return err
 		}
 		if err := errors.Join(t.Resize(ctx, size), t.Eval(ctx, js, &length)); err != nil {
 			return err
 		}
+		if length.Wrong != "" {
+			return &api.Error{Code: "bad-option", Message: length.Wrong}
+		}
 		painters = append(painters, t)
 	}
-	to := length.Seconds
+	from, to := length.From+w.From, length.To
 	if w.To > 0 {
-		to = min(w.To, to)
+		to = min(length.From+w.To, to)
 	}
-	times, err := video.Times(w.From, to, w.FPS)
+	times, err := video.Times(from, to, w.FPS)
 	if err != nil {
 		return &api.Error{Code: "bad-option", Message: err.Error()}
 	}
+	track := ""
+	if len(voice) > 0 {
+		track = filepath.Join(j.folder, "voice.wav")
+		if err := voice.write(track, length, float64(len(times))/float64(w.FPS)); err != nil {
+			return err
+		}
+	}
 	x.change(j, func(e *api.Export) { e.All = len(times) })
-	_, err = video.Write(ctx, times, painters, video.Options{Out: filepath.Join(j.folder, "files", filepath.Base(d.ID)+".mp4"), Width: int(float64(size.Width)*scale + .5), Height: int(float64(size.Height)*scale + .5), FPS: w.FPS, CRF: 18,
+	_, err = video.Write(ctx, times, painters, video.Options{Out: filepath.Join(j.folder, "files", filepath.Base(d.ID)+".mp4"), Width: int(float64(size.Width)*scale + .5), Height: int(float64(size.Height)*scale + .5), FPS: w.FPS, CRF: 18, Sound: track,
 		Done: func(n, _ int) { x.change(j, func(e *api.Export) { e.Done = n }) }})
 	if errors.Is(err, video.ErrNoEncoder) {
 		return &api.Error{Code: "no-ffmpeg", Message: "ffmpeg is not installed on the server, and video needs it"}
