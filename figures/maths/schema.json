@@ -2,6 +2,24 @@
  "$ref": "#/definitions/Item",
  "$schema": "http://json-schema.org/draft-07/schema#",
  "definitions": {
+  "Amounts": {
+   "additionalProperties": false,
+   "properties": {
+    "each": {
+     "$ref": "#/definitions/Num"
+    },
+    "taken": {
+     "$ref": "#/definitions/Num"
+    },
+    "unit": {
+     "type": "string"
+    },
+    "whole": {
+     "$ref": "#/definitions/Num"
+    }
+   },
+   "type": "object"
+  },
   "ClockItem": {
    "additionalProperties": false,
    "properties": {
@@ -189,6 +207,10 @@
   "FractionValues": {
    "additionalProperties": false,
    "properties": {
+    "amounts": {
+     "$ref": "#/definitions/Amounts",
+     "description": "What the whole is worth, or one part, or all those with colour, for a fraction of an amount. A number, a sum, or '?' for what somebody has to find. For one bar."
+    },
     "as": {
      "description": "The shape of a whole. A bar is the usual one.",
      "enum": [
@@ -197,6 +219,21 @@
       "square"
      ],
      "type": "string"
+    },
+    "colours": {
+     "anyOf": [
+      {
+       "const": "two",
+       "type": "string"
+      },
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     ],
+     "description": "Colours for the wholes, for the rows that are compared, or for the copies of times, in order. 'two' takes turns between the two colours of the style. Left out, all are alike, and the copies take turns."
     },
     "compare": {
      "description": "Two to six fractions, one below the other, to compare. It takes the place of parts and taken.",
@@ -208,6 +245,23 @@
     "parts": {
      "$ref": "#/definitions/Num",
      "description": "In how many equal parts one whole is cut. A whole number, or a sum that gives one."
+    },
+    "rows": {
+     "additionalProperties": false,
+     "description": "The square is cut in rows too, over its columns, and some of the rows have another colour where there is colour: 2/3 of 4/5. parts and taken are its columns. For one square.",
+     "properties": {
+      "parts": {
+       "$ref": "#/definitions/Num"
+      },
+      "taken": {
+       "$ref": "#/definitions/Num"
+      }
+     },
+     "required": [
+      "parts",
+      "taken"
+     ],
+     "type": "object"
     },
     "second": {
      "additionalProperties": false,
@@ -230,6 +284,10 @@
      "$ref": "#/definitions/Num",
      "description": "How many of the parts have colour, from the first one on. A whole number, or a sum that gives one."
     },
+    "times": {
+     "$ref": "#/definitions/Num",
+     "description": "The same fraction so many times, such as 4 times 2/3: each on a bar of its own, and all of them put together in wholes. A sum lets a step or a slider bring one more. For a bar. Its pieces are copy1, copy2 and joined."
+    },
     "which": {
      "description": "Which parts have colour, such as [1, 4, 6], where they are not the first ones. It takes the place of taken.",
      "items": {
@@ -242,8 +300,16 @@
      "type": "number"
     },
     "write": {
-     "description": "Writes each fraction beside it. It is the piece called value, so a step can show it later.",
-     "type": "boolean"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "const": "mixed",
+       "type": "string"
+      }
+     ],
+     "description": "Writes each fraction beside it, or the sum of times or of rows below. It is the piece called value, so a step can show it later. 'mixed' writes below too what a fraction of more than one whole is: 7/5 = 1 + 2/5, the piece sum, and 7/5 = 1 2/5, the piece mixed."
     }
    },
    "type": "object"

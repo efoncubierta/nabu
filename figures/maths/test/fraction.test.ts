@@ -144,3 +144,32 @@ test('any parts can have the colour, and the next ones another', () => {
   assert.equal(alt(live(board({ parts: 8, which: [6, 1, 4] }))), 'A bar. Equal parts: 8. Coloured: 3, in places 1, 4, 6.'); assert.equal(alt(live(board({ parts: 8, taken: 3, second: { taken: 2, role: 'done' } }))), 'A bar. Equal parts: 8. Coloured: 3. In another colour: 2.');
   says(board({ parts: 8, which: [9] }), /9 of 8/); says(board({ parts: 8, which: [1, 1] }), /each of them once/); says(board({ parts: 8, which: [1], taken: 2 }), /which says it all/); says(board({ parts: 8, taken: 7, second: { taken: 2, role: 'done' } }), /9 of 8/); says(board({ parts: 8, taken: 1, second: { taken: 1, role: 'gold' } }), /unknown role gold/);
 });
+
+/** What a step says. */
+const told = (s: any, step = -1, values?: object) => { const f = kit.sceneFilm(s); return alt(f.frame(f.beats.at(step).rest, false, values ? { values } : undefined)); };
+const good = (s: any) => { for (const k of [kit, pencil]) assert.deepEqual(k.checkScene(s), []); };
+
+test('each whole, or each row, can have its colour, and a mixed number is written', () => {
+  const s = board({ parts: 5, taken: 't', wholes: 2, colours: 'two', write: 'mixed' }, {}, { values: { t: 7 }, dials: { t: slider({ from: 0, to: 10 }) } }); good(s);
+  assert.match(told(s), /Written: 7\/5 = 1 \+ 2\/5\. Written: 7\/5 = 1 2\/5\./); assert.match(told(s, 0, { t: 10 }), /Written: 10\/5 = 2\.$/); assert.doesNotMatch(told(s, 0, { t: 3 }), /Written/); assert.doesNotMatch(told({ ...s, items: [item({ parts: 5, taken: 't', wholes: 2, write: 'mixed' }, { hush: ['taken'] })] }), /Written|7/);
+  good(board({ compare: [{ parts: 12, taken: 9 }, { parts: 12, taken: 8 }], colours: 'two', write: true })); assert.notEqual(live(board({ compare: [{ parts: 4, taken: 1 }, { parts: 4, taken: 1 }], colours: 'two' })), live(board({ compare: [{ parts: 4, taken: 1 }, { parts: 4, taken: 1 }] })));
+  says(board({ compare: [{ parts: 4, taken: 1 }, { parts: 4, taken: 1 }], write: 'mixed' }), /mixed number, which is for one fraction/);
+});
+
+test('the same fraction several times, and all of it together', () => {
+  const s = board({ parts: 3, taken: 2, times: 'n', write: 'mixed' }, {}, { values: { n: 4 }, dials: { n: slider({ from: 1, to: 4 }) } }); good(s); good(board({ parts: 12, taken: 11, times: 6, write: true }));
+  assert.equal(told(s), 'A bar. Equal parts: 3. Coloured: 2. The same, this many times: 4. Put together: 8. Written: 4 × 2/3 = 8/3. Written: 8/3 = 2 + 2/3. Written: 8/3 = 2 2/3.'); assert.match(told(s, 0, { n: 3 }), /Written: 3 × 2\/3 = 6\/3\. Written: 6\/3 = 2\.$/);
+  const later = { ...s, dials: undefined, steps: [{ name: 'One', hide: ['f.joined', 'f.value', 'f.sum', 'f.mixed'] }, { name: 'Two', show: ['f.joined'] }] }; assert.doesNotMatch(told(later, 0), /8/); assert.match(told(later), /together: 8/);
+  says(board({ parts: 3, taken: 4, times: 2 }), /one whole or less/); says(board({ parts: 3, taken: 2, times: 2, as: 'circle' }), /for one bar/); says(board({ parts: 3, taken: 2, times: 7 }), /6/);
+});
+
+test('amounts fit the parts, and what is asked is not given away', () => {
+  const s = board({ parts: 4, taken: 3, amounts: { whole: 20, taken: '?' } }); good(s); good(board({ parts: 10, taken: 4, amounts: { whole: 60, each: 6, taken: 24, unit: ' €' }, write: true }));
+  assert.equal(told(s), 'A bar. Equal parts: 4. Coloured: 3. Over all of it: 20. Under the coloured parts: a question mark.'); assert.doesNotMatch(live(s), />15</);
+  says(board({ parts: 4, taken: 3, amounts: { whole: 20, taken: 16 } }), /doesn't fit/); says(board({ parts: 4, taken: 3, as: 'square', amounts: { whole: 20 } }), /for one bar/);
+});
+
+test('a square is cut both ways, one after the other', () => {
+  const s = board({ as: 'square', parts: 5, taken: 4, rows: { parts: 'q', taken: 's' }, write: true }, {}, { values: { q: 1, s: 0 }, steps: [{ name: 'One' }, { name: 'Two', set: { q: 3 } }, { name: 'Three', set: { s: 2 } }] }); good(s);
+  assert.equal(told(s, 0), 'A square. Equal columns: 5. Coloured columns: 4.'); assert.match(told(s, 1), /Equal rows: 3\.$/); assert.match(told(s), /coloured: 2\. Written: 2\/3 × 4\/5 = 8\/15\.$/); says(board({ as: 'square', parts: 5, taken: 4, rows: { parts: 3, taken: 4 } }), /4 of 3 rows/); says(board({ parts: 5, taken: 4, rows: { parts: 3, taken: 2 } }), /for one square/);
+});

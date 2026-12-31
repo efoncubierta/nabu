@@ -22,3 +22,11 @@
 - **`"write": "large"` on a jump.** A jump that a slider changes had letters for the shortest it can be, always. Now they can be large, and not there while they don't fit. The way before stays, so that nothing that was drawn changes.
 - **Three small choices of how to write**: a longer mark at each `long`, only the decimals that are needed, and 1000 without a comma. Schools and countries differ in them, so none is a better one.
 - **What a step hides is not said**: marks and numbers too.
+
+**Fractions.**
+
+- **`colours` is one value** for the bars that are compared, the wholes of 7/5 and the copies of `times`, because it is the same wish: this is one, and this is another.
+- **`"write": "mixed"`** writes the sum and the mixed number, each a piece, so that the sum can come first.
+- **`times` shows two things**: the same piece so many times, and what they make together. Only the second was there, as 8 of 3, and then nobody saw the four.
+- **`amounts` are checked against the parts.** 16 for 3 of 4 parts of 20 is refused. With `"?"` nothing is worked out, drawn or said, so an exercise can ask for it.
+- **`rows` cuts the square the other way**, and the colour of what is in both takes the place of the first one: two colours over each other are another one in each style.
