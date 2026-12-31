@@ -6,10 +6,12 @@ export type Change = 'cut' | 'fade' | 'push' | 'zoom' | 'carry';
 export const CHANGES: Change[] = ['cut', 'fade', 'push', 'zoom', 'carry'];
 
 /** Something in a picture. With an id and a place it can be found again in another picture, where like says if it is the same thing: the same drawing, or the same words. */
-export interface Bit { id?: string; like?: string; place?: Place; /** How much of it is there, from 0 to 1, as its art already shows it. */ on?: number; art: string }
+export interface Bit { id?: string; like?: string; place?: Place; /** How much of it is there, from 0 to 1, as its art already shows it. */ on?: number; /** It lies behind everything, and reaches the edges: in a larger frame it gets larger. */ whole?: true; art: string }
 /** What two pictures have in common, each with where it was. */
 const common = (a: Bit[], b: Bit[]): Map<Bit, Bit> => { const was = new Map(a.filter(x => x.id).map(x => [x.id, x])); return new Map(b.flatMap(x => { const y = x.id === undefined ? undefined : was.get(x.id); return y && y.like === x.like ? [[x, y] as [Bit, Bit]] : []; })); };
 
+/** From how many times larger the lines of a thing would look wrong on its way. */
+const FAR = 1.5;
 const seen = (on: number, body: string) => `<g opacity="${Math.round(on * 100) / 100}">${body}</g>`;
 
 /**
@@ -28,6 +30,12 @@ export function between(from: string, to: string, how: Change, here: number, bac
       // Of the two, the one that is more there, made as quiet as this moment asks.
       const was = y.on ?? 1, is = x.on ?? 1, loud = Math.max(was, is), [own, art] = was > is ? [q, y.art] : [p, x.art], on = loud ? move(was, is) / loud : 1;
       const large = (o: Place) => Math.max(o.w, o.h) || 1, s = Math.round(move(large(q), large(p)) / large(own) * 1e4) / 1e4, [ox, oy] = [own.x + own.w / 2, own.y + own.h / 2], mid = (o: Place) => [o.x + o.w / 2, o.y + o.h / 2] as const, [px, py] = mid(p), [qx, qy] = mid(q);
+      const [big, little] = large(q) > large(p) ? [y, x] : [x, y];
+      if (was === is && large(big.place!) > FAR * large(little.place!)) {
+        // Lines keep their width when a thing is drawn larger. So it is the larger drawing that shrinks, and the smaller one comes over it near its own size, where its lines fit.
+        const now = move(large(q), large(p)), here = (b: Bit) => { const o = b.place!, [mx, my] = mid(o); return `translate(${f1(move(qx, px))} ${f1(move(qy, py))}) scale(${Math.round(now / large(o) * 1e4) / 1e4}) translate(${f1(-mx)} ${f1(-my)})`; }, near = clamp(1 - Math.log(now / large(little.place!)) / Math.log(Math.min(2, large(big.place!) / large(little.place!))));
+        return `<g transform="${here(big)}">${big.art}</g>` + (near > 0 ? `<g transform="${here(little)}">${seen(near, little.art)}</g>` : '');
+      }
       return `<g transform="translate(${f1(move(qx, px))} ${f1(move(qy, py))}) scale(${s}) translate(${f1(-ox)} ${f1(-oy)})">${on > .995 ? art : seen(on, art)}</g>`;
     }).join(''));
   }

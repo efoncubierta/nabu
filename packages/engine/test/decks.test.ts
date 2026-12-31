@@ -192,3 +192,7 @@ test('in a carry, what is quiet on one slide only gets quiet little by little, a
   const five = ['a', 'b', 'c', 'd', 'e'], column = filmsOf({ it: lone({ background: 'squares', nodes: five.map((id, i) => ({ id, kind: 'note', at: [i, 0], label: id })), tall: { at: Object.fromEntries(five.map((id, i) => [id, [0, i]])) }, steps: [{ say: ['All'] }] }) }), f = make(STYLES[0], column).show(deck([{ scene: 'it', fill: true, title: 'Five' }])).slides[0]!.film.frame(99, true);
   assert.match(f, /^<svg[^>]*><rect[^>]*\/><rect[^>]*\/><path d="M20 0V960/);
 });
+test('what gets much smaller on its way is never drawn with lines that are too thick', () => {
+  const bit = (w: number, art: string): any => ({ id: 'part:moon', like: 'moon', place: { x: 0, y: 0, w, h: w }, art }), was = [bit(400, '<g id="big"/>')], is = [bit(20, '<g id="little"/>')], page = (b: any[]) => `<svg viewBox="0 0 1280 720" role="img" aria-label="Moon">${b[0].art}</svg>`;
+  for (const [from, to] of [[was, is], [is, was]] as const) for (let k = .05; k < 1; k += .05) { const art = between(page(from), page(to), 'carry', k, false, { from, to }), little = /scale\(([\d.]+)\)[^>]*>(?:<g opacity="([\d.]+)">)<g id="little"/.exec(art); assert.match(art, /id="big"/); if (little) assert.ok(+little[1]! < 2, `it is drawn ${little[1]} times larger`); }
+});
