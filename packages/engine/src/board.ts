@@ -548,7 +548,7 @@ export function board(style: Style, words: { step: string } = wordsIn(style.lang
         if (i.labels?.[1]) marks += words(`the name of the y axis`, i.id, ox + 18, y0 - run + low * .6, i.labels[1], low, 'start');
         if (late > 0) art += faded(late, 0)(marks);
       } else if (i.kind === 'photo') {
-        const [x, y] = spot(i).at as At, [w, h] = spot(i).size as At, low = Z.label * .8;
+        const [x, y] = spot(i).at as At, [w, h] = spot(i).size as At, low = Z.label * (tall ? 1 : .8);
         const dots = i.crop && dotsOf(i.source), k = i.crop ? w / i.crop[2] : 0;
         art += soft(i.crop && dots ? `<svg x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"><image x="${f1(-i.crop[0] * k)}" y="${f1(h - (dots[1] / dots[0] - i.crop[1]) * k)}" width="${f1(k)}" height="${f1(k * dots[1] / dots[0])}" preserveAspectRatio="none" href="${esc(i.source)}"/></svg>` : `<image x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" preserveAspectRatio="xMidYMid slice" href="${esc(i.source)}"/>`) + faded(late, 0)(words(`the credit of ${i.id}`, i.id, x, y + h + low * 1.15, i.credit, low, 'start'));
         const rim: P[] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; boxes.push({ what: `the picture ${i.id}`, owner: i.id, kind: 'edge', points: rim }); area += block(rim);
