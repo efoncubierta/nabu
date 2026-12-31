@@ -23,6 +23,20 @@
 | `nabu` alone gave forty lines and no beginning | The first line is `nabu new` |
 | Chromium on Ubuntu is a snap, which can't read what other programs write | The message gives Google Chrome |
 
+| The files of the release had the name of whoever made them, and Linux complained about each one | Neither |
+| The first page's own example was wrong | A test checks what is written there |
+
+**From nothing to the first film**, following only what the messages say, over a fast connection:
+
+| | Time | Of that, the browser and ffmpeg |
+|---|---|---|
+| Ubuntu 24.04, arm64, in a container | 63 s | 45 s |
+| Debian 13, arm64, in a container | 173 s | 130 s |
+| Ubuntu 24.04, amd64, in a container that imitates that processor | 299 s | 236 s |
+| A Mac with Apple silicon that had both | 44 s | |
+
+Macs with Intel: it is built, and was not tried. A Linux with a screen, where the browser makes its own sandbox, was not tried either.
+
 **What else was thought of.** *npm*: the name is taken, and whoever gives a talk has no Node. *Homebrew first*: it needs one more repository and serves only some. It can come later over the same files. *A browser fetched by Nabu*: one stumble less, 150 MB that nobody asked for, and its faults would be ours to follow. *An app with windows*: another project.
 
 **What it can't do.** Windows works only through WSL, and that was not tried. The programs aren't signed, so macOS stops one that was downloaded with a browser instead of with the line.
