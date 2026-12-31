@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // Options of a film.
@@ -94,9 +95,9 @@ func startEncoder(ctx context.Context, o Options) (*encoder, error) {
 func (e *encoder) finish(failed error) error {
 	e.in.Close()
 	err := e.cmd.Wait()
-	if err != nil && e.log.Len() > 0 {
-		err = fmt.Errorf("ffmpeg: %s", strings.TrimSpace(e.log.String()))
-		failed = nil // the broken pipe is only a symptom
+	// Frames that stop make ffmpeg fail too, and then its words only hide why. A broken pipe is the other way round.
+	if err != nil && e.log.Len() > 0 && (failed == nil || errors.Is(failed, syscall.EPIPE) || errors.Is(failed, os.ErrClosed)) {
+		err, failed = fmt.Errorf("ffmpeg: %s", strings.TrimSpace(e.log.String())), nil
 	}
 	if failed != nil {
 		err = failed

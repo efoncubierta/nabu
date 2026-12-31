@@ -44,4 +44,8 @@ test('in a video the drawing is as large as it can be under its words, and nothi
   assert.ok(n > 4);
   const ball = films.ball!.bare!, rest = ball.extent(false, 1, 2), way = ball.played!.extent!(false, 1, 2); assert.ok(way.h > rest.h + 100, 'where it flies counts, and not only where it stops');
 });
+test('a rich drawing with many steps can be filmed: what is measured does not grow without end', () => {
+  const s = board(Array.from({ length: 12 }, (_, n) => ({ say: ['On'], set: { x: n % 10 } })), { functions: { 'up(x)': 'x', 'hill(x)': '3 * sin(x)' } }); for (let n = 0; n < 40; n++) s.items.push({ id: `h${n}`, kind: 'area', on: 'g', role: 'main', y: 'hill(x)', base: 0, name: 'Hill', about: 'High' });
+  assert.ok(framed(filmOf(s), clean.style.letters.say as any).frame(1, false));
+});
 test('the server and the engine wait the same before a sound', async () => assert.match(await readFile(`${root}/internal/exports/voice.go`, 'utf8'), new RegExp(`const lead = ${String(LEAD).replace(/^0/, '')}\\n`)));
