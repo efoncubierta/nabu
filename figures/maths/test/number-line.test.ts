@@ -112,3 +112,42 @@ test('its numbers can be read from the back of a room, and get smaller before an
   // The size of a jump keeps inside its jump.
   assert.ok(letters({ from: 0, to: 20, marks: 1, jumps: [{ from: 2, by: 1, times: 3, write: true }] }, false) < 40); assert.ok(letters({ from: 0, to: 12, jumps: [{ from: 2, by: 1, times: 3, write: true }] }) >= 40);
 });
+
+/** What the last step says, or another one, with some values. */
+const said = (s: any, step = -1, values: object = {}, tall = false) => { const f = kit.sceneFilm(s); return f.frame(f.beats.at(step).rest, tall, { values }).match(/aria-label="([^"]*)"/)![1]; };
+
+test('a bare line is cut in equal parts, and a point keeps its fraction while both move', () => {
+  const s = board({ from: 0, to: 1, marks: 1, cut: 'n', as: 'fraction', spans: [{ from: 0, to: 'k / n' }], points: [{ at: 'k / n', write: true }] }, {}, { values: { n: 1, k: 0 }, dials: { n: dial({ from: 1, to: 12 }) }, steps: [{ name: 'One' }, { name: 'Two', set: { n: 5, k: 3 } }] });
+  for (const k of [kit, pencil]) assert.deepEqual(k.checkScene({ ...s, dials: undefined }), []);
+  const plain = { ...s, dials: undefined }; assert.match(said(plain, 0), /Marks: 2\./); assert.doesNotMatch(said(plain, 0), /stretch/); assert.match(said(plain), /Marks: 6\..*A stretch has colour\. Start: at 0\. End: 3 marks after 0\..*Point 1: at 3\/5\./);
+  // The cuts are where the marks of a line in fifths are.
+  const places = (s: any) => { const f = kit.sceneFilm(s); return [...new Set([...f.frame(f.beats.at(-1).rest, false).matchAll(/<path d="M([\d.]+) [\d.]+L\1 [\d.]+"/g)].map(m => Math.round(+m[1])))].sort((a, b) => a - b); };
+  assert.deepEqual(places(plain), places(board({ from: 0, to: 1, marks: '1/5', as: 'fraction', numbers: 'ends' })));
+  says(board({ from: 0, to: 10, cut: 11 }), /more than 100 can't be counted/); says(board({ from: 0, to: 1, marks: 1, cut: 5, as: 'fraction', points: [{ at: .5, write: true }] }), /no fraction of 5 parts/);
+  says(board({ spans: [{ from: 5, to: 2 }] }), /The first has to be the smaller/);
+});
+
+test('marks and numbers that a step hides are not told', () => {
+  const s = board({ from: 0, to: 2, marks: .5, numbers: [0, 1, 2], points: [{ at: .5 }] }, {}, { steps: [{ name: 'One', hide: ['l.mark', 'l.number3'] }, { name: 'Two', show: ['l.mark', 'l.number3'] }] });
+  assert.match(said(s, 0), /^A number line\. Numbers written: 0, 1\. Point 1: between 0 and 1\.$/); assert.match(said(s), /from 0 to 2\. Marks: 5\..*Point 1: one mark after 0\./);
+});
+
+test('another row of words says the same places, and is told', () => {
+  const s = board({ from: 0, to: 60, marks: 6, numbers: [0, 24, 60], labels: [{ at: 60, is: '100 %' }, { at: 24, is: '40 %' }, { at: 0, is: '0 %' }] });
+  assert.match(said(s), /under the line: 0 %, at 0\..*40 %, at 24\..*100 %, at 60\./); for (const k of [kit, pencil]) assert.deepEqual(k.checkScene(s), []);
+  says(board({ labels: [{ at: 12, is: 'x' }] }), /not a number on the line/); says(board({ labels: [{ at: 1, is: '' }] }), /empty/);
+});
+
+test('numbers are written with few decimals, and without a comma in four digits, if asked', () => {
+  const row = (w: object) => said(board(w)).match(/Numbers written: ([^.]*(?:\.\d+[^.]*)*)\./)![1];
+  assert.equal(row({ from: .62, to: .63, marks: .001, numbers: 'ends', digits: 'few' }), '0.62, 0.63'); const f = (w: object) => texts(live(board(w))); assert.ok(f({ from: .62, to: .63, marks: .001, numbers: 'ends' }).includes('0.620')); assert.ok(f({ from: .62, to: .63, marks: .001, numbers: 'ends', digits: 'few' }).includes('0.62'));
+  assert.ok(f({ from: 0, to: 1000, marks: 100, numbers: 500 }).includes('1,000')); assert.ok(f({ from: 0, to: 1000, marks: 100, numbers: 500, thousands: 'long' }).includes('1000')); assert.ok(f({ from: 0, to: 10000, marks: 1000, numbers: 5000, thousands: 'long' }).includes('10,000'));
+  says(board({ marks: 2, long: 5 }), /longer mark each 5/);
+});
+
+test('large letters on jumps that meet at a point that moves can be read, or are not there', () => {
+  const s = (write: any) => board({ from: 60, to: 70, numbers: 10, points: [{ at: 'n', write: true }], jumps: [{ from: 'n', by: '60 - n', write }, { from: 'n', by: '70 - n', write }] }, {}, { values: { n: 63 }, dials: { n: dial({ from: 61, to: 69 }) } });
+  for (const k of [kit, pencil]) assert.deepEqual(k.checkScene(s('large')), []); assert.match(said(s('large')), /−3.*\+7/); /** What is written, with how high its letters are. */ const high = (s: any, n: number, tall = false) => [...live(s, { n }, tall).matchAll(/<text [^>]*font-size[=:]"?([\d.]+)[^>]*>([^<]*)</g)].map(m => [m[2], +m[1]] as const);
+  const size = (s: any, n: number, sign: string, tall = false) => high(s, n, tall).find(t => t[0] === sign)?.[1];
+  assert.equal(size(s('large'), 61, '−', true), undefined); assert.equal(size(s('large'), 61, '+', true), size(s('large'), 61, '61', true)); assert.equal(size(s('large'), 63, '−'), size(s('large'), 63, '63')); assert.ok(size(s(true), 63, '+')! < .8 * size(s('large'), 63, '+')!);
+});
